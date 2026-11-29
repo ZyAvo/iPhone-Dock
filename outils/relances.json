@@ -1,5 +1,5 @@
 {
- "_note": "v181 : tâches relancées par le serveur des pronos (Code.gs, relancerTaches) quand le fichier « fichier » a plus de « soir » minutes (17 h – 1 h, week-end après midi) ou « jour » minutes (reste du temps). Modifiable sans redéployer Apps Script (lu une fois par heure).",
+ "_note": "v181 : tâches relancées par le serveur des pronos (Code.gs, relancerTaches) quand le fichier « fichier » a plus de « soir » minutes (17 h – 1 h, week-end après midi) ou « jour » minutes (reste du temps). Modifiable sans redéployer Apps Script (lu une fois par heure). v183 : Cotes écrit dans « updated » l'heure du prochain relevé dû moins 30 min : relancée dès qu'un relevé est en retard.",
  "taches": [
   {
    "tache": "sport.yml",
@@ -18,6 +18,12 @@
    "fichier": "tv.json",
    "soir": 300,
    "jour": 300
+  },
+  {
+   "tache": "cotes.yml",
+   "fichier": "donnees/cotes/cotes.json",
+   "soir": 30,
+   "jour": 30
   }
  ]
 }

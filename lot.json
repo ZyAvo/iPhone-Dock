@@ -1,6 +1,6 @@
 {
- "lot": "v182",
- "date": "2026-11-28T15:06:15+00:00",
+ "lot": "v183",
+ "date": "2026-11-29T11:59:47+00:00",
  "fichiers": {
   ".github/workflows/actus.yml": "666cb3de",
   ".github/workflows/appli-ios.yml": "71fe94d4",
@@ -33,7 +33,7 @@
   "outils/cles-notifications.html": "e11caca6",
   "outils/config-lire.mjs": "0bd1f840",
   "outils/configuration.py": "57e27bb3",
-  "outils/cotes-data.mjs": "cd448170",
+  "outils/cotes-data.mjs": "febf719f",
   "outils/cotes-mail.mjs": "a4531b68",
   "outils/dev/ambreval-essai.mjs": "b886516c",
   "outils/dev/checkjs.py": "5f6b32db",
@@ -69,7 +69,7 @@
   "outils/tv-canaux.mjs": "5fc0eedd",
   "outils/tv-catalogue.mjs": "89c87432",
   "outils/tv-relais.mjs": "dc2b5fb7",
-  "outils/tv-tri.mjs": "5e6b0daa",
+  "outils/tv-tri.mjs": "f34bf394",
   "outils/videos-data.mjs": "81465ebe",
   "outils/yahoo.py": "103be76d",
   "pronos.html": "26d99211",

@@ -1,4 +1,4 @@
-// mon-ecran-version: cd448170
+// mon-ecran-version: febf719f
 // Cotes des matchs (lancé toutes les 10 min par la tâche GitHub « Cotes », avec le secret ODDS_API_KEY de The Odds API).
 // Plan (option 1) pour les 5 grands championnats et les 3 coupes d'Europe, cote 1 / N / 2 des sites français :
 //   - un relevé le matin (à partir de 8 h) pour chaque compétition qui joue ce jour-là ;
@@ -43,6 +43,9 @@ const fin = () => {
   for (const [id, m] of Object.entries(st.matchs)) if (m.t < NOW - 3 * DAY) delete st.matchs[id];
   for (const k of Object.keys(st.fait)) if (st.fait[k] < NOW - 4 * DAY) delete st.fait[k];
   if (st.quota && st.quota.restants !== quota0) change = true;      // crédits dépensés ailleurs (à la main) : compteur republié
+  // v183 : « updated » = prochain relevé dû − 30 min. Le serveur des pronos relance la tâche quand « updated » a plus de 30 min
+  // (outils/relances.json), donc dès qu'un relevé est dû et pas fait (GitHub saute souvent les passages programmés).
+  try{ const u = new Date(prochainReleve() - 30 * MIN).toISOString(); if (u !== prev.updated) change = true; st.updated = u; }catch(e){ console.log('Prochain relevé : ' + e.message); }
   fs.writeFileSync(FILE, JSON.stringify(st));
   if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `change=${change ? 1 : 0}\n`);
 };
@@ -64,6 +67,25 @@ const matchs = (jours.events || []).filter(m => COMPS[m.league] && m.home && m.t
 const paris = new Intl.DateTimeFormat('fr-CA', {timeZone:'Europe/Paris', year:'numeric', month:'2-digit', day:'2-digit'});
 const jourDe = t => paris.format(new Date(t));
 const heureParis = +new Intl.DateTimeFormat('en-GB', {timeZone:'Europe/Paris', hour:'2-digit', hour12:false}).format(new Date(NOW));
+
+/* v183 : heure du prochain relevé dû (matin à 8 h du jour d'un match, avant-match, mi-temps), après ce passage ;
+   rien de prévu dans les deux jours : 8 h le lendemain (la tâche relit alors les matchs de la tâche Sport) */
+const huitHeures = j => { const t = Date.parse(j + 'T07:00:00Z'); return +new Intl.DateTimeFormat('en-GB', {timeZone:'Europe/Paris', hour:'2-digit', hour12:false}).format(new Date(t)) === 8 ? t : t - 3600e3; };
+function prochainReleve(){
+  let p = huitHeures(jourDe(NOW + DAY));
+  for (const [lg, ms] of Object.entries(parComp)){
+    for (const j of new Set(ms.map(m => jourDe(m.t)))){
+      const h8 = huitHeures(j);
+      if (!st.fait[`${lg}|${j}|matin`] && ms.some(m => jourDe(m.t) === j && m.t > Math.max(h8, NOW) + 20 * MIN)) p = Math.min(p, h8);
+    }
+    if (COMPS[lg].matinSeul) continue;
+    for (const t of new Set(ms.map(m => m.t))){
+      if (!st.fait[`${lg}|${t}|avant`] && t > NOW) p = Math.min(p, t - 45 * MIN);
+      if (!st.fait[`${lg}|${t}|mi-temps`] && t + 80 * MIN > NOW) p = Math.min(p, t + 45 * MIN);
+    }
+  }
+  return p;
+}
 
 /* relevés dus maintenant */
 const dus = [];   // {lg, phase, slot}

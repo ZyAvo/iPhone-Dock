@@ -1,4 +1,4 @@
-// mon-ecran-version: 5e6b0daa
+// mon-ecran-version: f34bf394
 // Trie le programme TV (XMLTV) et ne garde que le sport -> tv.json
 import fs from 'node:fs';
 const [,, src = 'guide.xml', out = 'tv.json', logFile = ''] = process.argv;
@@ -75,7 +75,7 @@ const SPORT = /sport|foot|soccer|rugby|basket|nba|nfl|nhl|hockey|ligue|league|li
 const now = Date.now(), seen = new Set(), list = [];
 for (const m of xml.matchAll(/<programme\s+([^>]*)>([\s\S]*?)<\/programme>/g)){
   const attr = k => (m[1].match(new RegExp(`${k}="([^"]*)"`)) || [])[1];
-  // Plusieurs sources par chaîne : sans suffixe = principale, puis _S (SFR), _E (epgshare01), _W (site beIN)
+  // Plusieurs sources par chaîne : sans suffixe = principale, puis _S (SFR), _E (epgshare01), _W (site beIN ; Canal+ pour Ligue 1+ 3/4/5), _P (programme-tv.net)
   const id = attr('channel') || '', sfx = (id.match(/_(S|E|W|P)$/) || [''])[0], c = NAMES[sfx ? id.slice(0, -sfx.length) : id]; if (!c) continue;
   const prio = {'':0, _S:1, _E:2, _W:3, _P:4}[sfx];                // v182 : _P = programme-tv.net (outils/chaines-tv-secours.xml)
   const s = time(attr('start')), e = time(attr('stop')); if (!s) continue;
@@ -87,7 +87,7 @@ for (const m of xml.matchAll(/<programme\s+([^>]*)>([\s\S]*?)<\/programme>/g)){
 }
 // Pour chaque chaîne, on ne garde que la meilleure source qui a répondu
 const best = {}; list.forEach(p => { if (best[p.c] == null || p.prio < best[p.c]) best[p.c] = p.prio; });
-const source = {}; Object.entries(best).forEach(([c, p]) => { source[c] = ['principale', 'SFR', 'epgshare01', 'site beIN', 'programme-tv.net'][p]; });
+const source = {}; Object.entries(best).forEach(([c, p]) => { source[c] = p === 3 && /^Ligue 1\+/.test(c) ? 'Canal+' : ['principale', 'SFR', 'epgshare01', 'site beIN', 'programme-tv.net'][p]; });   // v183 : _W de Ligue 1+ 3/4/5 = Canal+
 for (let i = list.length - 1; i >= 0; i--){ if (list[i].prio !== best[list[i].c]) list.splice(i, 1); else delete list[i].prio; }
 // Si une chaîne n'a rien renvoyé pour un jour (site saturé, erreur passagère), on garde ce que l'on avait déjà pour ce jour-là
 let prev = []; try{ prev = JSON.parse(fs.readFileSync(out, 'utf8')).programmes || []; }catch{}
