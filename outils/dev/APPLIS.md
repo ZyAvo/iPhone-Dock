@@ -42,3 +42,20 @@ Installation depuis un PC Windows (identifiant Apple gratuit) :
 4. Sideloadly : glisser KiosK.ipa, choisir l'iPhone, taper l'identifiant Apple, Start (mot de passe, code de double authentification).
 5. iPhone : Réglages › Général › VPN et gestion de l'appareil › ton identifiant › Faire confiance. L'icône KiosK s'ouvre.
 Limites du compte gratuit : l'appli s'arrête au bout de 7 jours (refaire l'étape 4, ou laisser la réinstallation automatique de Sideloadly ; la mémoire de l'appli est gardée), 3 applis de ce type au plus.
+
+## QM27 et DM27 en applis (v186)
+Même coquille que KiosK : la tâche « Appli iOS (essai) » propose **Appli à fabriquer** : KiosK, QM27 ou DM27.
+| Appli | Identifiant | Ouvre | Icône |
+|---|---|---|---|
+| KiosK | `io.github.kiosk.dock` | le dock | `appli-ios/KiosK/Assets.xcassets/…/icone-1024.png` |
+| QM27 | `io.github.kiosk.qm27` | `qm27.html` | `appli-ios/icones/qm27-1024.png` (vif d'or) |
+| DM27 | `io.github.kiosk.dm27` | `dm27.html` | `appli-ios/icones/dm27-1024.png` (ballon, source `outils/dev/dm27-icone.svg`) |
+- Réglages passés à `xcodebuild` : `KIOSK_URL` (adresse + page), `APPLI_NOM` (→ `CFBundleDisplayName`), `PRODUCT_BUNDLE_IDENTIFIER` ; l'icône est copiée
+  dans `AppIcon.appiconset` avant XcodeGen. Résultat : `QM27-ipa` / `DM27-ipa` (QM27.ipa / DM27.ipa).
+- Coquille : reste dans l'appli tout ce qui est dans le dossier du site (`…/iPhone-Dock/`), même quand elle s'ouvre sur une page ; message
+  « Pas de réseau » au nom de l'appli.
+- Installation : comme KiosK (étapes 3 à 5 ci-dessus) avec QM27.ipa ou DM27.ipa. Chaque appli a sa propre mémoire, à part de Safari :
+  activer la synchro des parties dans le jeu (sur Safari) avant, pour les retrouver dans l'appli.
+- Compte Apple gratuit : 3 applis installées au plus (KiosK + QM27 + DM27 = 3) ; 10 identifiants d'appli créés par période de 7 jours ;
+  réinstaller (rafraîchir) la même appli remet les 7 jours à zéro et garde sa mémoire.
+

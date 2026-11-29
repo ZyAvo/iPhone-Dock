@@ -1,9 +1,9 @@
 {
- "lot": "v185",
- "date": "2026-11-29T15:43:06+00:00",
+ "lot": "v186",
+ "date": "2026-11-29T19:38:52+00:00",
  "fichiers": {
   ".github/workflows/actus.yml": "666cb3de",
-  ".github/workflows/appli-ios.yml": "71fe94d4",
+  ".github/workflows/appli-ios.yml": "0ebe37df",
   ".github/workflows/configuration.yml": "c5aae0f5",
   ".github/workflows/cotes-mail.yml": "a397db3f",
   ".github/workflows/cotes.yml": "98c5ad67",
@@ -20,7 +20,7 @@
   "ambreval-ui.js": "386fbf91",
   "ambreval.html": "27f82714",
   "ambreval.js": "1d607614",
-  "appli-ios/project.yml": "82d4cbb5",
+  "appli-ios/project.yml": "c966495c",
   "cachee.html": "992f9929",
   "commun.js": "fc411b5f",
   "dm27-donnees.js": "8aff77bf",

@@ -47,11 +47,16 @@ struct DockView: UIViewRepresentable {
             return URL(string: s.hasPrefix("https://") ? s : "https://zyavo.github.io/iPhone-Dock/")
         }()
 
+        /// v186 : nom affiché de l'appli (KiosK, QM27, DM27)
+        static let nom: String = (Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String) ?? "KiosK"
+
         /// Page du dock (même site, même dossier) ou contenu local : reste dans l'appli.
         private func interne(_ url: URL) -> Bool {
             if ["about", "blob", "data"].contains(url.scheme ?? "") { return true }
             guard let base = Coordinator.accueil else { return false }
-            return url.scheme == "https" && url.host == base.host && url.path.hasPrefix(base.path)
+            // v186 : dossier du site (QM27 et DM27 s'ouvrent sur …/qm27.html ou …/dm27.html)
+            let dossier = base.absoluteString.hasSuffix("/") ? base.path : base.deletingLastPathComponent().path   // ex. /iPhone-Dock
+            return url.scheme == "https" && url.host == base.host && url.path.hasPrefix(dossier)
         }
 
         private func ouvrirDehors(_ url: URL) {
@@ -88,7 +93,7 @@ struct DockView: UIViewRepresentable {
             let html = """
             <meta name="viewport" content="width=device-width, initial-scale=1">
             <body style="font:17px -apple-system,sans-serif;padding:80px 32px;text-align:center;color:#56636f;background:#e7ecef">
-            <h2 style="color:#10233a">Pas de réseau</h2><p>Le dock s'ouvrira dès que l'iPhone sera connecté.</p>
+            <h2 style="color:#10233a">Pas de réseau</h2><p>\(Coordinator.nom) s'ouvrira dès que l'iPhone sera connecté.</p>
             <p><a href="\(adresse)" style="color:#274c77;font-weight:600">Réessayer</a></p></body>
             """
             webView.loadHTMLString(html, baseURL: nil)

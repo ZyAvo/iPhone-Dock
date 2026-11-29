@@ -1,7 +1,8 @@
-# mon-ecran-version: 82d4cbb5
+# mon-ecran-version: c966495c
 # KiosK — appli iOS d'essai (v71) : une coquille qui affiche le dock publié (GitHub Pages) en plein écran.
 # Projet Xcode fabriqué par XcodeGen sur le Mac de GitHub (tâche « Appli iOS (essai) », .github/workflows/appli-ios.yml).
 # Adresse du dock : réglage KIOSK_URL, donné par la tâche d'après le nom du dépôt (https://<compte>.github.io/<dépôt>/).
+# v186 : même coquille pour QM27 et DM27 (KIOSK_URL = …/qm27.html ou …/dm27.html, APPLI_NOM, PRODUCT_BUNDLE_IDENTIFIER, icône).
 name: KiosK
 options:
   bundleIdPrefix: io.github.kiosk
@@ -12,6 +13,7 @@ settings:
     MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: "1"
     KIOSK_URL: "https://zyavo.github.io/iPhone-Dock/"
+    APPLI_NOM: KiosK                 # v186 : KiosK, QM27 ou DM27 (donné par la tâche, avec l'identifiant et l'adresse)
 targets:
   KiosK:
     type: application
@@ -29,7 +31,7 @@ targets:
     info:
       path: KiosK/Info.plist
       properties:
-        CFBundleDisplayName: KiosK
+        CFBundleDisplayName: $(APPLI_NOM)
         KioskURL: $(KIOSK_URL)
         UILaunchScreen: {}
         UIStatusBarStyle: UIStatusBarStyleDefault
