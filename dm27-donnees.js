@@ -1,4 +1,4 @@
-// mon-ecran-version: 93e4d741
+// mon-ecran-version: 8aff77bf
 /* DM27 (v184) — District Manager 27 : données du jeu. Clubs et poules réels du District du Tarn (saison 2026-2027, composition
    validée par le Comité Directeur le 17/07/2026) et la poule D de Régional 3 Occitanie où jouent quatre clubs tarnais.
    Les joueurs, dirigeants et arbitres sont inventés. Pas d'affichage ici : window.DMD. */
@@ -115,7 +115,7 @@ const ECO = {budget:{R3:42000, D1:26000, D2:16000, D3:10000, D4:6500}, licence:{
   subvention:{R3:6000, D1:3500, D2:2500, D3:1800, D4:1200}};
 
 /* ---------- Président ---------- */
-const OBJECTIFS = [['montee', 'Jouer la montée'], ['haut', 'Finir dans la première moitié'], ['milieu', 'Une saison tranquille'], ['maintien', 'Assurer le maintien']];
+const OBJECTIFS = [['titre', 'Jouer le titre'], ['montee', 'Jouer la montée'], ['haut', 'Finir dans la première moitié'], ['milieu', 'Une saison tranquille'], ['maintien', 'Assurer le maintien']];
 
 /* ---------- Commentaires (le résumé du match) ---------- */
 const TEXTES = {
@@ -326,6 +326,11 @@ const AU_DESSUS = {"fc-pamiers": 1, "saint-juery-olympique": 1, "us-saint-sulpic
 /* promus d'autres districts qui remplacent en R3 un club non tarnais relégué : [clé, nom, sigle, département] */
 const PROMUS_EXT = [["es-saint-jean-du-falga", "ES Saint-Jean-du-Falga", "SJV", "Ariège"], ["en-mazeres", "EN Mazères", "MZR", "Ariège"], ["fc-laroque-d-olmes", "FC Laroque d'Olmes", "LDO", "Ariège"], ["ent-varilhes-saint-jean-de-verges", "Ent. Varilhes-Saint-Jean-de-Verges", "VSJ", "Ariège"], ["us-lescure", "US Lescure", "LES", "Ariège"], ["rc-pieusse", "RC Pieusse", "PIE", "Aude"], ["fc-saint-nazairois", "FC Saint-Nazairois", "SNZ", "Aude"], ["us-bouloc-saint-sauveur", "US Bouloc Saint-Sauveur", "BOU", "Haute-Garonne"], ["as-castelnau-d-estretefonds", "AS Castelnau-d'Estrétefonds", "CDE", "Haute-Garonne"], ["ef-canton-d-aurignac", "EF Canton d'Aurignac", "AUR", "Haute-Garonne"], ["efc-de-la-vallee", "EFC de la Vallée", "EFV", "Haute-Garonne"], ["us-pouvourville", "US Pouvourville", "POU", "Haute-Garonne"], ["toulouse-metropole-fc", "Toulouse Métropole FC", "TMF", "Haute-Garonne"], ["toac-football", "TOAC Football", "TOA", "Haute-Garonne"]];
 
+/* logos des clubs : numéro d'affiliation FFF → image servie par la FFF (chargée par l'appareil ; sans réseau ou sans numéro, le blason dessiné) ;
+   numéros relevés dans des documents publics de la Ligue d'Occitanie et du District du Tarn, et sur liguesdefoot.fr */
+const LOGO_URL = 'https://cdn-transverse.azureedge.net/phlogos/BC{n}.jpg';
+const LOGOS = {'fc-pays-mazametain':590288, 'castres-football-us':547558, 'realmont-fc':518984, 'la-cremade-fc':550861, 'fc-pamiers':511422, 'es-saint-simon':506204, 'fc-alzonnais':505991, 'fc-saint-girons':523580, 'ent-naurouze-labastidienne':506197, 'luzenac-ariege-pyrenees':505956, 'as-giroussens':525723, 'us-gaillac':551482, 'as-pampelonne':516974, 'as-payrin-rigautou':590342, 'fc-vere-gresigne':516972, 'fc-roquecourbe':530127, 'saint-juery-olympique':506024, 'us-saint-sulpice':514258, 'as-lagrave':582324, 'us-labruguiere':514373, 'fc-pays-d-agout':550911, 'as-briatexte':521335, 'us-albi':505931, 'us-cordes-valver':506010, 'le-sequestre-la-mygale':537931, 'us-aiguefonde':535404, 'us-carmaux':506066, 'copains-d-abord-81':580711, 'amtfa-asptt':560820, 'sporting-castres':561065, 'fc-lacaune':505930, 'fc-vignoble-81':580641, 'fc-labastide-de-levis':529297, 'terssac-albi-fc':553275, 'fc-trebas':538589, 'us-cuq-toulza':520365, 'us-de-l-autan':582638, 'fc-pigne-lavaur':564425, 'fc-teillet':536149, 'fc-thore-81':582733, 'af-pays-d-oc-81':560107, 'us-cadalen':506107, 'fc-rives-du-tescou':549425, 'fc-soreze':527210, 'as-le-masnau':530122, 'as-lempaut':565483, 'acs-labrespy':537344, 'fc-lavaur':548368};
+
 /* ---------- Noms (banque française de QM27, et quelques noms courants dans le Sud-Ouest) ---------- */
 const NOMS = {
 FRA:{h:['Lucas','Hugo','Louis','Gabriel','Arthur','Jules','Raphaël','Théo','Nathan','Maxime','Antoine','Baptiste','Clément','Romain','Quentin','Mathis','Victor','Bastien','Adrien','Paul','Alexandre','Benjamin','Charles','Corentin','Damien','Dorian','Édouard','Émile','Étienne','Florian','François','Gaël','Guillaume','Jérémy','Julien','Kévin','Léo','Loïc','Lucien','Marius','Martin','Mathéo','Nicolas','Olivier','Pierre','Rémi','Robin','Samuel','Sébastien','Simon','Thibault','Thomas','Timothée','Tristan','Valentin','Yann','Yanis','Axel','Benoît','Gaspard','Noé'],
@@ -338,5 +343,5 @@ FRA:{h:['Lucas','Hugo','Louis','Gabriel','Arthur','Jules','Raphaël','Théo','Na
 const ORIGINES = [['FRA', 78], ['POR', 8], ['MAG', 9], ['ESP', 5]];
 
 root.DMD = {DIVISIONS, MONTEES, POINTS, ATTRS, POSTES, POIDS, VOISINS, EFFECTIF, METIERS, BLESSURES, FORMATIONS, CONSIGNES, EQ, RAPIDE, ECO, OBJECTIFS, TEXTES,
-  CLUBS, EQUIPES, AU_DESSUS, PROMUS_EXT, NOMS, ORIGINES};
+  CLUBS, EQUIPES, AU_DESSUS, PROMUS_EXT, NOMS, ORIGINES, LOGO_URL, LOGOS};
 })(typeof window !== 'undefined' ? window : globalThis);

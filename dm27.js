@@ -1,4 +1,4 @@
-// mon-ecran-version: 209e2145
+// mon-ecran-version: 8783d6d0
 /* DM27 (v184) — le monde et la saison, sans affichage : window.DM.
    Clubs et équipes du District du Tarn et de la R3 (DMD), joueurs inventés, calendrier aller-retour du dimanche, classements,
    semaine (le match de ton équipe au moteur détaillé, les autres au moteur rapide), blessures, cartons et suspensions purgées
@@ -170,13 +170,13 @@ const rangDe = (M, eqId) => classement(M, pouleDe(M, eqId)).findIndex(l => l.id 
 
 /* ---------- manager ---------- */
 const equipeJoueur = M => M.manager ? M.manager.equipe : null;
-function clubsDeDepart(M){ return Object.values(M.equipes).filter(e => e.div === 'D4' && e.num === 1).map(e => e.id); }
+function clubsDeDepart(M, div){ return Object.values(M.equipes).filter(e => (!div || e.div === div) && !e.hors).map(e => e.id); }   // v185 : n'importe quelle équipe de n'importe quelle division
 function choisirClub(M, eqId, nom){
   const e = M.equipes[eqId], c = M.clubs[e.club];
   M.manager = {nom:nom || 'Coach', equipe:eqId, club:c.id, confiance:60, depuis:M.saison, limoge:false, carriere:[], objectif:null};
   initClubJoueur(M, hasard(melange(M.graine, 'club')));
   objectifSaison(M);
-  message(M, `Bienvenue à ${c.nom}`, `Le bureau t'a confié l'équipe première, en ${D().DIVISIONS.find(d => d.id === e.div).nom} (poule ${e.poule}). Objectif du président : ${libObjectif(M.manager.objectif)}.`, 'club');
+  message(M, `Bienvenue à ${c.nom}`, `Le bureau t'a confié ${e.num > 1 ? `l'équipe ${e.num} du club` : 'l\'équipe première'}, en ${D().DIVISIONS.find(d => d.id === e.div).nom}${e.poule === 'U' ? '' : ` (poule ${e.poule})`}. Objectif du président : ${libObjectif(M.manager.objectif)}.`, 'club');
   return M;
 }
 function initClubJoueur(M, r){
@@ -194,10 +194,11 @@ const libObjectif = o => (D().OBJECTIFS.find(x => x[0] === o) || ['', '—'])[1]
 function objectifSaison(M){
   const id = equipeJoueur(M); if (!id) return; const cle = pouleDe(M, id), L = M.poules[cle].slice().sort((a, b) => MM().niveauEquipe(M, equipeMatch(M, b)) - MM().niveauEquipe(M, equipeMatch(M, a)));
   const rg = L.indexOf(id) + 1, n = L.length;
-  M.manager.objectif = rg <= 2 ? 'montee' : rg <= n / 2 ? 'haut' : rg <= n - 3 ? 'milieu' : 'maintien';
+  const sommet = M.equipes[id].div === 'R3';   // R3 : plafond du jeu, on y joue le titre
+  M.manager.objectif = rg <= 2 ? (sommet ? 'titre' : 'montee') : rg <= n / 2 ? 'haut' : rg <= n - 3 ? 'milieu' : 'maintien';
   M.manager.rangPrevu = rg;
 }
-function objectifAtteint(M, rang, n){ const o = M.manager.objectif; return o === 'montee' ? rang <= 2 : o === 'haut' ? rang <= n / 2 : o === 'milieu' ? rang <= n - 2 : rang <= n - 2; }
+function objectifAtteint(M, rang, n){ const o = M.manager.objectif; return o === 'titre' ? rang <= 2 : o === 'montee' ? rang <= 2 : o === 'haut' ? rang <= n / 2 : o === 'milieu' ? rang <= n - 2 : rang <= n - 2; }
 function message(M, titre, corps, type){ M.boite.unshift({id:'m' + (M.prochainId++), sem:M.semaine, saison:M.saison, date:(M.calendrier[M.semaine] || {}).date || null, titre, corps, type:type || 'info', lu:false}); if (M.boite.length > 120) M.boite.length = 120; }
 
 /* ---------- semaine ---------- */
@@ -293,7 +294,9 @@ function limoger(M, raison){
   M.manager.limoge = true; M.manager.raison = raison;
   message(M, `Limogé par ${c.nom}`, raison + ' Tu peux reprendre une autre équipe de D4 qui cherche un entraîneur.', 'club');
 }
-function clubsLibres(M){ return clubsDeDepart(M).filter(id => id !== M.manager.equipe); }
+function clubsLibres(M){ const div = M.equipes[M.manager.equipe] ? M.equipes[M.manager.equipe].div : 'D4', i = ordreDiv(div), sous = D().DIVISIONS[Math.min(4, i + 1)].id;
+  const L = Object.values(M.equipes).filter(e => e.id !== M.manager.equipe && e.club !== M.manager.club && (e.div === div || e.div === sous));
+  const r = hasard(melange(M.graine, 'libres', M.saison, M.semaine)); return L.sort(() => r() - 0.5).slice(0, 8).map(e => e.id); }
 function reprendre(M, eqId){
   const e = M.equipes[eqId], c = M.clubs[e.club];
   Object.assign(M.manager, {equipe:eqId, club:c.id, confiance:55, depuis:M.saison, limoge:false, raison:null});
@@ -352,8 +355,8 @@ function mouvements(M, C, r){
   const parDiv = d => Object.keys(M.poules).filter(k => k.startsWith(d + '-')).map(k => C[k]);
   const ratio = l => l.j ? l.pts / l.j : 0;
   /* R3 : deux derniers relégués (les tarnais vont en D1 ; les autres quittent le jeu et sont remplacés par un promu d'un autre district) */
-  const r3 = parDiv('R3')[0] || [], descR3 = r3.slice(-MT.R3.descend).map(l => l.id), descTarn = descR3.filter(id => !M.clubs[P(id).club].ext).length;
-  for (const id of descR3){ if (M.clubs[P(id).club].ext) out[id] = 'HORS'; else out[id] = 'D1'; }
+  const r3 = parDiv('R3')[0] || [], descR3 = r3.slice(-MT.R3.descend).map(l => l.id), descTarn = descR3.filter(id => !M.clubs[P(id).club].ext || (M.manager && M.manager.equipe === id)).length;
+  for (const id of descR3){ if (M.clubs[P(id).club].ext && !(M.manager && M.manager.equipe === id)) out[id] = 'HORS'; else out[id] = 'D1'; }   // l'équipe du joueur reste dans le jeu
   /* montées (avec la règle : une réserve ne monte pas dans la division de son équipe supérieure) */
   const peutMonter = (id, vers) => { const e = P(id); return !M.clubs[e.club].equipes.some(o => o !== id && P(o).num < e.num && (out[o] || P(o).div) === vers); };
   const choisirMontees = (d, vers) => {

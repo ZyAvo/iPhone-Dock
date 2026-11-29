@@ -1,4 +1,4 @@
-// mon-ecran-version: 9d541735
+// mon-ecran-version: c46104b4
 // DM27 : banc d'essai du moteur. Usage : node outils/dev/dm27-essai.mjs [matchs par division] [saisons] [options]
 // options : --rapide (cale le moteur rapide sur le moteur détaillé et affiche les paramètres), --systemes (matrice des systèmes),
 //           --consignes (effet des consignes), --graine=N
@@ -92,7 +92,7 @@ if (opt('consignes')){
 
 /* saisons complètes avec une équipe gérée (le moteur détaillé pour elle, le rapide pour les autres) */
 if (nbS > 0){
-  const W = DM.nouveauMonde(graine + 1); DM.choisirClub(W, DM.clubsDeDepart(W)[0], 'Essai');
+  const W = DM.nouveauMonde(graine + 1); DM.choisirClub(W, DM.clubsDeDepart(W, 'D4').find(id => W.equipes[id].num === 1), 'Essai');
   const t1 = Date.now(); let semaines = 0;
   for (let s = 0; s < nbS; s++){
     const sais = W.saison;

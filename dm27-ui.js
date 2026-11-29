@@ -1,4 +1,4 @@
-// mon-ecran-version: 473fca74
+// mon-ecran-version: 4234379e
 /* DM27 (v184) — écrans du prototype : parties (3 emplacements, IndexedDB, synchro chiffrée comme QM27), accueil, match (déroulé puis
    résumé), effectif et fiche joueur, tactique (système, consignes, composition, tireurs), compétition (classements, résultats,
    calendrier, palmarès), club (président, finances, jeunes, réglages, sauvegardes). Visuels de QM27 (thème Grimoire), sans scènes. */
@@ -44,7 +44,11 @@ function toast(t){ const el = document.createElement('div'); el.className = 'toa
 function feuille(html){ fermerFeuille(); const f = document.createElement('div'); f.className = 'fond'; f.innerHTML = `<div class="feuille" role="dialog">${html}</div>`;
   f.addEventListener('click', e => { if (e.target === f) fermerFeuille(); }); document.body.appendChild(f); }
 function fermerFeuille(){ document.querySelectorAll('.fond').forEach(f => f.remove()); }
-const blason = (cid, cls = '') => { const c = M.clubs[cid] || {couleurs:['#555', '#ccc'], sigle:'?'}; return `<span class="blason ${cls}" style="--c1:${c.couleurs[0]};--c2:${c.couleurs[1]}">${esc(c.sigle)}</span>`; };
+/* blason : le logo du club (image de la FFF) s'il est connu et chargé, sinon le blason dessiné à ses couleurs avec son sigle */
+const blasonDe = (W, cid, cls = '') => { const c = W.clubs[cid] || {couleurs:['#555', '#ccc'], sigle:'?'}, n = D.LOGOS[cid];
+  const img = n ? `<img src="${D.LOGO_URL.replace('{n}', n)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentNode.classList.remove('logo');this.remove()">` : '';
+  return `<span class="blason ${cls}${n ? ' logo' : ''}" style="--c1:${c.couleurs[0]};--c2:${c.couleurs[1]}"><b>${esc(c.sigle)}</b>${img}</span>`; };
+const blason = (cid, cls) => blasonDe(M, cid, cls);
 const blasonEq = (id, cls) => blason(M.equipes[id] ? M.equipes[id].club : null, cls);
 const classeNote = n => n >= 14 ? 'n4' : n >= 10 ? 'n3' : n >= 7 ? 'n2' : 'n1';
 const classeAttr = v => v >= 15 ? 'a4' : v >= 10 ? 'a3' : v >= 6 ? 'a2' : 'a1';
@@ -138,7 +142,7 @@ function rendre(){
 function vueDemarrage(){
   const L = emplacements();
   return `<div class="logo-qm"><img src="icones/dm27-180.png" alt="" width="64" height="64" style="border-radius:16px"><h1>District Manager 27<small>FOOT AMATEUR · DISTRICT DU TARN</small></h1></div>
-  <p class="sous">Prends une équipe de Départemental 4 et emmène-la le plus haut possible : la Régional 3 est le sommet du jeu. Clubs et poules réels de la saison 2026-2027 ; joueurs, dirigeants et arbitres inventés.</p>
+  <p class="sous">Prends n'importe quelle équipe du Tarn, de la D4 à la Régional 3 (le sommet du jeu), et emmène-la le plus haut possible. Clubs et poules réels de la saison 2026-2027 ; joueurs, dirigeants et arbitres inventés.</p>
   <div class="carte"><h2>Parties</h2><div class="liste">${[1, 2, 3].map(n => { const e = L[n];
     return `<div class="el emp"><span class="num">${n}</span><div class="t"><b>${e ? esc(e.nomClub) : 'Emplacement libre'}</b><span>${e ? `${esc(e.manager)} · saison ${esc(e.saison)}${e.date ? ' · ' + fmtDate(e.date) : ''}` : 'Nouvelle partie'}</span></div>
       ${e ? `<button class="btn" data-act="charger" data-n="${n}">Reprendre</button><button class="fermer" data-act="effacerEmp" data-n="${n}" aria-label="Effacer">✕</button>` : `<button class="btn sec" data-act="nouvelle" data-n="${n}">Créer</button>`}</div>`; }).join('')}</div>
@@ -147,18 +151,21 @@ function vueDemarrage(){
   <p class="petit mut">Prototype v184 : une saison se joue entièrement (moteur de match détaillé pour ton équipe). Viendront ensuite l'équipe B et le brûlage, les licences et les mutés, les coupes, l'économie complète, le direct en 2D et le recrutement.</p>`;
 }
 function vueChoixClub(){
-  const W = U.monde || M, ids = DM.clubsDeDepart(W).sort((a, b) => W.equipes[a].poule.localeCompare(W.equipes[b].poule) || DM.nomEquipe(W, W.equipes[a]).localeCompare(DM.nomEquipe(W, W.equipes[b])));
+  const W = U.monde || M, div = U.divChoix || 'D4', DV = D.DIVISIONS.find(d => d.id === div);
+  const ids = DM.clubsDeDepart(W, div).sort((a, b) => W.equipes[a].poule.localeCompare(W.equipes[b].poule) || DM.nomEquipe(W, W.equipes[a]).localeCompare(DM.nomEquipe(W, W.equipes[b])));
+  let poule = null;
   return `<div class="carte"><h2>Ton nom</h2><input class="champ" id="nomMgr" value="${esc(U.nom)}" placeholder="Nom de l'entraîneur" maxlength="30" autocomplete="off"></div>
-  <div class="carte"><h2>Choisis ton club (Départemental 4)</h2><p class="mut petit" style="margin:0 0 8px">Ces clubs ont leur équipe première en D4. Tu es entraîneur et dirigeant : le président peut te remercier si les résultats ne suivent pas.</p>
-  <div class="liste">${ids.map(id => { const e = W.equipes[id], n = DMM.niveauEquipe(W, DM.equipeMatch(W, id));
-    return `<button class="el" data-act="prendreClub" data-e="${id}">${blason(e.club)}<div class="t"><b>${esc(DM.nomEquipe(W, e))}</b><span>D4 · poule ${e.poule} · ${e.effectif.length} joueurs</span></div><div class="d"><span class="etoiles">${etoiles(n * 2)}</span></div></button>`; }).join('')}</div></div>`;
+  <div class="carte"><h2>Choisis ton équipe</h2><p class="mut petit" style="margin:0 0 8px">N'importe quelle équipe, de la D4 à la R3 (le sommet du jeu), équipes réserves comprises. Tu es entraîneur et dirigeant : le président peut te remercier si les résultats ne suivent pas.</p>
+  <div class="seg" style="margin-bottom:10px">${D.DIVISIONS.map(d => `<button class="${d.id === div ? 'on' : ''}" data-act="divChoix" data-d="${d.id}">${d.court}</button>`).join('')}</div>
+  <div class="liste">${ids.map(id => { const e = W.equipes[id], c = W.clubs[e.club], n = DMM.niveauEquipe(W, DM.equipeMatch(W, id));
+    const tete = e.poule !== poule && DV.poules.length > 1 ? `<p class="petit mut" style="margin:10px 2px 2px;font-weight:650">Poule ${e.poule}</p>` : ''; poule = e.poule;
+    return `${tete}<button class="el" data-act="prendreClub" data-e="${id}">${blasonDe(W, e.club)}<div class="t"><b>${esc(DM.nomEquipe(W, e))}</b><span>${DV.court}${e.poule === 'U' ? '' : ' · poule ' + e.poule}${e.num > 1 ? ` · équipe ${e.num}` : ''}${c.ext ? ' · ' + esc(c.ext) : ''}</span></div><div class="d"><span class="etoiles">${etoiles((n - DV.niveau + 2.5) * 4)}</span></div></button>`; }).join('')}</div></div>`;
 }
-
 /* ---------- accueil ---------- */
 function vueAccueil(){
   const e = moiE(), mgr = M.manager, S = DM.semaine(M), m = DM.matchDuJoueur(M);
-  if (mgr.limoge) return `<div class="carte"><h2>Limogé</h2><p class="msg">${esc(mgr.raison || '')}</p><p class="mut">Ces clubs de D4 cherchent un entraîneur :</p>
-    <div class="liste">${DM.clubsLibres(M).map(id => `<button class="el" data-act="reprendre" data-e="${id}">${blasonEq(id)}<div class="t"><b>${esc(nomEq(id))}</b><span>D4 · poule ${M.equipes[id].poule}</span></div></button>`).join('')}</div></div>`;
+  if (mgr.limoge) return `<div class="carte"><h2>Limogé</h2><p class="msg">${esc(mgr.raison || '')}</p><p class="mut">Ces clubs cherchent un entraîneur :</p>
+    <div class="liste">${DM.clubsLibres(M).map(id => `<button class="el" data-act="reprendre" data-e="${id}">${blasonEq(id)}<div class="t"><b>${esc(nomEq(id))}</b><span>${divNom(M.equipes[id].div)}${M.equipes[id].poule === 'U' ? '' : ' · poule ' + M.equipes[id].poule}</span></div></button>`).join('')}</div></div>`;
   const cle = DM.pouleDe(M, e.id), rg = DM.rangDe(M, e.id), L = M.tables[cle][e.id];
   let prochain = '';
   if (m){ const dom = m.dom === e.id, adv = dom ? m.ext : m.dom, ra = DM.rangDe(M, adv);
@@ -331,7 +338,8 @@ const ACT = {
   retour:() => { U.vue = 'effectif'; rendre(); },
   fermer:() => fermerFeuille(),
   charger:async d => { try{ await chargerEmp(+d.n); rendre(); }catch(e){ toast(e.message); } },
-  nouvelle:d => { U.empNeuf = +d.n; U.monde = DM.nouveauMonde((Date.now() ^ (Math.random() * 1e9)) >>> 0); M = U.monde; M.manager = null; EMP = null; rendre(); },
+  nouvelle:d => { U.divChoix = 'D4'; U.empNeuf = +d.n; U.monde = DM.nouveauMonde((Date.now() ^ (Math.random() * 1e9)) >>> 0); M = U.monde; M.manager = null; EMP = null; rendre(); },
+  divChoix:d => { U.divChoix = d.d; rendre(); },
   prendreClub:d => { const nom = ($('#nomMgr') || {}).value || 'Coach'; DM.choisirClub(M, d.e, nom.trim() || 'Coach'); EMP = U.empNeuf; U.monde = null; U.vue = 'accueil'; sauver(); rendre(); },
   effacerEmp:async d => { if (!confirm(`Effacer la partie de l'emplacement ${d.n} ?`)) return; await Base.effacer('p' + d.n); const L = emplacements(); delete L[d.n]; LS.ecrire(K_EMP, L); rendre(); },
   importer:() => $('#fichier').click(),

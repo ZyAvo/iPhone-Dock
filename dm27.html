@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="mon-ecran-version" content="58ffb6cc">
+<meta name="mon-ecran-version" content="fe1ed785">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>DM27</title>
 <meta name="apple-mobile-web-app-title" content="DM27">
@@ -186,6 +186,12 @@ nav.qm-nav button.on{color:var(--accent)}
 .aide h3{margin:12px 0 4px;font-size:.95rem}
 
 /* ---------- DM27 ---------- */
+/* v185 : logos des clubs (images de la FFF) sur fond clair ; le sigle reste dessous tant que l'image n'est pas chargée */
+.blason{position:relative;overflow:hidden}
+.blason > b{font-weight:800}
+.blason.logo{background:#fff;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08), 0 3px 8px -4px rgba(0,0,0,.5)}
+.blason.logo > b{color:#888;text-shadow:none;font-size:.55rem}
+.blason > img{position:absolute;inset:2px;width:calc(100% - 4px);height:calc(100% - 4px);object-fit:contain;background:#fff;border-radius:inherit}
 .marque-dm{font-weight:800;letter-spacing:.02em;color:var(--or)}
 .poste{width:auto;min-width:30px;padding:0 4px;font-size:.64rem}
 .poste.G{color:#2e8b57} .poste.D{color:#3a7bd5} .poste.M{color:var(--or)} .poste.A{color:#c0392b}
@@ -227,10 +233,10 @@ table.cl td.p{color:var(--ink-faint)} table.cl tr.monte td:first-child{box-shado
 <nav class="qm-nav" id="nav" hidden aria-label="Menus du jeu"><div class="in"></div></nav>
 <input type="file" id="fichier" accept=".json,application/json" hidden>
 <script src="synchro.js?v=848eea30"></script>
-<script src="dm27-donnees.js?v=93e4d741"></script>
+<script src="dm27-donnees.js?v=8aff77bf"></script>
 <script src="dm27-match.js?v=ea5a10e6"></script>
-<script src="dm27.js?v=209e2145"></script>
-<script src="dm27-ui.js?v=473fca74"></script>
+<script src="dm27.js?v=8783d6d0"></script>
+<script src="dm27-ui.js?v=4234379e"></script>
 <script src="commun.js?v=fc411b5f"></script>
 </body>
 </html>
