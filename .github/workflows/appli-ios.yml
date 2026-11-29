@@ -1,18 +1,26 @@
-# mon-ecran-version: 71fe94d4
+# mon-ecran-version: 0ebe37df
 name: Appli iOS (essai)
 
 # Fabrique l'appli iOS d'essai « KiosK » (dossier appli-ios) sur un Mac de GitHub, sans signature (v71).
 # Lancement à la main : onglet Actions → « Appli iOS (essai) » → Run workflow (quelques minutes).
 # Résultat : « KiosK-ipa » dans Artifacts, en bas de la page du passage (un .zip qui contient KiosK.ipa).
+# v186 : choix KiosK / QM27 / DM27 dans Run workflow (même coquille : nom, identifiant d'appli, page d'ouverture, icône) ;
+#        résultat « QM27-ipa » ou « DM27-ipa ». Compte Apple gratuit : 3 applis installées au plus (KiosK + QM27 + DM27).
 # Installation depuis un PC Windows avec Sideloadly et ton identifiant Apple : voir outils/dev/APPLIS.md (gratuit : 7 jours, puis réinstaller).
 on:
   workflow_dispatch:
+    inputs:
+      appli:                         # v186 : même coquille pour les deux jeux
+        description: 'Appli à fabriquer'
+        type: choice
+        options: ['KiosK', 'QM27', 'DM27']
+        default: 'KiosK'
 
 permissions:
   contents: read
 
 concurrency:
-  group: appli-ios
+  group: appli-ios-${{ inputs.appli }}      # v186 : QM27 et DM27 peuvent se fabriquer en même temps
   cancel-in-progress: true
 
 jobs:
@@ -21,6 +29,18 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+
+      - name: Choix de l'appli
+        env:
+          APPLI: ${{ inputs.appli }}
+        run: |
+          case "$APPLI" in
+            QM27) echo "NOM=QM27" >> $GITHUB_ENV; echo "IDENT=io.github.kiosk.qm27" >> $GITHUB_ENV; echo "PAGE=qm27.html" >> $GITHUB_ENV
+                  cp appli-ios/icones/qm27-1024.png appli-ios/KiosK/Assets.xcassets/AppIcon.appiconset/icone-1024.png ;;
+            DM27) echo "NOM=DM27" >> $GITHUB_ENV; echo "IDENT=io.github.kiosk.dm27" >> $GITHUB_ENV; echo "PAGE=dm27.html" >> $GITHUB_ENV
+                  cp appli-ios/icones/dm27-1024.png appli-ios/KiosK/Assets.xcassets/AppIcon.appiconset/icone-1024.png ;;
+            *)    echo "NOM=KiosK" >> $GITHUB_ENV; echo "IDENT=io.github.kiosk.dock" >> $GITHUB_ENV; echo "PAGE=" >> $GITHUB_ENV ;;
+          esac
 
       - name: Outil XcodeGen
         run: brew install xcodegen
@@ -35,22 +55,23 @@ jobs:
           set -o pipefail
           compte=$(echo "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
           depot="${GITHUB_REPOSITORY#*/}"
-          adresse="https://${compte}.github.io/${depot}/"
-          echo "Adresse du dock : $adresse"
+          adresse="https://${compte}.github.io/${depot}/${PAGE}"
+          echo "$NOM ($IDENT) : $adresse"
           xcodebuild -project KiosK.xcodeproj -target KiosK -configuration Release -sdk iphoneos \
-            SYMROOT="$PWD/build" KIOSK_URL="$adresse" \
+            SYMROOT="$PWD/build" KIOSK_URL="$adresse" APPLI_NOM="$NOM" PRODUCT_BUNDLE_IDENTIFIER="$IDENT" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -n 60
           test -d build/Release-iphoneos/KiosK.app
 
-      - name: Fichier KiosK.ipa
+      - name: Fichier .ipa
         run: |
           mkdir -p ipa/Payload
           cp -R appli-ios/build/Release-iphoneos/KiosK.app ipa/Payload/
-          (cd ipa && zip -qry ../KiosK.ipa Payload)
-          ls -la KiosK.ipa
+          (cd ipa && zip -qry "../$NOM.ipa" Payload)
+          ls -la "$NOM.ipa"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' -c 'Print :CFBundleIdentifier' -c 'Print :KioskURL' ipa/Payload/KiosK.app/Info.plist || true
 
       - uses: actions/upload-artifact@v4
         with:
-          name: KiosK-ipa
-          path: KiosK.ipa
+          name: ${{ env.NOM }}-ipa
+          path: ${{ env.NOM }}.ipa
           retention-days: 14
