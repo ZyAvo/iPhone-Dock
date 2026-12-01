@@ -1,4 +1,4 @@
-// mon-ecran-version: c5d7c7a4
+// mon-ecran-version: 2df82019
 /* QM27 (v90, lot 7) — vestiaire et mercato, sans affichage. Expose window.QMH et complète window.QMC. Chargé après qm27-domaine.js.
    Vestiaire : ambiance, leaders, clans, mentorat, causeries, presse (La Gazette du sorcier).
    Mercato : attributs connus selon le travail du recruteur, offres par hibou (réponse la semaine suivante, contre-offres, clubs qui doublent),
@@ -335,6 +335,7 @@ function annonceSemaine(M, S, r){
 function cote(M, X){ const moi = X.joueur, F = [0, 1].map(k => { const t = Q().titulaires(X.e[k]).map(id => M.joueurs[id]).filter(Boolean); return t.reduce((s, j) => s + n20(j), 0) / (t.length || 1); });
   const p = borne(0.5 + (F[moi] - F[1 - moi]) * 0.12 + (X.domicile && moi === 0 ? 0.04 : -0.02), 0.15, 0.85); return Math.round(1 / p * 0.92 * 100) / 100; }
 function parier(M, X, mise){
+  if (root.QMK) return root.QMK.parierDirect(M, X, mise);   // v187 : la bourse du manager et le bookmaker des Caves
   const h = H()(M), U = monClub(M); if (!h.triche) return {ok:false, msg:'Les paris sont désactivés (Réglages).'};
   if (!U || mise <= 0 || mise > U.budget) return {ok:false, msg:'Mise impossible.'};
   if (X.pari) return {ok:false, msg:'Pari déjà placé.'};
@@ -343,6 +344,7 @@ function parier(M, X, mise){
   return {ok:true, msg:`${euros(mise)} misés à ${String(c).replace('.', ',')} contre 1 sur ta victoire`};
 }
 function soudoyer(M, X){
+  if (root.QMK) return root.QMK.soudoyer(M, X);   // v187
   const h = H()(M), U = monClub(M); if (!h.triche) return {ok:false, msg:'Désactivé (Réglages).'};
   if (X.pot) return {ok:false, msg:'C\'est déjà fait.'};
   const adv = X.e[1 - X.joueur], prix = arrondi(80000 + (adv.rep || 60) * 3000, 10000);

@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="mon-ecran-version" content="a4447b52">
+<meta name="mon-ecran-version" content="edd612aa">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>QM27</title>
 <meta name="apple-mobile-web-app-title" content="QM27">
@@ -145,6 +145,22 @@ h1.grand{font-size:1.7rem;letter-spacing:-.03em;margin:4px 0 0;line-height:1.1}
 .affiche-j .eq .eu-pl{font-size:.72rem;font-weight:600;color:var(--ink)}.affiche-j .eq.moi b{color:var(--accent)}
 .el small.rg{display:inline-block;font-size:.66rem;font-weight:700;color:var(--ink-soft);background:var(--card-2,rgba(0,0,0,.05));border:1px solid var(--line);border-radius:6px;padding:0 4px;margin-left:2px;vertical-align:1px}
 .el .t b.jr{white-space:normal;line-height:1.3}.el .t b.jr i.eqn{font-style:normal;white-space:nowrap}.affiche-j .eq .eu-pl i{font-style:normal;white-space:nowrap}
+/* v187 : les Caves */
+.cv-g{display:grid;gap:12px}@media(min-width:900px){.cv-g{grid-template-columns:1fr 1fr;align-items:start}.cv-g .cv-book{grid-row:span 3}}
+.cv-g .carte{margin:0}.cv-solde{font-size:1.9rem;font-weight:800;margin:0 0 2px;font-variant-numeric:tabular-nums}.cv-solde.moins{color:var(--mauvais)}
+.cv-mt{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:.86rem}.cv-mt.plus{color:var(--bon)}.cv-mt.moins{color:var(--mauvais)}
+.cv-jauge{position:relative;height:12px;border-radius:7px;background:var(--line);overflow:hidden}.cv-jauge i{display:block;height:100%;border-radius:7px;background:var(--bon);transition:width .4s}
+.cv-jauge span{position:absolute;top:0;bottom:0;width:2px;background:var(--ink-soft);opacity:.6}.cv-oeil.orange .cv-jauge i{background:#e09a2c}.cv-oeil.rouge .cv-jauge i{background:var(--mauvais)}.cv-oeil.rouge{box-shadow:0 0 0 2px color-mix(in srgb,var(--mauvais) 45%,transparent)}
+.cv-obj .t span{white-space:normal}.cv-obj .cv-etat{font-size:.72rem;color:var(--ink-soft);font-style:italic}.cv-obj.interdit{background:color-mix(in srgb,var(--mauvais) 5%,transparent)}
+.cv-tag{font-size:.62rem;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--mauvais);border:1px solid currentColor;border-radius:5px;padding:0 4px;vertical-align:2px}
+.cv-obj .btn.mini{flex:none;min-width:84px}.cv-obj .btn[disabled]{opacity:1;background:transparent;color:var(--ink-faint);border:1px dashed var(--line);box-shadow:none;filter:grayscale(1)}
+.cv-comp{border-top:1px solid var(--line);padding:6px 0}.cv-comp>summary{cursor:pointer;font-weight:700;padding:6px 0;list-style-position:inside}
+.cv-m{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center;padding:6px 4px;border-radius:10px}.cv-m.moi{background:color-mix(in srgb,var(--accent) 9%,transparent)}
+.cv-eq{display:flex;align-items:center;gap:4px;min-width:0;font-size:.82rem;font-weight:600;flex-wrap:wrap}.cv-eq i{font-style:normal;color:var(--ink-soft)}.cv-eq .blason,.cv-eq img{width:20px;height:20px;flex:none}
+.cv-c{display:flex;gap:4px}.cv-c button{display:grid;place-items:center;min-width:48px;min-height:44px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;font-size:.8rem;font-variant-numeric:tabular-nums;cursor:pointer;padding:2px 4px}
+.cv-c button small{font-size:.6rem;font-weight:600;color:var(--ink-soft)}.cv-c button.on{background:var(--accent);border-color:var(--accent);color:#fff}.cv-c button.on small{color:#fff}
+.cv-slip{border:1px dashed var(--accent);border-radius:12px;padding:8px 10px;margin:10px 0}.cv-sl{display:flex;gap:8px;align-items:center;font-size:.82rem;padding:3px 0}.cv-sl span{flex:1;min-width:0}.cv-sl .fermer{width:28px;height:28px;flex:none}
+.cv-espion{margin-top:10px;border-top:1px solid var(--line);padding-top:6px}.cv-esp-g{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;font-size:.8rem}.cv-esp-g span{display:flex;flex-direction:column}.cv-esp-g i{font-style:normal;font-size:.68rem;color:var(--ink-soft)}
 .el.moi{background:color-mix(in srgb,var(--accent) 9%,transparent);border-radius:10px}
 .jauge{height:8px;border-radius:5px;background:var(--line);overflow:hidden}
 .jauge i{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg, var(--mauvais), var(--moyen) 45%, var(--bon))}
@@ -1362,23 +1378,25 @@ html.desk .er{cursor:grab}
 <input type="file" id="fichier" accept=".json,application/json" hidden>
 <script src="synchro.js?v=848eea30"></script>
 <script src="qm27-donnees.js?v=a08ae246"></script>
-<script src="qm27.js?v=1c3b956a"></script>
+<script src="qm27.js?v=ff262721"></script>
 <script src="qm27-club.js?v=0e125546"></script>
 <script src="qm27-carriere.js?v=35f08871"></script>
 <script src="qm27-domaine.js?v=60597a0d"></script>
-<script src="qm27-vestiaire.js?v=c5d7c7a4"></script>
-<script src="qm27-presse.js?v=c8907b53"></script>
+<script src="qm27-vestiaire.js?v=2df82019"></script>
+<script src="qm27-presse.js?v=ca92189d"></script>
 <script src="qm27-tactique.js?v=82a3b71f"></script>
 <script src="qm27-bureau.js?v=80fc8277"></script>
 <script src="qm27-prix.js?v=aa5e2f34"></script>
 <script src="qm27-europe.js?v=d5461710"></script>
 <script src="qm27-nations.js?v=0c2a6324"></script>
+<script src="qm27-caves.js?v=8fd682b8"></script>
 <script src="qm27-visuel.js?v=475e9f0c"></script>
-<script src="qm27-ui.js?v=f502a832"></script>
+<script src="qm27-ui.js?v=247d20f6"></script>
 <script src="qm27-fiche.js?v=f53c5a7b"></script>
 <script src="qm27-lieux.js?v=a835c270"></script>
 <script src="qm27-direct.js?v=2b32fd29"></script>
-<script src="qm27-ecrans.js?v=592af029"></script>
+<script src="qm27-ecrans.js?v=d85fc7df"></script>
+<script src="qm27-caves-ui.js?v=71e7335a"></script>
 <script src="qm27-stats.js?v=d7377b86"></script>
 <script src="commun.js?v=fc411b5f"></script>
 </body>

@@ -1,4 +1,4 @@
-// mon-ecran-version: c8907b53
+// mon-ecran-version: ca92189d
 /* QM27 (v94) — conférences de presse, sans affichage. Expose window.QMP. Chargé après qm27-vestiaire.js.
    Après chaque match : 1 à 3 questions (réglage), posées par des médias différents et tirées selon le contexte
    (résultat, vif d'or, joueurs du match, blessures, série, classement, objectif, mercato, vestiaire, supporters, finances,
@@ -347,6 +347,7 @@ function conference(M, X, n){
       r:s.r.filter(a => !a[3] || a[3](x)).map(a => ({ton:a[0], t:remplir(a[1], x, cible), fx:a[2]}))};
   });
   X.presse = {qs, i:0, faits:[], fin:false, ctx:{c:x.c, adv:x.adv, m:x.mg ? x.mg.nom : '', sixn:x.sixn}};
+  if (!x.sixn && root.QMK && root.QMK.parole(M)){ X.parole = true; X.presse.parole = true; }   // v187
   return X.presse;
 }
 /* applique les effets, renvoie les puces [libellé, valeur, type] */
@@ -354,6 +355,7 @@ function appliquer(M, X, fx, cibleId){
   const mg = M.manager, U = !X.sixn && mg && mg.club ? M.clubs[mg.club] : null, out = [];
   const ids = U ? U.effectif : [...['P', 'B', 'A', 'G'].flatMap(p => X.e[X.joueur][p] || []), ...(X.e[X.joueur].banc || [])];
   const eff = ids.map(id => M.joueurs[id]).filter(Boolean), cible = cibleId && M.joueurs[cibleId] && ids.includes(cibleId) ? M.joueurs[cibleId] : null;
+  if (X.parole) fx = Object.fromEntries(Object.entries(fx).map(([k, v]) => [k, Math.max(0, v)]));   // v187 : élixir de belle parole (les Caves)
   const mor = (j, v) => { j.moral = borne(j.moral + v, 5, 100); };
   if (fx.eq){ for (const j of eff) mor(j, fx.eq); out.push(['Moral du groupe', fx.eq]); }
   if (fx.j && cible){ mor(cible, fx.j); out.push([nomJ(cible), fx.j]); }
@@ -376,12 +378,13 @@ function repondre(M, X, idx){
 }
 function terminer(M, X){
   const P = X.presse; P.fin = true;
+  if (X.parole && root.QMK) root.QMK.consommerParole(M);   // v187
   const mg = M.manager, cx = P.ctx, h = H() ? H().etat(M) : null;
   const marquant = P.faits.filter(f => f.ton !== 'evasif').sort((a, b) => b.poids - a.poids)[0] || P.faits[0];
   const L = TONS[marquant.ton][1], cible = marquant.cible && M.joueurs[marquant.cible];
   let titre = L[Math.abs(Q().melange(M.graine, X.idMatch || 0, marquant.ton)) % L.length].replace('{c}', cx.c).replace('{m}', cx.m).replace('{adv}', cx.adv).replace('{j}', cible ? nomJ(cible) : cx.c);
   const corps = `Après ${cx.c} – ${cx.adv}, en conférence de presse :\n\n` + P.faits.map(f => `${f.media} : « ${f.q} »\n— « ${f.t} »`).join('\n\n')
-    + `\n\nRelation avec la presse : ${mg && mg.presse != null ? mg.presse : 50} / 100.`;
+    + `\n\nRelation avec la presse : ${mg && mg.presse != null ? mg.presse : 50} / 100.` + (X.parole ? '\n\nÉlixir de belle parole : aucun faux pas.' : '');
   Q().message(M, `La Gazette du sorcier : ${titre}`, corps, 'presse');
   if (h){ h.presse = h.presse || {}; h.presse[X.idMatch || ('t' + (M.tic || 0))] = P.faits.map(f => f.ton); const ks = Object.keys(h.presse); for (const k of ks.slice(0, Math.max(0, ks.length - 30))) delete h.presse[k]; }
 }

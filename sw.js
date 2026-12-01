@@ -1,4 +1,4 @@
-// mon-ecran-version: ca7cad1b
+// mon-ecran-version: cf83d31c
 /* Mon Écran — mise en mémoire sur l'iPhone pour un démarrage instantané, même sans réseau.
    - Pages (accueil, actus, sport, état) : dernière version si le réseau répond en moins de 1,5 s,
      sinon la version en mémoire tout de suite, mise à jour en arrière-plan (la page se recharge seule
@@ -20,7 +20,7 @@ self.addEventListener('activate', e => {
     .then(() => self.clients.claim()));
 });
 
-const isPage = (req, url) => req.mode === 'navigate' || /\.html$|\/$|\/(noyau|themes|synchro|tv|match|commun|ambreval|ambreval-art|ambreval-ui|qm27|qm27-donnees|qm27-club|qm27-carriere|qm27-domaine|qm27-vestiaire|qm27-bureau|qm27-prix|qm27-europe|qm27-visuel|qm27-ui|qm27-ecrans|qm27-stats|qm27-presse|qm27-tactique|qm27-nations|qm27-fiche|qm27-lieux|qm27-direct|dm27-donnees|dm27-match|dm27|dm27-ui)\.js$|\/commun\.css$|\/config\/config\.js$/.test(url.pathname);   // noyau.js, themes.js, synchro.js : même règle que les pages
+const isPage = (req, url) => req.mode === 'navigate' || /\.html$|\/$|\/(noyau|themes|synchro|tv|match|commun|ambreval|ambreval-art|ambreval-ui|qm27|qm27-donnees|qm27-club|qm27-carriere|qm27-domaine|qm27-vestiaire|qm27-bureau|qm27-prix|qm27-europe|qm27-visuel|qm27-ui|qm27-ecrans|qm27-stats|qm27-presse|qm27-tactique|qm27-nations|qm27-fiche|qm27-lieux|qm27-direct|qm27-caves|qm27-caves-ui|dm27-donnees|dm27-match|dm27|dm27-ui)\.js$|\/commun\.css$|\/config\/config\.js$/.test(url.pathname);   // noyau.js, themes.js, synchro.js : même règle que les pages
 const pageKey = url => { const p = url.pathname.replace(/\/$/, '/index.html'), v = url.searchParams.get('v'); return new URL(p, url.origin).href + (v ? '?v=' + v : ''); };   // sans « ?code=… » etc. ; v144 : avec « ?v=<empreinte> » (adresses versionnées par empaqueter.py)
 
 /* Pages : réseau d'abord s'il répond vite (1,5 s), sinon la version en mémoire (affichage immédiat),

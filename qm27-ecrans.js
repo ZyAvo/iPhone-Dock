@@ -1,4 +1,4 @@
-// mon-ecran-version: 592af029
+// mon-ecran-version: d85fc7df
 /* QM27 (v91, lot 8) — écrans du domaine et du bureau. Chargé après qm27-ui.js, dont il reçoit la boîte à outils (window.QMU).
    Carte du domaine (accueil Club) et ses lieux, bureau du président, profil du manager, salle des trophées et records,
    boîte de réception, effectif en colonnes, annuaire des clubs, calendrier par mois et par saison, entraînement programmable, menu Plus. */
@@ -408,7 +408,7 @@ const SCENES = {
     {id:'escalier', zone:ESC_CH, calques:[sousZone('chateau-banniere-gris-A', 'fixe gris', BAN_CH, ESC_CH), ['scenes/chateau-escalier-E', 'b'], sousZone('chateau-banniere-gris-E', 'b gris', BAN_CH, ESC_CH)],
       anim:'bascule', vivant:2, nom:'Les bureaux', vue:'bureaux'},
     {id:'salle', zone:[725, 530, 1000, 975], calques:[['scenes/chateau-salle-C', 'b']], plaque:'d', anim:'bascule', nom:'La grande salle', vue:'grandesalle'},
-    {id:'soussol', zone:[0, 960, 320, 1360], calques:[['scenes/chateau-soussol-D', 'b']], plaque:'g', anim:'bascule', vivant:1, nom:'Le sous-sol', vue:'soussol'},
+    {id:'soussol', zone:[0, 960, 320, 1360], calques:[['scenes/chateau-soussol-D', 'b']], plaque:'g', anim:'bascule', vivant:1, nom:'Les Caves', vue:'soussol'},
     {id:'infirmerie', zone:[62, 635, 292, 960], calques:[['scenes/chateau-infirmerie-B', 'b']], plaque:'g', anim:'bascule', nom:'L\'infirmerie', act:'batiment', args:{b:'infirmerie'}},   // après le sous-sol : son étiquette passe au-dessus
   ]},
   /* v139 : le stade, accueil du jeu (panorama : glisser au doigt) ; grille → entrée, échoppe → Bazar, tente → buvette, tableau des scores →
@@ -560,7 +560,7 @@ function vueHall(){   // v143 : le hall du château
   const c = moi(), n = nonLus();
   vuePiece('hall', 'Le hall du château', `${esc(c.nom)}${n ? ` · ${plur(n, 'message')} non lu${n > 1 ? 's' : ''}` : ''}`, 'Toutes les portes du hall',
     [['bureaux', 'Les bureaux', 'À l\'étage : le manager, le président, le recrutement, les jeunes'], ['grandesalle', 'La grande salle', 'Fédération, Gazette, courrier, classements'],
-     ['', 'L\'infirmerie', 'Les blessés et les soins', 'batiment', 'infirmerie'], ['soussol', 'Le sous-sol', 'Les potions'], ['accueil', 'Le stade', 'Ressortir vers le terrain']]);
+     ['', 'L\'infirmerie', 'Les blessés et les soins', 'batiment', 'infirmerie'], ['soussol', 'Les Caves', 'Ta bourse, potions, sorts et bookmaker'], ['accueil', 'Le stade', 'Ressortir vers le terrain']]);
   if (sceneDispo('hall')) V.colorierProduits(VUE, c);   // la grande bannière aux couleurs du club
 }
 /* v143 : les pièces derrière le hall, en attendant leurs scènes */
@@ -835,8 +835,8 @@ ACT.recLigue = d => { U.recLigue = d.l; rendre(); };
 ACT.palmares = () => { U.troph = 'palmares'; aller('trophees'); };
 
 /* ============================== Boîte de réception ============================== */
-const CAT = {pres:'Président', staff:'Staff', club:'Club', mercato:'Mercato', bless:'Infirmerie', sixn:'Sélections', carriere:'Carrière', presse:'Presse', formation:'Formation', prix:'Prix', europe:'Europe', bancs:'Bancs', info:'Divers'};
-const ICO_MSG = {pres:'🏛️', staff:'🧙', club:'🏰', mercato:'🦉', bless:'✚', sixn:'🏆', carriere:'🧭', presse:'🗞️', formation:'🎓', prix:'🏅', europe:'💍', bancs:'🪑', info:'✉️'};
+const CAT = {pres:'Président', staff:'Staff', club:'Club', mercato:'Mercato', bless:'Infirmerie', sixn:'Sélections', carriere:'Carrière', presse:'Presse', formation:'Formation', prix:'Prix', europe:'Europe', bancs:'Bancs', caves:'Les Caves', ministere:'Ministère', info:'Divers'};
+const ICO_MSG = {pres:'🏛️', staff:'🧙', club:'🏰', mercato:'🦉', bless:'✚', sixn:'🏆', carriere:'🧭', presse:'🗞️', formation:'🎓', prix:'🏅', europe:'💍', bancs:'🪑', caves:'🎲', ministere:'👁️', info:'✉️'};
 const VUE_MSG = {pres:'direction', staff:'staff', club:'club', mercato:'mercato', sixn:'selection', carriere:'carriere', presse:'presse', formation:'formation', prix:'trophees', europe:'classements', info:'boite'};   // v99 : icône illustrée par catégorie
 const nonLus = () => (M() ? M().boite.filter(m => !m.lu).length : 0);
 Z.nonLus = nonLus;

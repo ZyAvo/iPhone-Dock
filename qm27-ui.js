@@ -1,4 +1,4 @@
-// mon-ecran-version: f502a832
+// mon-ecran-version: 247d20f6
 /* QM27 (v83, lot 2 : v84, lot 3 : v85) — écrans : démarrage et emplacements, accueil du club, effectif et fiche joueur, tactique, match en direct,
    calendrier, classements, sauvegardes, aide. Moteur : qm27.js (window.QM) ; données : qm27-donnees.js (window.QMD).
    Sauvegarde : IndexedDB (base « qm27 », une partie par emplacement), sinon localStorage ; résumé des emplacements dans localStorage. */
@@ -409,7 +409,7 @@ const apercuMsg = (corps, n) => { const t = String(corps || '').replace(/\[\[[^\
 /* qui écrit : selon la catégorie du message */
 const EXP_MSG = {pres:['Le président', c => c ? c.nom : ''], staff:['Ton adjoint', () => 'Staff technique'], club:['Le club', c => c ? c.nom : ''], mercato:['Hibou du mercato', () => 'Bureau des transferts'],
   bless:['Le médecin du club', () => 'Infirmerie'], sixn:['La fédération', () => 'Sélections nationales'], carriere:['Ton agent', () => 'Carrière'], presse:['La Gazette du sorcier', () => 'Presse'],
-  formation:['Le pensionnat', () => 'Responsable de la formation'], prix:['Le comité des prix', () => 'Distinctions'], europe:['La Ligue des Anneaux', () => 'Compétition européenne'], bancs:['Les bancs', () => 'Entraîneurs'], info:['QM27', () => 'Nouvelles du jeu']};
+  formation:['Le pensionnat', () => 'Responsable de la formation'], prix:['Le comité des prix', () => 'Distinctions'], europe:['La Ligue des Anneaux', () => 'Compétition européenne'], bancs:['Les bancs', () => 'Entraîneurs'], caves:['Le bookmaker', () => 'Les Caves'], ministere:['Le ministère', () => 'Département des jeux et sports magiques'], info:['QM27', () => 'Nouvelles du jeu']};
 function courrierHTML(m, ico){
   const e = EXP_MSG[m.type] || EXP_MSG.info, c = M && M.manager && M.manager.club ? club(M.manager.club) : null;
   return `<article class="lettre l-${esc(m.type || 'info')}"><header class="l-tete"><span class="l-sceau" aria-hidden="true">${ico || '✉️'}</span><div class="l-exp"><b>${esc(e[0])}</b><span>${esc(e[1](c))}</span>${m.date ? `<time>${fmtDate(m.date, true)}</time>` : ''}</div><button class="fermer l-fermer" data-act="fermer" aria-label="Fermer">✕</button></header>
@@ -1049,7 +1049,7 @@ function vueAide(){
     <label class="el"><div class="t"><b>Causeries</b><span>Avant le match et aux temps morts</span></div><input type="checkbox" data-chg="causeries" ${REG.causeries !== false ? 'checked' : ''} style="width:22px;height:22px"></label>
     <label class="el"><div class="t"><b>Conférence de presse</b><span>Après chaque match, plusieurs médias, des réponses aux effets différents</span></div><input type="checkbox" data-chg="presse" ${REG.presse !== false ? 'checked' : ''} style="width:22px;height:22px"></label>
     <label class="el"><div class="t"><b>Questions par conférence</b><span>Une, deux ou trois</span></div><select data-chg="presseN" aria-label="Questions par conférence">${[1, 2, 3].map(n => `<option value="${n}" ${(REG.presseN || 3) === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-    ${M && HH() ? `<label class="el"><div class="t"><b>Paris et pots-de-vin (cette partie)</b><span>Parier sur ton match, soudoyer le gardien adverse… au risque d'une enquête du ministère, voire d'Azkaban</span></div><input type="checkbox" data-chg="triche" ${HH().etat(M).triche ? 'checked' : ''} style="width:22px;height:22px"></label>` : ''}
+    ${M && HH() ? `<label class="el"><div class="t"><b>Paris et pots-de-vin (cette partie)</b><span>Ouvre le bookmaker des Caves, les pots-de-vin et les produits interdits… au risque d'une enquête du ministère, voire d'Azkaban</span></div><input type="checkbox" data-chg="triche" ${HH().etat(M).triche ? 'checked' : ''} style="width:22px;height:22px"></label>` : ''}
   </div></div>
   <div class="carte aide"><h2>Comment ça marche</h2>
     <p><b>Points.</b> Un but de poursuiveur vaut ${E.points.but} points, le vif d'or ${E.points.vif} et termine le match. Victoire ${E.points.victoire} points au classement, nul ${E.points.nul}.</p>
@@ -1345,6 +1345,13 @@ function causerieHTML(moment){
 }
 function parisHTML(){
   if (!X || X.sixn || !HH() || !HH().etat(M).triche) return '';
+  const K_ = window.QMK;
+  if (K_){   // v187 : la bourse du manager, la jauge de soupçon et le bookmaker des Caves
+    const k = K_.etat(M), m = (QM.semaine(M).matchs || []).find(x => x.id === X.idMatch), c = m ? K_.cotes(M, m)[X.joueur === 0 ? 0 : 2] : 0, prix = K_.prixPot(M, X), n = K_.niveauSoupcon(k.soupcon);
+    return `<div class="carte triche"><h2>Dans l'ombre <span class="mut petit">bourse ${eur(k.bourse)} · ${esc(K_.LIB_SOUPCON[n].toLowerCase())}</span></h2>
+    ${X.pari ? `<p style="margin:0 0 8px">Pari placé : ${eur(X.pari.mise)} à ${K_.fmtC(X.pari.cote)} contre 1.</p>` : c ? `<p class="petit" style="margin:0 0 8px">Cote de ta victoire : <b>${K_.fmtC(c)}</b>. Le ministère surveille (soupçon ${k.soupcon} / 100)…</p><div class="btns" style="margin-bottom:8px">${[2000, 5000, 20000].map(v => `<button class="btn sec" data-act="parier" data-m="${v}" ${v > k.bourse ? 'disabled' : ''}>Parier ${eur(v)}</button>`).join('')}</div>` : ''}
+    ${X.pot ? '<p style="margin:0">Le gardien adverse a été « convaincu ».</p>' : `<button class="btn sec plein" data-act="soudoyer" ${prix > k.bourse ? 'disabled' : ''}>Soudoyer le gardien adverse · ${eur(prix)}</button>`}</div>`;
+  }
   const c = HH().cote(M, X), adv = X.e[1 - X.joueur], prix = Math.round((80000 + (adv.rep || 60) * 3000) / 10000) * 10000;
   return `<div class="carte triche"><h2>Dans l'ombre <span class="mut petit">option activée</span></h2>
     ${X.pari ? `<p style="margin:0 0 8px">Pari placé : ${eur(X.pari.mise)} à ${String(X.pari.cote).replace('.', ',')} contre 1.</p>` : `<p class="petit" style="margin:0 0 8px">Cote de ta victoire : <b>${String(c).replace('.', ',')}</b>. Le ministère surveille…</p><div class="btns" style="margin-bottom:8px">${[50000, 100000, 250000].map(m => `<button class="btn sec" data-act="parier" data-m="${m}">Parier ${eur(m)}</button>`).join('')}</div>`}
@@ -1455,7 +1462,7 @@ const ACT = {
     if (d.m === 'avant') rendre(); else rendreTempsMort(); },
   presse:d => { if (!QP()) return; QP().conference(M, X, REG.presseN || 3); QP().repondre(M, X, +d.r); rendre(); const c = document.querySelector('.carte.presse'); if (c && c.getBoundingClientRect().top < 0) c.scrollIntoView({block:'start', behavior:'smooth'}); },
   parier:d => { const r = HH().parier(M, X, +d.m); toast(r.msg); rendre(); },
-  soudoyer:() => { if (!confirm('Soudoyer le gardien adverse ? Si le ministère l\'apprend, la sanction sera lourde.')) return; const r = HH().soudoyer(M, X); toast(r.msg); rendre(); },
+  soudoyer:() => { if (!confirm('Soudoyer le gardien adverse ? Si le ministère l\'apprend, la sanction sera lourde.')) return; const r = HH().soudoyer(M, X); toast(r.msg); if (r.ok) sauver(); rendre(); },
   mentor:() => { const a = $('#mentorA'), b = $('#mentorB'); if (!a || !b) return; const r = HH().mentorer(M, a.value, b.value); toast(r.msg); if (r.ok){ sauver(); rendre(); } },
   finMentor:d => { HH().finMentorat(M, d.j); sauver(); rendre(); },
   son:() => { REG.son = !REG.son; regler(); if (REG.son && U.live && U.live.parti && !X.fini){ window.QMF.Son.demarrer(); } else window.QMF.Son.arreter(); const b = document.querySelector('.ctrl [data-act="son"]'); if (b){ b.textContent = REG.son ? '🔊' : '🔈'; b.setAttribute('aria-pressed', !!REG.son); b.setAttribute('aria-label', REG.son ? 'Couper le son' : 'Activer le son'); } },

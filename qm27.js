@@ -1,4 +1,4 @@
-// mon-ecran-version: 1c3b956a
+// mon-ecran-version: ff262721
 /* QM27 (v83, lot 2 : v84, lot 3 : v85) — moteur du jeu, sans affichage : window.QM.
    Monde (ligues, clubs, joueurs), calendrier de la saison, simulation des matchs pas à pas (15 s de jeu par pas),
    classements, fin de saison, sauvegarde. Le même code tourne dans la page et dans outils/dev/qm27-essai.mjs.
@@ -342,12 +342,14 @@ function texte(rt, cle, v){
 function creerMatch(M, e0, e1, graine, opts = {}){
   for (const e of [e0, e1]) completerTactique(e.tactique);
   const r = hasard(graine), rt = hasard(melange(graine, 'texte')), rX = hasard(melange(graine, 'surprise'));   // v153 : tirage à part pour la forme des joueurs
-  const meteo = opts.meteo || meteoPour(r, opts.date || Date.now());
+  const meteo = opts.meteo || meteoPour(r, opts.date || Date.now()), meteoX = e0.meteoForce || e1.meteoForce;   // v187 : ciel enchanté (les Caves) : le tirage reste fait, pour ne rien décaler
   const X = {graine, e:[e0, e1], score:[0, 0], t:0, pas:0, fini:false, vif:-1, meteo, poss:r() < 0.5 ? 0 : 1, ev:[], evNouv:[],
              stats:[{tirs:0, buts:0, arrets:0, cog:0, fautes:0, pen:0}, {tirs:0, buts:0, arrets:0, cog:0, fautes:0, pen:0}],
              vifApp:(EQ.vifApparitionMin + r() * (EQ.vifApparitionMax - EQ.vifApparitionMin) + (meteo === 'brouillard' ? 6 : 0)) * 60,
              vifVu:false, vifCache:0, vifDepuis:0, sonne:[0, 0], gSonne:[0, 0], tm:[2, 2], rempl:[3, 3], moral:[0, 0],
              perf:{}, fat:{}, bless:[], jour:[1 + r.gauss() * EQ.jour, 1 + r.gauss() * EQ.jour], domicile:opts.domicile !== false, avecTexte:opts.texte !== false, r, rt, M};
+  if (meteoX && !opts.meteo){ X.meteo = meteoX; X.vifApp += ((meteoX === 'brouillard') - (meteo === 'brouillard')) * 360; }
+  if (X.avecTexte) for (const e of X.e) for (const t of e.annonces || []){ const ev = {t:0, k:'annonce', e:-1, sc:[0, 0], cle:true, txt:t}; X.ev.push(ev); X.evNouv.push(ev); }   // v187 : sortilèges des Caves
   X.e.forEach((e, k) => { if (e.cap) X.moral[k] = 0.5; if (e.moralDom && k === 0 && X.domicile) X.moral[k] += e.moralDom; if (e.moralBase) X.moral[k] = borne(X.moral[k] + e.moralBase, -3, 3); });
   for (const e of X.e) for (const id of [...titulaires(e), ...(e.banc || [])]){ const j = M.joueurs[id]; X.fat[id] = j ? j.fat : 0; X.perf[id] = {eq:X.e.indexOf(e), b:0, t:0, arr:0, cog:0, enc:0, vif:0, rate:0, m:titulaires(e).includes(id) ? 1 : 0, tit:titulaires(e).includes(id) ? 1 : 0, in:0}; }   // v102 : titulaire, minute d'entrée
   /* v153 : part d'inconnu. Forme du jour de chaque joueur (écart type de 1,5 % pour le plus régulier à 7 % pour le moins régulier), matchs importants
@@ -643,6 +645,7 @@ function finir(X, k, force){
   X.avantVif = X.score.slice(); X.avantVif[k] -= EQ.points.vif;   // v102 : score juste avant le vif (matchs gagnés ou perdus au vif)
   const perdu = X.score[k] < X.score[1 - k];
   dire(X, perdu ? 'fin_perdu' : 'vif_attrape', k, {j:nomJ(J(X, sid))}, true, {vif:'pris', fin:1});
+  if (X.avecTexte && X.e[k].feu && k === 0 && X.domicile){ const ev = {t:X.t, k:'annonce', e:k, sc:X.score.slice(), cle:true, txt:'Une gerbe dorée jaillit au-dessus du stade : le feu d\'artifice du club salue le vif d\'or !'}; X.ev.push(ev); X.evNouv.push(ev); }   // v187
 }
 function jusquAuBout(X){ while (!X.fini) pas(X); return X; }
 function tempsMort(X, eq){ if (X.tm[eq] <= 0 || X.fini) return false; X.tm[eq]--; dire(X, 'temps_mort', eq, {}, false); return true; }
