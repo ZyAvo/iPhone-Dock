@@ -1,4 +1,4 @@
-// mon-ecran-version: ea5a10e6
+// mon-ecran-version: 2e726826
 /* DM27 (v184) — moteur de match, sans affichage : window.DMM.
    Moteur détaillé « actions en temps continu » : chaque équipe garde sa forme (positions de base de son système, avec et sans le ballon,
    qui glissent avec le ballon, selon le bloc, la mentalité et la largeur) ; seul le porteur décide, parmi ses options (passes vers chaque
@@ -6,7 +6,11 @@
    réussite d'après la géométrie (adversaires sur la ligne de passe, pression, marquage) et les attributs. Chaque action dure un temps réel ;
    arrêts de jeu, temps additionnel, hors-jeu, fautes, cartons, coups de pied arrêtés, blessures, fatigue, remplacements libres.
    Moteur rapide (autres matchs) : buts tirés d'une loi de Poisson calée sur le moteur détaillé (outils/dev/dm27-essai.mjs).
-   Repère : l'équipe qui a le ballon attaque vers x = 105 ; les positions de l'adversaire sont retournées (105 − x, 68 − y). */
+   Repère : l'équipe qui a le ballon attaque vers x = 105 ; les positions de l'adversaire sont retournées (105 − x, 68 − y).
+   v188 : moteur joué pas à pas (etape : mêmes résultats que jouer à graine égale), film du match pour le direct 2D (option film :
+   positions des 22 joueurs et du ballon à chaque action, en repère absolu), rôles par poste (DMD.ROLES), consignes individuelles
+   (frappes de loin, dribbles, marquage individuel du meilleur adversaire), routines de corners et de coups francs, marquage en zone
+   ou individuel sur coups de pied arrêtés, contrôle en match (remplacements, consignes, système), causerie de la mi-temps, moral. */
 (function(root){
 'use strict';
 const D = () => root.DMD;
@@ -74,10 +78,12 @@ function creerMatch(M, e0, e1, graine, opts = {}){
   const X = {graine, M, e:[e0, e1], r, rt, t:0, mi:1, fini:false, score:[0, 0], poss:0, porteur:null, bx:52.5, by:34, ev:[], evNouv:[],
     fin1:EQ.temps.mi, fin2:2 * EQ.temps.mi, arretMi:[0, 0, 0], stats:[statsVides(), statsVides()], perf:{}, E:{}, fj:{}, fam:{}, sur:[[], []],
     banc:[[], []], sortis:[[], []], hjN:[0, 0], exclus:[[], []], cartons:{}, changements:[0, 0], blessures:[], domicile:opts.domicile !== false, neutre:!!opts.neutre,
-    jour:[1 + r.gauss() * EQ.jour, 1 + r.gauss() * EQ.jour], dernierPasseur:null, debut:0, pasN:0, avecTexte:opts.texte !== false, trace:opts.trace ? [] : null, diag:opts.diag ? {} : null};
+    jour:[1 + r.gauss() * EQ.jour, 1 + r.gauss() * EQ.jour], dernierPasseur:null, debut:0, pasN:0, avecTexte:opts.texte !== false, trace:opts.trace ? [] : null, diag:opts.diag ? {} : null,
+    tc:0, film:opts.film ? [] : null, hl:opts.film ? [] : null, moralD:{}, causerie:[null, null], ombre:[null, null]};
   X.e.forEach((e, k) => {
     const F = D().FORMATIONS[e.form] || D().FORMATIONS['4-4-2'];
-    X.sur[k] = F.map((f, s) => ({s, poste:f[0], id:e.tit[s] || null}));
+    e.T = e.T || {}; e.ci = e.ci || {};
+    X.sur[k] = F.map((f, s) => slot(f[0], s, e.tit[s] || null, (e.roles || [])[s]));
     X.banc[k] = (e.banc || []).slice();
     for (const id of [...e.tit, ...(e.banc || [])]) if (id) preparerJoueur(X, k, id);
     for (const o of X.sur[k]) if (o.id) X.fam[o.id] = familiarite(J(X, o.id), o.poste);
@@ -85,20 +91,43 @@ function creerMatch(M, e0, e1, graine, opts = {}){
   if (!X.neutre && X.domicile) X.jour[0] *= 1 + EQ.domicile.bonus;
   /* niveau moyen des joueurs de champ de chaque équipe : les duels se jugent par rapport à l'adversaire ; un niveau faible défend moins bien (plus d'occasions) */
   X.niv = X.sur.map(L => { const v = L.filter(o => o.id && o.poste !== 'G').map(o => note20(J(X, o.id), o.poste)); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 8; });
-  X.defF = X.niv.map(n => EQ.niveau.defBase + EQ.niveau.defPente * n);
+  X.defB = X.niv.map(n => EQ.niveau.defBase + EQ.niveau.defPente * n);
+  /* qualité de la ligne pour le piège du hors-jeu : concentration et placement des défenseurs */
+  X.ligneQ = X.sur.map(L => { const v = L.filter(o => o.id && D().POSTES[o.poste].ligne === 'D').map(o => (at(J(X, o.id), 'con') + at(J(X, o.id), 'pla')) / 2); return borne(((v.length ? v.reduce((a, b) => a + b, 0) / v.length : 8) - 4) / 12, 0, 1.2); });
   X.fauteF = X.niv.map(n => 1.25 - 0.025 * n);
-  /* les consignes ont un prix en défense : une équipe offensive ou très large se replie moins bien, une équipe prudente ou resserrée mieux */
-  X.defF = X.defF.map((f, k) => { const T = X.e[k].T || {}, Dm = EQ.defConsignes; return f * (Dm.mentalite[T.mentalite] || 1) * (Dm.largeur[T.largeur] || 1) * (Dm.pressing[T.pressing] || 1); });
-  X.qual = X.niv.map(n => Math.exp(EQ.but.niveauD * (EQ.but.pivot - n)));   // qualité des occasions concédées : un niveau faible défend mal (xG plus forts)
+  X.qualB = X.niv.map(n => Math.exp(EQ.but.niveauD * (EQ.but.pivot - n)));   // qualité des occasions concédées : un niveau faible défend mal (xG plus forts)
+  X.defF = [1, 1]; X.qual = [1, 1]; recalculer(X, 0); recalculer(X, 1);
   X.poss = r() < 0.5 ? 0 : 1; X.debut = X.poss; engagement(X, X.poss);
   dire(X, 'debut', -1, null, 'Coup d\'envoi');
+  if (X.film) filmer(X, 0);
   return X;
+}
+/* une place du système : poste, joueur, rôle (DMD.ROLES ; le premier de la liste par défaut) */
+function roleDe(poste, rid){ const L = (D().ROLES || {})[poste] || []; return L.find(x => x[0] === rid) || L[0] || null; }
+function slot(poste, s, id, rid){ const R = roleDe(poste, rid); return {s, poste, id, rid:R ? R[0] : null, r:R ? R[3] : {}}; }
+/* efficacité défensive de l'équipe k : niveau, puis prix des consignes et des rôles (une équipe offensive ou très large se replie moins bien) */
+function recalculer(X, k){
+  const EQ = D().EQ, T = X.e[k].T || {}, Dm = EQ.defConsignes;
+  let f = X.defB[k] * (Dm.mentalite[T.mentalite] || 1) * (Dm.largeur[T.largeur] || 1) * (Dm.pressing[T.pressing] || 1) * (Dm.bloc[T.bloc] || 1);
+  for (const o of X.sur[k]) if (o.id && o.r.def) f *= o.r.def;
+  X.defF[k] = f;
+  /* v188 : qualité des occasions concédées selon le bloc et la mentalité (un bloc bas laisse surtout des frappes contrées, un bloc haut battu laisse des occasions franches) */
+  const Q = EQ.qualConsignes; X.qual[k] = X.qualB[k] * (Q.bloc[T.bloc] || 1) * (Q.mentalite[T.mentalite] || 1);
+  /* marquage individuel du meilleur adversaire (consigne individuelle « ombre ») */
+  const ci = X.e[k].ci || {}, def = Object.keys(ci).find(id => ci[id] && ci[id].ombre && X.sur[k].some(o => o.id === id && o.poste !== 'G'));
+  X.ombre[k] = def ? {def, cible:(X.ombre[k] && X.ombre[k].cible) || null} : null;
+}
+/* le joueur adverse le plus dangereux (milieu offensif ou attaquant) : la cible du marquage individuel */
+function cibleOmbre(X, k){
+  const adv = 1 - k; let best = null, bv = -1;
+  for (const o of X.sur[adv]){ if (!o.id || o.poste === 'G' || D().POSTES[o.poste].ligne === 'D') continue; const v = note20(J(X, o.id), o.poste) + (D().POSTES[o.poste].ligne === 'A' ? 1 : 0) + (o.poste === 'MOC' ? 0.6 : 0); if (v > bv){ bv = v; best = o.id; } }
+  return best;
 }
 function preparerJoueur(X, k, id){
   const j = J(X, id); if (!j) return;
   const reg = (j.cache && j.cache.reg) || 11;
   X.E[id] = borne(j.energie ?? 100, 30, 100);
-  X.fj[id] = borne(1 + X.r.gauss() * (0.02 + (18 - reg) / 14 * 0.06), 0.82, 1.18);
+  X.fj[id] = borne((1 + X.r.gauss() * (0.02 + (18 - reg) / 14 * 0.06)) * (1 + D().EQ.moral.effet * ((j.moral ?? 50) - 50) / 50), 0.82, 1.18);   // v188 : le moral pèse un peu sur la forme du jour
   X.perf[id] = X.perf[id] || {k, min0:null, min1:null, b:0, pd:0, tirs:0, cad:0, xg:0, pas:0, pasOk:0, dri:0, driOk:0, duelsG:0, inter:0, perdus:0, arr:0, enc:0, fautes:0, note:6};
 }
 function statsVides(){ return {buts:0, tirs:0, cadres:0, xg:0, corners:0, fautes:0, jaunes:0, rouges:0, hj:0, passes:0, passesOk:0, poss:0, pen:0}; }
@@ -122,24 +151,30 @@ function positions(X){
   for (const o of X.sur[d]){ if (!o.id) continue; const f = FD[o.s];
     let x, y;
     if (o.poste === 'G'){ x = 4 + Math.max(0, bloc) * 0.35 + Math.max(0, bxD - 60) * 0.12; y = 34 + (byD - 34) * 0.12; }
-    else { const dx = bxD - 52.5, lg = D().POSTES[o.poste].ligne; x = borne(f[1] + bloc + (lg === 'D' ? 0 : mentD) + (dx < 0 ? F.decaleDef * 0.62 : F.decaleDef) * dx, lg === 'D' ? 9.5 : lg === 'M' ? 15 : 22, 66); y = borne(34 + (f[2] - 34) * 0.92 + (byD - 34) * F.glisseDef, 2, 66); }
-    PD.push({id:o.id, x:GX - x, y:68 - y, poste:o.poste}); }
+    else { const dx = bxD - 52.5, lg = D().POSTES[o.poste].ligne; x = borne(f[1] + (lg === 'D' ? (F.blocD[Td.bloc] ?? bloc) : bloc + mentD) + (o.r.dx || 0) + (dx < 0 ? F.decaleDef * 0.62 : F.decaleDef) * dx, lg === 'D' ? 9.5 : lg === 'M' ? 15 : 22, 66); y = borne(34 + (f[2] - 34) * 0.92 + (byD - 34) * F.glisseDef, 2, 66); }
+    PD.push({id:o.id, x:GX - x, y:68 - y, poste:o.poste, r:o.r}); }
   /* ligne du hors-jeu : avant-dernier adversaire (gardien compris), au moins la ligne médiane */
   let l1 = 0, l2 = 0; for (const p of PD){ if (p.x > l1){ l2 = l1; l1 = p.x; } else if (p.x > l2) l2 = p.x; }
   const ligne = Math.max(52.5, l2);
   const PA = [];
   for (const o of X.sur[a]){ if (!o.id) continue; const f = FA[o.s];
-    if (o.id === X.porteur){ PA.push({id:o.id, x:bx, y:by, poste:o.poste}); continue; }
+    if (o.id === X.porteur){ PA.push({id:o.id, x:bx, y:by, poste:o.poste, r:o.r}); continue; }
     let x, y;
     if (o.poste === 'G'){ x = borne(f[3] + Math.max(0, bx - 52.5) * 0.12, 5, 22); y = 34; }
-    else { const lg = D().POSTES[o.poste].ligne; x = f[3] + F.decale * (bx - 52.5) + (lg === 'D' ? ment * 0.4 : ment); x = borne(x, 4, Math.min(101, ligne - 0.6)); y = borne(34 + (f[4] - 34) * larg + (by - 34) * F.glisse, 2, 66); }
-    PA.push({id:o.id, x, y, poste:o.poste}); }
+    else { const lg = D().POSTES[o.poste].ligne; x = f[3] + F.decale * (bx - 52.5) + (lg === 'D' ? ment * 0.4 : ment) + (o.r.ax || 0); x = borne(x, 4, Math.min(101, ligne - 0.6)); y = borne(34 + (f[4] - 34) * larg * (1 - (o.r.ay || 0)) + (by - 34) * F.glisse, 2, 66); }
+    PA.push({id:o.id, x, y, poste:o.poste, r:o.r}); }
+  /* marquage individuel du meilleur adversaire (consigne individuelle) : le défenseur désigné le suit partout dans sa moitié, côté but */
+  const om = X.ombre[d], M_ = F.marquage;
+  if (om){ const p = PD.find(q => q.id === om.def); if (!om.cible || !PA.some(q => q.id === om.cible)) om.cible = cibleOmbre(X, d);
+    const q = om.cible && PA.find(u => u.id === om.cible);
+    if (p && q && q.x > M_.ombre.depuis){ const dx = GX - q.x, dy = GY - q.y, n = Math.hypot(dx, dy) || 1, w = M_.ombre.serre * (0.6 + 0.4 * (A(X, d, p.id, 'mar') + A(X, d, p.id, 'con')) / 40) * (q.id === X.porteur ? 0.6 : 1);
+      p.x += (q.x + dx / n * 1.2 - p.x) * w; p.y += (q.y + dy / n * 1.2 - p.y) * w; p.pris = true; } }
   /* marquage : près de son but, chaque attaquant dangereux est suivi par le défenseur le plus proche (côté but), plus ou moins serré */
-  const libres = PD.filter(q => q.poste !== 'G'), M_ = F.marquage;
+  const libres = PD.filter(q => q.poste !== 'G');
   const cibles = PA.filter(q => q.poste !== 'G' && q.x > M_.zone).sort((u, v) => v.x - u.x);
   for (const q of cibles){ let best = null, bd = 1e9; for (const p of libres){ if (p.pris) continue; const dd = (p.x - q.x) ** 2 + (p.y - q.y) ** 2; if (dd < bd){ bd = dd; best = p; } }
     if (!best || bd > M_.rayon * M_.rayon) continue; best.pris = true;
-    const dx = GX - q.x, dy = GY - q.y, n = Math.hypot(dx, dy) || 1, w = Math.min(0.95, M_.serre * X.defF[d]) * (0.55 + 0.45 * (A(X, d, best.id, 'mar') + A(X, d, best.id, 'con')) / 40) * (q.id === X.porteur ? 0.5 : 1);
+    const dx = GX - q.x, dy = GY - q.y, n = Math.hypot(dx, dy) || 1, w = Math.min(0.95, M_.serre * X.defF[d] * (best.r.marque || 1)) * (0.55 + 0.45 * (A(X, d, best.id, 'mar') + A(X, d, best.id, 'con')) / 40) * (q.id === X.porteur ? 0.5 : 1);
     best.x += (q.x + dx / n * 1.3 - best.x) * w; best.y += (q.y + dy / n * 1.3 - best.y) * w; }
   return {PA, PD, ligne};
 }
@@ -149,7 +184,8 @@ function plusProche(L, x, y, sauf){ let m = 99, p = null; for (const q of L){ if
 function pression(X, PD){
   const d = 1 - X.poss, T = X.e[d].T || {}, {d:dp, p} = plusProche(PD, X.bx, X.by);
   const zone = GX - X.bx;   // position du ballon vue du défenseur
-  const ferme = T.pressing === 'fort' ? 6.5 : T.pressing === 'faible' ? (zone < 38 ? 2 : 0.5) : (zone < 72 ? 3 : 1.2);
+  const om = X.ombre[d], suivi = om && p && om.cible === X.porteur && p.id === om.def;   // v188 : le joueur pris en marquage individuel est serré de près
+  const EP = D().EQ.pressing, ferme = (T.pressing === 'fort' ? EP.fort : T.pressing === 'faible' ? (zone < 38 ? 2 : 0.5) : (zone < 72 ? 3 : 1.2)) * ((p && p.r && p.r.presse) || 1) * (suivi ? EP.ombre : 1);
   const vit = p ? (A(X, d, p.id, 'acc') + A(X, d, p.id, 'vit')) / 20 : 1;
   const de = Math.max(0.6, dp - ferme * (0.6 + 0.4 * vit) * X.defF[d]);
   return {dp, de, p, pr:borne((6.5 - de) / 6.5, 0, 1)};
@@ -157,7 +193,7 @@ function pression(X, PD){
 function options(X, P){
   const a = X.poss, d = 1 - a, EQ = D().EQ, T = X.e[a].T || {}, c = X.porteur, bx = X.bx, by = X.by, {PA, PD, ligne} = P;
   const pr = pression(X, PD), O = [], wl = EQ.decision.perte * (EQ.decision.mentalite[T.mentalite] || 1);
-  const pas = A(X, a, c, 'pas'), vis = A(X, a, c, 'vis'), san = A(X, a, c, 'san'), Lr = X.niv[d], dF = X.defF[d];
+  const pas = A(X, a, c, 'pas'), vis = A(X, a, c, 'vis'), san = A(X, a, c, 'san'), Lr = X.niv[d], dF = X.defF[d], remise = ((X.sur[a].find(o => o.id === c) || {}).r || {}).remise || 0;
   const perteXT = (x, y) => xT(GX - x, 68 - y) * wl;
   const estG = (X.sur[a].find(o => o.id === c) || {}).poste === 'G';
   const EP = EQ.passe;
@@ -168,10 +204,11 @@ function options(X, P){
     let inter = 0; for (const o of PD){ const s = distSeg(o.x, o.y, bx, by, q.x, q.y); if (s.d < 2.8) inter += (2.8 - s.d) / 2.8 * (0.7 + 0.03 * (A(X, d, o.id, 'pla') + A(X, d, o.id, 'mar') - 2 * Lr)) * dF; }
     const m = plusProche(PD, q.x, q.y); let marque = 0; if (m.d < 2.6) marque = (2.6 - m.d) / 2.6 * (1 + 0.03 * (A(X, d, m.p.id, 'mar') - A(X, a, q.id, 'ctl'))) * dF;
     const z = EP.base + EP.pas * (pas - Lr) + EP.vis * (vis - Lr) * (dd > 22 ? 1 : 0.4) + EP.ctl * (A(X, a, q.id, 'ctl') - Lr) - EP.dist * dd - EP.inter * inter - EP.marque * marque + EP.niveau * (X.niv[a] - 10)
-      - EP.pression * pr.pr * (1.25 - san / 20) - (dd > 34 ? 0.35 : 0) - EP.zone * Math.max(0, q.x - 70);
-    const p = sig(z); let V = xT(q.x, q.y) * (1 + 0.12 * Math.min(1, m.d / 8));
+      - EP.pression * pr.pr * (1.25 - san / 20) - (dd > 34 ? 0.35 : 0) - EP.zone * Math.max(0, q.x - 70)
+      + (T.passes === 'court' && dd < 20 ? EP.court : T.passes === 'direct' && dd > 26 ? EP.direct : 0) + (dd < 18 ? remise : 0);   // v188 : le jeu travaillé réussit mieux ce qu'il pratique
+    const p = sig(z); let V = xT(q.x, q.y) * (1 + 0.12 * Math.min(1, m.d / 8)) * (q.r.cible || 1);
     if (T.passes === 'court'){ if (dd < 20) V *= 1.08; else if (dd > 30) V *= 0.85; } else if (T.passes === 'direct'){ if (dd > 26 && q.x > bx + 8) V *= 1.14; else if (dd < 14) V *= 0.92; }
-    const mx = (bx + q.x) / 2, my = (by + q.y) / 2, hj = q.x > ligne - 0.9 && q.x > bx + 5 ? EQ.horsjeuPasse * Math.pow(0.8, X.hjN[a]) * (1.3 - A(X, a, q.id, 'app') / 30) : 0;
+    const mx = (bx + q.x) / 2, my = (by + q.y) / 2, hj = q.x > ligne - 0.9 && q.x > bx + 5 ? EQ.horsjeuPasse * Math.pow(0.75, X.hjN[a]) * (1.2 - A(X, a, q.id, 'app') / 40) : 0;
     O.push({type:'passe', q, p, hj, U:p * (1 - hj) * V - (1 - p * (1 - hj)) * perteXT(mx, my), lx:mx, ly:my, dd});
   }
   /* ballon en profondeur : seulement s'il y a de l'espace entre la ligne et la zone du gardien */
@@ -179,12 +216,15 @@ function options(X, P){
   if (bx < ligne - 4 && bx > 25 && espace > 8){
     const EP2 = EQ.profondeur, gkD = PD.find(q => q.poste === 'G');
     for (const q of PA){ if (q.id === c || q.x < ligne - 9 || D().POSTES[q.poste].ligne === 'D' || q.poste === 'G') continue;
-      const tx = ligne + Math.min(13, espace * 0.6), ty = borne(q.y + (GY - q.y) * 0.25, 8, 60), dd = Math.hypot(tx - bx, ty - by); if (dd > 50) continue;
+      /* v188 : derrière une ligne haute, le ballon file plus loin (le bloc haut laisse de l'espace dans son dos) */
+      const tx = ligne + Math.min(EP2.portee, espace * 0.6), ty = borne(q.y + (GY - q.y) * 0.25, 8, 60), dd = Math.hypot(tx - bx, ty - by); if (dd > 55) continue;
       const def = plusProche(PD.filter(o => o.poste !== 'G'), q.x, q.y).p, vA = (A(X, a, q.id, 'vit') + A(X, a, q.id, 'acc')) / 2, vD = def ? (A(X, d, def.id, 'vit') + A(X, d, def.id, 'acc')) / 2 : 8;
       const piege = (X.e[d].T || {}).horsjeu === 'oui', sortie = gkD ? 0.03 * (A(X, d, gkD.id, 'sor') - 10) : 0;
-      const pOff = borne(EP2.horsjeu + (piege ? EP2.piege : 0) - EP2.app * (A(X, a, q.id, 'app') - 10) * 2 + (def ? 0.01 * (A(X, d, def.id, 'pla') - 10) : 0), 0.05, 0.55);
-      const p = sig(EP2.base + EP2.pas * (pas - Lr) + EP2.vis * (vis - Lr) + EP2.vit * (vA - vD) + (1 - dF) * 1.2 - 0.025 * dd + (piege ? 0.25 : 0) - 0.6 * pr.pr - sortie * 3 + EP2.espace * (espace - 20));
-      const V = xT(tx, ty) * 1.45 * (tx > 76 ? 1.25 : 1) * Math.pow(0.86, X.hjN[a]);   // après plusieurs hors-jeu, l'équipe s'en méfie
+      /* piège du hors-jeu : la ligne doit monter ensemble (concentration et placement des défenseurs) ; l'attaquant s'en méfie après chaque hors-jeu */
+      const ligneQ = piege ? EP2.piege * (0.55 + 0.45 * X.ligneQ[d]) : 0;
+      const pOff = borne((EP2.horsjeu + ligneQ - EP2.app * (A(X, a, q.id, 'app') - 10) * 2 + (def ? 0.01 * (A(X, d, def.id, 'pla') - 10) : 0)) * Math.pow(EP2.apprend, X.hjN[a]), 0.04, 0.45);
+      const p = sig(EP2.base + (q.r.profP || 0) + EP2.pas * (pas - Lr) + EP2.vis * (vis - Lr) + EP2.vit * (vA - vD) + (1 - dF) * 1.2 - 0.025 * dd + (piege ? EP2.piegeEspace : 0) - 0.6 * pr.pr - sortie * 3 + EP2.espace * (Math.min(espace, 34) - 20));
+      const V = xT(tx, ty) * 1.45 * (tx > 76 ? 1.25 : 1) * Math.pow(EP2.mefiance, X.hjN[a]) * (q.r.prof || 1);   // après plusieurs hors-jeu, l'équipe s'en méfie
       O.push({type:'profondeur', q, p, pOff, tx, ty, U:(1 - pOff) * p * V - (1 - (1 - pOff) * p) * perteXT((bx + tx) / 2, ty), dd});
     }
   }
@@ -212,6 +252,13 @@ function options(X, P){
     const pg = 1 - (0.22 + (bx > 80 ? 0.33 : 0)) * Math.pow(pr.pr, 1.4) * (1.2 - A(X, a, c, 'ctl') / 25);
     O.push({type:'garder', p:pg, U:pg * xT(bx, by) * 0.95 - (1 - pg) * perteXT(bx, by)});
   }
+  /* v188 : rôle du porteur et consignes individuelles (frappes de loin, dribbles) : préférences sur l'utilité de chaque option */
+  const R = ((X.sur[a].find(o => o.id === c) || {}).r || {}).pref || null, ci = (X.e[a].ci || {})[c] || null, CI = EQ.ci;
+  if (R || ci) for (const o of O){
+    let f = R ? (R[o.type] || 1) * (o.type === 'passe' && o.dd > 26 ? (R.long || 1) : 1) : 1;
+    if (ci){ if (o.type === 'tir' && o.loin && ci.tir) f *= CI.tir[ci.tir] || 1; if ((o.type === 'dribble' || o.type === 'conduite') && ci.dri) f *= CI.dri[ci.dri] || 1; }
+    if (f !== 1) o.U = o.U >= 0 ? o.U * f : o.U / f;
+  }
   return {O, pr};
 }
 function choisir(X, O){
@@ -222,10 +269,10 @@ function choisir(X, O){
 }
 
 /* ---------- déroulement ---------- */
-function avancer(X, s){ X.t += s; X.stats[X.poss].poss += s; for (const k of [0, 1]) fatiguer(X, k, s); }
-function arret(X, s, cle){ X.t += s; if (cle) X.arretMi[X.mi] += D().EQ.temps.arret[cle] ? 1 : 0; }
+function avancer(X, s){ X.t += s; X.tc += s; X.stats[X.poss].poss += s; for (const k of [0, 1]) fatiguer(X, k, s); }
+function arret(X, s, cle){ X.t += s; X.tc += s; if (cle) X.arretMi[X.mi] += D().EQ.temps.arret[cle] ? 1 : 0; }
 function fatiguer(X, k, s){
-  const F = D().EQ.fatigue, pf = k !== X.poss ? (F.pressing[(X.e[k].T || {}).pressing] || 1) : 1;
+  const F = D().EQ.fatigue, T = X.e[k].T || {}, pf = k !== X.poss ? (F.pressing[T.pressing] || 1) * ((F.bloc || {})[T.bloc] || 1) : 1;
   for (const o of X.sur[k]){ if (!o.id) continue; const e = X.E[o.id]; const end = A(X, k, o.id, 'end') / X.fj[o.id];
     const j = J(X, o.id), age = j ? Math.max(0, j.age - 30) * 0.03 : 0;
     X.E[o.id] = Math.max(5, e - F.min * s / 60 * (1.2 - end / 40) * pf * (o.poste === 'G' ? 0.3 : 1) * (1 + age)); }
@@ -237,6 +284,33 @@ function engagement(X, k){ X.poss = k; X.bx = 52.5; X.by = 34; X.dernierPasseur 
   const L = X.sur[k].filter(o => o.id && (o.poste === 'MC' || o.poste === 'MOC' || o.poste === 'MDC' || o.poste === 'BU')); X.porteur = (L[0] || X.sur[k].find(o => o.id && o.poste !== 'G')).id; }
 function remiseGardien(X, k){ X.poss = k; X.bx = 6; X.by = 34; X.dernierPasseur = null; const g = X.sur[k].find(o => o.id && o.poste === 'G'); X.porteur = g ? g.id : X.sur[k].find(o => o.id).id; }
 
+/* ---------- film du match (direct 2D) : une image par action, en repère absolu (domicile vers la droite en première période) ---------- */
+const versDroite = (X, k, mi) => (k === 0) === ((mi || X.mi) === 1);
+const etiquette = X => { const m = Math.floor(X.t / 60) + 1, b = X.mi === 1 ? 45 : 90; return m > b ? `${b}+${m - b}'` : `${Math.max(1, m)}'`; };
+function image(X, t, flag){
+  const F = X.film, last = F[F.length - 1], P = new Float32Array(46).fill(NaN), a = X.poss, dr = versDroite(X, a);
+  const abs = (x, y) => dr ? [x, y] : [GX - x, 68 - y];
+  return {t:last ? Math.max(t, last.t + 0.3) : t, a, m:etiquette(X), mi:X.mi, h:X.porteur, f:flag || 0, s:X.score.slice(), P, abs};
+}
+/* flag : 1 tir, 2 but, 4 coup de pied arrêté, 8 carton rouge ou penalty, 16 mi-temps */
+function filmer(X, flag){
+  if (!X.film || X.fini) return;
+  if (!X.porteur || !X.sur[X.poss].some(o => o.id === X.porteur)){ const o = X.sur[X.poss].find(q => q.id); if (!o) return; X.porteur = o.id; }
+  const fr = image(X, X.tc, flag), {PA, PD} = positions(X), pos = {}; for (const q of PA) pos[q.id] = q; for (const q of PD) pos[q.id] = q;
+  const [bx, by] = fr.abs(X.bx, X.by); fr.P[0] = bx; fr.P[1] = by;
+  for (const k of [0, 1]) X.sur[k].forEach((o, s) => { const q = o.id && pos[o.id]; if (!q) return; const [x, y] = fr.abs(q.x, q.y), i = 2 + (k * 11 + s) * 2; if (i < 46){ fr.P[i] = x; fr.P[i + 1] = y; } });
+  delete fr.abs; X.film.push(fr); if (flag & 11) X.hl.push(fr.t);
+}
+/* le ballon seul se déplace (tir vers le but, arrêt du gardien) ; les joueurs restent où ils étaient ; hold : secondes d'arrêt sur l'image */
+function filmBallon(X, a, x, y, flag, hold){
+  if (!X.film || !X.film.length) return;
+  const prev = X.film[X.film.length - 1], dr = versDroite(X, a), P = prev.P.slice();
+  P[0] = dr ? x : GX - x; P[1] = dr ? y : 68 - y;
+  const fr = {t:prev.t + 0.9, a, m:etiquette(X), mi:X.mi, h:null, f:flag || 0, s:X.score.slice(), P};
+  X.film.push(fr); if (flag & 11) X.hl.push(fr.t);
+  if (hold) X.film.push({...fr, t:fr.t + hold, f:0});
+}
+
 function pas(X){
   if (X.fini) return; X.evNouv = []; X.pasN++;
   const a = X.poss, d = 1 - a, EQ = D().EQ, TT = EQ.temps;
@@ -246,7 +320,7 @@ function pas(X){
   if (X.trace) X.trace.push([Math.round(X.t), a, Math.round(X.bx), Math.round(X.by), o.type]);
   if (X.diag){ const g = X.diag[o.type] || (X.diag[o.type] = {n:0, p:0, U:0}); g.n++; g.p += o.p; g.U += o.U; }
   /* faute sous la pression (le défenseur qui presse) */
-  if (pr.p && pr.pr > 0.55 && X.r() < EQ.faute.pression * X.fauteF[d] * pr.pr * (X.cartons[pr.p.id] ? 0.4 : 1) * (dans(X.bx, X.by) ? EQ.faute.surface : 1) * (EQ.faute.pressing[(X.e[d].T || {}).pressing] || 1) * (1 + EQ.faute.agr * (A(X, d, pr.p.id, 'agr') - X.niv[d]))){
+  if (pr.p && pr.pr > 0.55 && X.r() < EQ.faute.pression * X.fauteF[d] * pr.pr * (X.cartons[pr.p.id] ? 0.4 : 1) * ((pr.p.r && pr.p.r.faute) || 1) * (dans(X.bx, X.by) ? EQ.faute.surface : 1) * (EQ.faute.pressing[(X.e[d].T || {}).pressing] || 1) * (1 + EQ.faute.agr * (A(X, d, pr.p.id, 'agr') - X.niv[d]))){
     avancer(X, 1.5); return faute(X, d, pr.p.id, c, false);
   }
   switch (o.type){
@@ -289,7 +363,8 @@ function perte(X, x, y, P){
   changerPoss(X, x, y); if (near && X.sur[X.poss].some(o => o.id === near.id)) X.porteur = near.id;
 }
 function duelAerien(X, a, ida, d, idd){
-  const v = (k, id) => A(X, k, id, 'tet') * 0.5 + A(X, k, id, 'sau') * 0.3 + A(X, k, id, 'for') * 0.2, w = X.r() < sig(D().EQ.tete.k * (v(a, ida) - v(d, idd)) * 2);
+  const ro = (k, id) => ((X.sur[k].find(o => o.id === id) || {}).r || {}).aerien || 1;
+  const v = (k, id) => (A(X, k, id, 'tet') * 0.5 + A(X, k, id, 'sau') * 0.3 + A(X, k, id, 'for') * 0.2) * ro(k, id), w = X.r() < sig(D().EQ.tete.k * (v(a, ida) - v(d, idd)) * 2);
   if (w) X.perf[ida].duelsG++; else X.perf[idd].duelsG++; return w;
 }
 function blessureDuel(X, a, ida, d, idd){
@@ -310,6 +385,8 @@ function tir(X, id, g, o = {}){
   const a = X.poss, d = 1 - a, EQ = D().EQ, gk = gardienDe(X, d), p = X.perf[id];
   if (!o.penalty) g = Math.min(EQ.xg.max, g * X.qual[d]);
   X.stats[a].tirs++; X.stats[a].xg += g; p.tirs++; p.xg += g;
+  if (X.film) filmer(X, 1);
+  const visee = GY + (((X.pasN * 7) % 9) - 4) * 0.75;   // point visé pour le film (sans tirage : le film ne change pas le match)
   if (X.diag){ const t = o.penalty ? 'pen' : o.cf ? 'cf' : o.tete ? 'tete' : o.face ? 'face' : o.loin ? 'loin' : 'tir', q = X.diag['shot_' + t] || (X.diag['shot_' + t] = {n:0, xg:0, b:0}); q.n++; q.xg += g; X._shot = q; }
   const fin = o.penalty ? (A(X, a, id, 'cpa') * 0.5 + A(X, a, id, 'fin') * 0.3 + A(X, a, id, 'san') * 0.2) : o.loin || o.cf ? A(X, a, id, o.cf ? 'cpa' : 'fra') : o.tete ? A(X, a, id, 'tet') : (A(X, a, id, 'fin') * 0.8 + A(X, a, id, 'san') * 0.2);
   const arr = gk ? A(X, d, gk, 'arr') * (o.tete ? 0.8 : 1) + (o.tete && gk ? A(X, d, gk, 'sor') * 0.2 : 0) : 3;
@@ -320,6 +397,7 @@ function tir(X, id, g, o = {}){
   if (X.r() < pG){ X.stats[a].cadres++; p.cad++; if (X.diag) X._shot.b++; return but(X, a, id, o); }
   if (X.r() < (cadre - pG) / (1 - pG)){
     X.stats[a].cadres++; p.cad++; if (gk){ X.perf[gk].arr++; } X.stats[d].arrets = (X.stats[d].arrets || 0) + 1;
+    if (X.film) filmBallon(X, a, 103.6, GY + (visee - GY) * 0.6, 0, 1.2);
     if (o.penalty){ dire(X, 'pen_rate', a, id, gk); arret(X, 10); return remiseGardien(X, d); }
     if (g > 0.12 || X.rt() < 0.3) dire(X, 'arret', a, id, gk);
     const u = X.r();
@@ -327,6 +405,7 @@ function tir(X, id, g, o = {}){
     if (u < 0.45 && !o.cf){ /* rebond */ X.bx = 92; X.by = 34 + (X.r() - 0.5) * 20; const P = positions(X); X.porteur = plusProche(P.PA, X.bx, X.by).p?.id; return; }
     arret(X, 6); return remiseGardien(X, d);
   }
+  if (X.film) filmBallon(X, a, 107, visee + (visee >= GY ? 5.5 : -5.5), 0, 0);
   if (X.r() < 0.05) dire(X, 'poteau', a, id);
   if (o.penalty) dire(X, 'pen_rate', a, id, gk);
   arret(X, D().EQ.temps.arret.sortie); remiseGardien(X, d);
@@ -338,6 +417,7 @@ function but(X, a, id, o){
   const pd = X.dernierPasseur && X.dernierPasseur !== id && !o.penalty && !o.cf ? X.dernierPasseur : null; if (pd) X.perf[pd].pd++;
   const cle = o.penalty ? 'but_pen' : o.cf ? 'but_cf' : o.tete ? 'but_tete' : o.loin ? 'but_loin' : 'but';
   dire(X, cle, a, id, null, null, {but:true, pd, score:X.score.slice()});
+  if (X.film) filmBallon(X, a, 106.4, GY + (((X.pasN * 7) % 9) - 4) * 0.75, 2, 6);
   arret(X, D().EQ.temps.arret.but, 'but'); engagement(X, d);
 }
 function centre(X, P, o, cpa){
@@ -349,17 +429,56 @@ function centre(X, P, o, cpa){
   const q = att.sort((u, w) => v(a, w.id) - v(a, u.id))[0], m = def.length ? plusProche(def, q.x, q.y).p : null;
   if (m && !duelAerien(X, a, q.id, d, m.id)){ if (X.r() < 0.3) return corner(X); return perte(X, 92, q.y, P); }
   X.dernierPasseur = c; X.porteur = q.id; X.bx = 95 + X.r() * 3; X.by = GY + (X.r() - 0.5) * 12;
+  if (X.film) filmer(X, 0);
   const tete = X.r() < 0.72; avancer(X, 0.8);
   return tir(X, q.id, xG(X.bx, X.by, {tete, pression:m ? 0.45 : 0.15}), {tete});
 }
+/* v188 : coups de pied arrêtés. Routine de corner (premier poteau, second poteau, joué à deux, ou variée), nombre de joueurs qui
+   montent (plus de chances, mais un contre plus dangereux), marquage de l'adversaire en zone, individuel ou mixte. */
+const tetes = (X, k, ids) => ids.slice().sort((u, w) => (A(X, k, w, 'tet') + A(X, k, w, 'sau') * 0.6) - (A(X, k, u, 'tet') + A(X, k, u, 'sau') * 0.6));
+function monteurs(X, a, sauf){
+  const C = D().EQ.cpa, v = C.montee[(X.e[a].T || {}).montee] || C.montee.normale, n = Math.floor(v) + (X.r() < v % 1 ? 1 : 0);
+  return tetes(X, a, X.sur[a].filter(o => o.id && o.id !== sauf && o.poste !== 'G').map(o => o.id)).slice(0, n);
+}
 function corner(X){
-  const a = X.poss, EQ = D().EQ; X.stats[a].corners++; arret(X, EQ.temps.arret.corner);
-  const tir_ = tireur(X, a, 'corner'); X.porteur = tir_; X.bx = 104; X.by = X.r() < 0.5 ? 1 : 67;
-  const P = positions(X), nA = Math.min(6, 2 + P.PA.filter(q => D().POSTES[q.poste].ligne !== 'M' || q.poste === 'MC').length / 3), nD = 7;
-  const p = sig(-0.4 + 0.12 * (A(X, a, tir_, 'cpa') - 10));
-  /* les grands montent : on compte les meilleurs de la tête */
-  const L = X.sur[a].filter(o => o.id && o.id !== tir_ && o.poste !== 'G').map(o => ({id:o.id, x:96, y:34, poste:o.poste})).sort((u, w) => (A(X, a, w.id, 'tet') + A(X, a, w.id, 'sau')) - (A(X, a, u.id, 'tet') + A(X, a, u.id, 'sau'))).slice(0, Math.round(nA));
-  return centre(X, {PA:[...L, {id:tir_, x:104, y:X.by, poste:'X'}], PD:P.PD.map(q => ({...q, x:Math.max(q.x, 90), y:34 + (q.y - 34) * 0.4})).slice(0, nD)}, {p}, true);
+  const a = X.poss, d = 1 - a, EQ = D().EQ, C = EQ.cpa, T = X.e[a].T || {};
+  X.stats[a].corners++; arret(X, EQ.temps.arret.corner);
+  const t = tireur(X, a, 'corner'); X.porteur = t; X.bx = 104; X.by = X.r() < 0.5 ? 1 : 67;
+  let rt = T.corners || 'auto'; if (rt === 'auto') rt = X.r.pondere(C.varies);
+  if (X.film) filmer(X, 4);
+  if (rt === 'court'){   // joué à deux : on garde le ballon près du poteau de corner
+    const P = positions(X), q = plusProche(P.PA.filter(u => u.id !== t && u.poste !== 'G'), 100, X.by).p; avancer(X, 2);
+    if (q && X.r() < C.court + 0.02 * (A(X, a, t, 'pas') - 10)){ X.dernierPasseur = t; X.porteur = q.id; X.bx = 98; X.by = X.by < GY ? 10 : 58; return; }
+    return perte(X, 99, X.by < GY ? 6 : 62, P);
+  }
+  const ids = monteurs(X, a, t), Td = X.e[d].T || {};
+  const p = sig(C.centre[rt] + 0.12 * (A(X, a, t, 'cpa') - 10) + C.nombre * (ids.length - 4.5) + (Td.marquageCPA === 'zone' ? C.zoneCentre : 0));
+  return duelCPA(X, ids, p, rt, t);
+}
+/* le ballon arrive dans la surface : un attaquant contre un défenseur (selon le marquage), puis la tête */
+function duelCPA(X, ids, p, rt, t){
+  const a = X.poss, d = 1 - a, C = D().EQ.cpa, Td = X.e[d].T || {}, mq = Td.marquageCPA || 'mixte';
+  if (!(X.r() < p) || !ids.length){
+    X.perf[t].perdus++; const gk = gardienDe(X, d);
+    if (gk && X.r() < 0.32 + 0.03 * (A(X, d, gk, 'sor') - 10) + (A(X, d, gk, 'com') - 10) * 0.01){ X.perf[gk].arr++; return remiseGardien(X, d); }
+    if (X.r() < 0.26) return corner(X);
+    const P = positions(X); perte(X, 90, GY + (X.r() - 0.5) * 30, P);
+    /* contre : plus on est monté nombreux, plus la relance adverse trouve d'espace */
+    if (X.r() < (C.contre[(X.e[a].T || {}).montee] || C.contre.normale)){ X.bx = 46; X.lance = 2; }
+    return;
+  }
+  const q = X.r.pondere(ids.map((id, i) => [id, (rt === 'premier' ? C.cibles.premier : C.cibles.second)[i] || 1]));
+  const defs = tetes(X, d, X.sur[d].filter(o => o.id && o.poste !== 'G').map(o => o.id));
+  let m = null;
+  if (mq === 'individuel') m = defs[ids.indexOf(q)] || defs[defs.length - 1];
+  else if (mq === 'zone') m = X.r() < C.zoneLibre ? null : X.r.pondere(defs.slice(0, 4).map(id => [id, 1]));
+  else m = X.r.pondere(defs.slice(0, 4).map((id, i) => [id, [3, 2, 2, 1][i]]));
+  if (m && !duelAerien(X, a, q, d, m)){ if (X.r() < 0.3) return corner(X); return perte(X, 92, GY + (X.r() - 0.5) * 14, positions(X)); }
+  X.dernierPasseur = t; X.porteur = q;
+  X.bx = rt === 'premier' ? 98 + X.r() * 2 : 93.5 + X.r() * 3; X.by = rt === 'premier' ? GY + (X.by < GY ? -3 : 3) + (X.r() - 0.5) * 4 : GY + (X.r() - 0.5) * 12;
+  if (X.film) filmer(X, 0);
+  const tete = X.r() < 0.8; avancer(X, 0.8);
+  return tir(X, q, xG(X.bx, X.by, {tete, pression:m ? 0.45 : 0.12}) * (C.xg[rt] || 1), {tete});
 }
 function tireur(X, k, type){ const t = X.e[k].tireurs || {}, id = t[type]; if (id && X.sur[k].some(o => o.id === id)) return id;
   const L = X.sur[k].filter(o => o.id && o.poste !== 'G'); return L.sort((u, w) => A(X, k, w.id, 'cpa') - A(X, k, u.id, 'cpa'))[0].id; }
@@ -394,15 +513,19 @@ function gardienDeSecours(X, k){ const o = X.sur[k].find(q => q.poste === 'G'); 
   const cand = X.sur[k].filter(q => q.id && q !== o).sort((u, w) => note20(J(X, w.id), 'G') - note20(J(X, u.id), 'G'))[0];
   if (b && cand){ remplacer(X, k, cand.id, b, 'G'); const c2 = X.sur[k].find(q => q.id === b); if (c2 && c2 !== o){ c2.id = null; o.id = b; X.fam[b] = 1; } return; }
   if (cand){ o.id = cand.id; cand.id = null; X.fam[o.id] = familiarite(J(X, o.id), 'G'); } }
+/* coup franc : frappe directe (à portée), centre (près de la surface) ou joué court (on garde le ballon), selon la routine */
 function coupFranc(X){
-  const a = X.poss, bx = X.bx, by = X.by, dg = Math.hypot(GX - bx, GY - by);
-  if (dg < 30 && Math.abs(by - GY) < 18){ const t = tireur(X, a, 'cf'); X.porteur = t;
-    if (X.r() < 0.62){ const g = 0.055 * Math.exp(0.09 * (A(X, a, t, 'cpa') - 10)) * (1 - (dg - 18) / 30); return tir(X, t, borne(g, 0.015, 0.14), {cf:true}); } }
-  if (bx > 66){ const t = tireur(X, a, 'cf'); X.porteur = t; const P = positions(X); return centre(X, P, {p:sig(-0.2 + 0.12 * (A(X, a, t, 'cpa') - 10))}, true); }
+  const a = X.poss, bx = X.bx, by = X.by, dg = Math.hypot(GX - bx, GY - by), C = D().EQ.cpa, rt = (X.e[a].T || {}).coupsFrancs || 'auto';
+  if (rt === 'court') return;
+  if (dg < (C.cfPortee[rt] || 30) && Math.abs(by - GY) < 18 && C.cfDirect[rt]){ const t = tireur(X, a, 'cf'); X.porteur = t;
+    if (X.r() < C.cfDirect[rt]){ if (X.film) filmer(X, 4); const g = 0.055 * Math.exp(0.09 * (A(X, a, t, 'cpa') - 10)) * (1 - (dg - 18) / 30); return tir(X, t, borne(g, 0.015, 0.14), {cf:true}); } }
+  if (bx > 66){ const t = tireur(X, a, 'cf'); X.porteur = t; if (X.film) filmer(X, 4); const ids = monteurs(X, a, t), Td = X.e[1 - a].T || {};
+    return duelCPA(X, ids, sig(C.centreCF + 0.12 * (A(X, a, t, 'cpa') - 10) + C.nombre * (ids.length - 4.5) + (Td.marquageCPA === 'zone' ? C.zoneCentre : 0)), 'second', t); }
 }
 function coupFrancDef(X, x, y){ changerPoss(X, x, y); }
 function penalty(X){
   const a = X.poss, EQ = D().EQ; X.stats[a].pen++; arret(X, EQ.temps.arret.penalty); const t = tireur(X, a, 'pen'); X.porteur = t; X.bx = 94; X.by = GY;
+  if (X.film) filmer(X, 8);
   return tir(X, t, 0.76, {penalty:true});
 }
 function blesser(X, k, id){
@@ -410,7 +533,7 @@ function blesser(X, k, id){
   const B = D().BLESSURES, b = X.r.pondere ? X.r.pondere(B.map(x => [x, x[3]])) : B[0];
   X.blessures.push({id, k, nom:b[0], jours:X.r.ent(b[1], b[2]), min:minute(X)}); dire(X, 'blessure', k, id); arret(X, D().EQ.temps.arret.blessure, 'blessure');
   /* remplacement immédiat si possible, sinon il reste diminué */
-  const r = remplacantPour(X, k, id, true); if (r) remplacer(X, k, id, r); else X.E[id] = Math.min(X.E[id], 35);
+  const r = X.e[k].manuel ? null : remplacantPour(X, k, id, true); if (r) remplacer(X, k, id, r); else X.E[id] = Math.min(X.E[id], 35);   // v188 : sans l'adjoint, c'est l'entraîneur qui choisit
 }
 
 /* ---------- remplacements (libres : un joueur remplacé peut revenir) ---------- */
@@ -461,10 +584,68 @@ function terminer(X){
 function etatMatch(X){
   if (!X.T0) X.T0 = X.e.map(e => e.T.mentalite || 'equilibre');
   const m = minute(X); if (X.mi < 2 || m < 68) return;
-  for (const k of [0, 1]){ const diff = X.score[k] - X.score[1 - k], T = X.e[k].T;
-    T.mentalite = diff === 0 ? X.T0[k] : diff > 0 && diff <= 2 ? 'prudente' : diff < 0 && diff >= -2 ? 'offensive' : X.T0[k]; }
+  for (const k of [0, 1]){ if (X.e[k].manuel || X.e[k].consManu) continue;   // v188 : l'entraîneur a repris la main
+    const diff = X.score[k] - X.score[1 - k], T = X.e[k].T, av = T.mentalite;
+    T.mentalite = diff === 0 ? X.T0[k] : diff > 0 && diff <= 2 ? 'prudente' : diff < 0 && diff >= -2 ? 'offensive' : X.T0[k];
+    if (T.mentalite !== av) recalculer(X, k); }
 }
-function jouer(X){ let n = 0; while (!X.fini && n++ < 20000){ pas(X); if (X.pasN % 25 === 0){ changementsAuto(X); etatMatch(X); } temps(X); } if (!X.fini) terminer(X); return X; }
+/* v188 : une étape du match (une action) ; jouer = etape jusqu'au coup de sifflet final. Le direct 2D et le contrôle en match appellent
+   etape au rythme de l'affichage : à graine égale et sans intervention, le match est le même qu'avec jouer. */
+function etape(X){
+  if (X.fini) return X;
+  const mi0 = X.mi;
+  pas(X); if (X.pasN % 25 === 0){ changementsAuto(X); etatMatch(X); } temps(X);
+  if (X.pasN > 20000 && !X.fini) terminer(X);
+  if (X.film && !X.fini) filmer(X, (X.mi !== mi0 ? 16 : 0) | (X.evNouv.some(e => e.carton === 'r' || e.carton === 'jr') ? 8 : 0));
+  return X;
+}
+function jouer(X){ while (!X.fini) etape(X); return X; }
+
+/* ---------- v188 : contrôle en match (l'équipe k de l'entraîneur) ---------- */
+function remplacerManuel(X, k, sort, entre){
+  if (X.fini) return {ok:false, msg:'Le match est terminé'};
+  const o = X.sur[k].find(q => q.id === sort); if (!o) return {ok:false, msg:'Ce joueur n\'est plus sur le terrain'};
+  if (!X.banc[k].includes(entre)) return {ok:false, msg:'Ce joueur n\'est pas sur le banc'};
+  if (X.blessures.some(b => b.id === entre) || X.exclus[k].includes(entre)) return {ok:false, msg:'Ce joueur ne peut pas revenir'};
+  remplacer(X, k, sort, entre); recalculer(X, k);
+  return {ok:true, msg:`${nomJ(J(X, entre))} remplace ${nomJ(J(X, sort))}`};
+}
+function consigneMatch(X, k, cle, v){
+  const T = X.e[k].T; if (T[cle] === v) return;
+  T[cle] = v; if (cle === 'mentalite'){ X.e[k].consManu = true; if (X.T0) X.T0[k] = v; }
+  recalculer(X, k);
+}
+function roleMatch(X, k, s, rid){ const o = X.sur[k][s]; if (!o) return; const n = slot(o.poste, s, o.id, rid); o.rid = n.rid; o.r = n.r; recalculer(X, k); }
+/* changement de système en cours de match : chacun prend la place où il est le meilleur, le gardien reste dans les buts */
+function systemeMatch(X, k, form){
+  const F = D().FORMATIONS[form]; if (!F || X.fini || X.e[k].form === form) return;
+  const ids = X.sur[k].filter(o => o.id).map(o => o.id), gk = (X.sur[k].find(o => o.id && o.poste === 'G') || {}).id, nv = F.map((f, s) => slot(f[0], s, null, null)), P = [];
+  for (const id of ids) nv.forEach((o, s) => { const j = J(X, id); P.push([(o.poste === 'G' ? (id === gk ? 99 : -9) : id === gk ? -9 : niveauA(j, o.poste) + (j.poste === o.poste ? 0.6 : 0)), id, s]); });
+  P.sort((u, w) => w[0] - u[0]); const pris = new Set();
+  for (const [, id, s] of P){ if (nv[s].id || pris.has(id)) continue; nv[s].id = id; pris.add(id); }
+  X.sur[k] = nv; for (const o of nv) if (o.id) X.fam[o.id] = familiarite(J(X, o.id), o.poste);
+  X.e[k].form = form; recalculer(X, k);
+}
+/* causerie de la mi-temps : un ton pour tout le groupe ; l'effet dépend du score et du caractère de chacun (forme du jour et moral) */
+function causerie(X, k, ton){
+  if (X.causerie[k]) return X.causerie[k];
+  const C = D().EQ.causerie, B = C.tons[ton]; if (!B) return null; idx();
+  const diff = X.score[k] - X.score[1 - k], sit = diff >= 2 ? 'avanceL' : diff === 1 ? 'avance' : diff === 0 ? 'nul' : diff === -1 ? 'retard' : 'retardL';
+  const r = hasard(melange(X.graine, 'causerie', k)), L = [];
+  for (const id of [...X.sur[k].map(o => o.id), ...X.banc[k]]){
+    const j = id && J(X, id); if (!j || L.some(x => x.id === id)) continue;
+    const car = (j.a[IDX.det] - 10) * 0.6 + (j.a[IDX.lea] - 10) * 0.2 + (j.a[IDX.con] - 10) * 0.2;   // caractère
+    let e = B[sit];
+    if (ton === 'exiger' || ton === 'secouer') e += C.caractere * car / 5 - (j.age < 21 ? C.jeunes : 0);
+    if (ton === 'secouer' && car < -2) e -= C.vexe;
+    if (ton === 'encourager' && j.age < 23) e += C.jeunes * 0.5;
+    e += r.gauss() * C.bruit;
+    X.fj[id] = borne(X.fj[id] * (1 + e / 100), 0.8, 1.2);
+    X.moralD[id] = (X.moralD[id] || 0) + Math.round(e * C.moral);
+    L.push({id, e:Math.round(e * 10) / 10});
+  }
+  return (X.causerie[k] = {ton, sit, remontes:L.filter(x => x.e >= 1.5).length, vexes:L.filter(x => x.e <= -1).length, L});
+}
 
 /* ---------- notes des joueurs ---------- */
 function notes(X){
@@ -486,7 +667,7 @@ function dire(X, cle, k, id, id2, txt, extra){
   const T = D().TEXTES[cle];
   let s = txt;
   if (!s && T && X.avecTexte){ s = X.rt.choix ? X.rt.choix(T) : T[0]; s = s.replace('{j}', nomJ(J(X, id))).replace('{g}', nomJ(J(X, id2))).replace('{e}', nomJ(J(X, id2))); }
-  const ev = {min:minute(X), t:Math.round(X.t), k, type:cle, j:id || null, j2:id2 || null, txt:s || '', ...(extra || {})};
+  const ev = {min:minute(X), t:Math.round(X.t), tc:X.tc, m:etiquette(X), k, type:cle, j:id || null, j2:id2 || null, txt:s || '', ...(extra || {})};
   if (cle === 'changement'){ ev.j = id2; ev.j2 = id; ev.txt = X.avecTexte ? `${nomJ(J(X, id2))} remplace ${nomJ(J(X, id))}` : ''; }
   if (ev.min > 45 && X.mi === 1) ev.plus = ev.min - 45;
   X.ev.push(ev); X.evNouv.push(ev);
@@ -497,7 +678,8 @@ function resume(X){
   return {score:X.score.slice(), stats:X.stats.map(s => ({...s, xg:Math.round(s.xg * 100) / 100, poss:0})), poss:Math.round(100 * X.stats[0].poss / ((X.stats[0].poss + X.stats[1].poss) || 1)),
     ev:X.ev.filter(e => e.type !== 'debut' && e.type !== 'fin' && e.type !== 'faute' && e.type !== 'arret' && e.type !== 'horsjeu' && e.type !== 'poteau' && e.type !== 'sortie' || e.but),
     perf:Object.fromEntries(Object.entries(X.perf).filter(([, p]) => p.min0 != null).map(([id, p]) => [id, {k:p.k, b:p.b, pd:p.pd, note:p.note, min:Math.max(0, (p.min1 ?? 90) - (p.min0 || 0)), tit:X.e[p.k].tit.includes(id) ? 1 : 0}])),
-    cartons:{...X.cartons}, blessures:X.blessures.map(b => ({id:b.id, k:b.k, nom:b.nom, jours:b.jours})), forfait:X.forfait ?? null, add:[X.add1 || 0, X.add2 || 0], detaille:true};
+    cartons:{...X.cartons}, blessures:X.blessures.map(b => ({id:b.id, k:b.k, nom:b.nom, jours:b.jours})), forfait:X.forfait ?? null, add:[X.add1 || 0, X.add2 || 0], detaille:true,
+    moral:{...X.moralD}};
 }
 
 /* ---------- niveau d'une équipe de match (moteur rapide, prévisions) ---------- */
@@ -530,5 +712,6 @@ function rapide(M, e0, e1, graine, opts = {}){
   return {score, stats:null, poss:null, ev, perf, cartons, blessures, forfait:null, detaille:false};
 }
 
-root.DMM = {hasard, melange, borne, sig, at, note20, familiarite, niveauA, xT, xG, creerMatch, pas, jouer, temps, changementsAuto, remplacer, resume, niveauEquipe, rapide, positions, minute, nomJ};
+root.DMM = {hasard, melange, borne, sig, at, note20, familiarite, niveauA, xT, xG, creerMatch, pas, etape, jouer, temps, changementsAuto, remplacer, resume, niveauEquipe, rapide, positions, minute, nomJ,
+  remplacerManuel, consigneMatch, roleMatch, systemeMatch, causerie, notes, roleDe, etiquette, versDroite};
 })(typeof window !== 'undefined' ? window : globalThis);

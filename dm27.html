@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="mon-ecran-version" content="fe1ed785">
+<meta name="mon-ecran-version" content="43a0e0cf">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>DM27</title>
 <meta name="apple-mobile-web-app-title" content="DM27">
@@ -212,6 +212,19 @@ nav.qm-nav button.on{color:var(--accent)}
 .slot select,.sel{flex:1;min-width:0;min-height:38px;border-radius:10px;border:1px solid var(--line);background:var(--card-2);padding:0 8px;font-size:.9rem}
 .grille2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .grille2 label{display:flex;flex-direction:column;gap:4px;font-size:.76rem;color:var(--ink-soft);font-weight:600}
+/* v188 : direct en 2D et contrôle en match */
+.tab-score{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.tab-score .n{flex:1;min-width:0;font-size:.84rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .tab-score .n.d{text-align:right}
+.tab-score .res{font-size:1.5rem;font-weight:800;letter-spacing:-.02em;flex:none;min-width:72px;text-align:center}
+#terrain{display:block;width:100%;height:auto;aspect-ratio:105/68;border-radius:12px;margin-top:6px;background:#45964f;touch-action:manipulation}
+.legende{display:flex;justify-content:space-between;gap:8px;font-size:.76rem;margin-top:6px;min-height:1.2em} .legende #porteur{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.btns.ctl .btn{flex:1 1 30%;min-height:40px;padding:0 8px;font-size:.8rem;border-radius:12px}
+.btn.actif{outline:2px solid var(--accent);outline-offset:-2px}
+.panneau{border-color:var(--or);box-shadow:0 0 0 1px var(--or-doux),0 10px 26px -20px rgba(0,0,0,.45)}
+.tons{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.chip.role{flex:0 0 auto;min-height:30px;padding:0 9px;font-size:.74rem;max-width:34%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;line-height:28px}
+.el.on{background:var(--or-doux);border-radius:10px}
+html.desk .direct{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
 .forme{display:inline-flex;gap:2px}.forme i{width:14px;height:14px;border-radius:4px;font-style:normal;font-size:.55rem;font-weight:800;display:grid;place-items:center;color:#fff}
 .forme .V{background:var(--bon)} .forme .N{background:var(--moyen)} .forme .D{background:var(--mauvais)}
 table.cl td.p{color:var(--ink-faint)} table.cl tr.monte td:first-child{box-shadow:inset 3px 0 0 var(--bon)} table.cl tr.descend td:first-child{box-shadow:inset 3px 0 0 var(--mauvais)}
@@ -233,10 +246,10 @@ table.cl td.p{color:var(--ink-faint)} table.cl tr.monte td:first-child{box-shado
 <nav class="qm-nav" id="nav" hidden aria-label="Menus du jeu"><div class="in"></div></nav>
 <input type="file" id="fichier" accept=".json,application/json" hidden>
 <script src="synchro.js?v=848eea30"></script>
-<script src="dm27-donnees.js?v=8aff77bf"></script>
-<script src="dm27-match.js?v=ea5a10e6"></script>
-<script src="dm27.js?v=8783d6d0"></script>
-<script src="dm27-ui.js?v=4234379e"></script>
+<script src="dm27-donnees.js?v=25183ac2"></script>
+<script src="dm27-match.js?v=2e726826"></script>
+<script src="dm27.js?v=f7af97a5"></script>
+<script src="dm27-ui.js?v=8c2c0ebb"></script>
 <script src="commun.js?v=fc411b5f"></script>
 </body>
 </html>

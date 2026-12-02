@@ -1,7 +1,9 @@
-// mon-ecran-version: c46104b4
+// mon-ecran-version: 20eabdab
 // DM27 : banc d'essai du moteur. Usage : node outils/dev/dm27-essai.mjs [matchs par division] [saisons] [options]
-// options : --rapide (cale le moteur rapide sur le moteur détaillé et affiche les paramètres), --systemes (matrice des systèmes),
+// options : --sans-divisions, --rapide (cale le moteur rapide sur le moteur détaillé et affiche les paramètres), --systemes (matrice des systèmes),
 //           --consignes (effet des consignes), --graine=N
+//           v188 : --pas (pas à pas avec film = jouer), --horsjeu (hors-jeu contre le piège), --roles (chaque rôle contre le rôle par défaut),
+//           --cpa (routines de coups de pied arrêtés et marquage), --causerie (effet des quatre tons), --ombre (marquage individuel)
 // Joue des matchs au moteur détaillé dans chaque division et compare les moyennes aux cibles (foot amateur du Tarn :
 // D1 ≈ 3,5 buts par match, D4 nettement plus, R3 un peu moins ; voir LISEZ-MOI-dev, section v184), puis des saisons complètes.
 import { readFileSync } from 'node:fs';
@@ -15,7 +17,9 @@ for (const f of ['dm27-donnees.js', 'dm27-match.js', 'dm27.js']) vm.runInContext
 const {DM, DMM, DMD} = ctx;
 const args = process.argv.slice(2), opt = k => args.includes('--' + k), val = (k, d) => { const a = args.find(x => x.startsWith('--' + k + '=')); return a ? +a.split('=')[1] : d; };
 const nums = args.filter(a => !a.startsWith('--')), nbM = +(nums[0] || 120), nbS = +(nums[1] || 1), graine = val('graine', 20261129);
-const CIBLES = {R3:[2.9, 3.6], D1:[3.1, 3.9], D2:[3.4, 4.2], D3:[3.7, 4.6], D4:[4.0, 5.2]};
+/* v188 : cibles recalées sur des résultats réels (LISEZ-MOI-dev, section v188) : D1 2025-26 3,21 buts par match (85 matchs, 26 % de nuls),
+   D1 2024-25 3,92 (132 matchs, 14 % de nuls), R3 poule D 2025-26 3,33 (58 % des buts à domicile), R3 poule D 2026-27 ≈ 3,9 sur 7 journées */
+const CIBLES = {R3:[3.1, 3.8], D1:[3.2, 4.0], D2:[3.5, 4.3], D3:[3.7, 4.6], D4:[3.9, 5.0]};
 const t0 = Date.now(), ok = (v, a, b) => v >= a && v <= b ? 'OK ' : '!! ';
 const moy = L => L.reduce((a, b) => a + b, 0) / (L.length || 1), pc = (n, t) => (100 * n / (t || 1)).toFixed(0) + ' %';
 
@@ -23,7 +27,7 @@ const M = DM.nouveauMonde(graine);
 const tous = M.calendrier.flatMap(W => W.matchs);
 const echantillon = [];
 console.log(`DM27 — banc d'essai (graine ${graine})`);
-for (const DV of DMD.DIVISIONS){
+for (const DV of opt('sans-divisions') ? [] : DMD.DIVISIONS){   // --sans-divisions : seulement les essais demandés
   const L = tous.filter(m => m.poule.startsWith(DV.id + '-')), R = [];
   for (let i = 0; i < nbM; i++){ const m = L[i % L.length], a = DM.equipeMatch(M, m.dom), b = DM.equipeMatch(M, m.ext);
     const X = DMM.jouer(DMM.creerMatch(M, a, b, DMM.melange(graine, m.id, i), {texte:false})); R.push(X);
@@ -31,17 +35,18 @@ for (const DV of DMD.DIVISIONS){
   const S = k => moy(R.map(X => X.stats[0][k] + X.stats[1][k]));
   const buts = S('buts'), nul = R.filter(X => X.score[0] === X.score[1]).length, dom = R.filter(X => X.score[0] > X.score[1]).length, gros = R.filter(X => Math.abs(X.score[0] - X.score[1]) >= 4).length;
   const pas = S('passes'), pok = S('passesOk'), poss = moy(R.map(X => 100 * X.stats[0].poss / (X.stats[0].poss + X.stats[1].poss)));
+  const bDom = R.reduce((s, X) => s + X.score[0], 0) / (R.reduce((s, X) => s + X.score[0] + X.score[1], 0) || 1), hjL = R.flatMap(X => [X.stats[0].hj, X.stats[1].hj]);
   const C = CIBLES[DV.id];
   console.log(`\n${DV.nom} (${R.length} matchs) — niveau ${DV.niveau}`);
   console.log(`  ${ok(buts, C[0], C[1])}buts ${buts.toFixed(2)} (cible ${C[0]} à ${C[1]}) · tirs ${S('tirs').toFixed(1)} · cadrés ${S('cadres').toFixed(1)} · xG ${S('xg').toFixed(2)} (${(S('xg') / S('tirs')).toFixed(3)} par tir)`);
-  console.log(`  ${ok(nul / R.length, 0.13, 0.27)}nuls ${pc(nul, R.length)} · victoires à domicile ${pc(dom, R.length)} · écarts de 4 buts ou plus ${pc(gros, R.length)}`);
-  console.log(`  passes ${pas.toFixed(0)} (réussite ${pc(pok, pas)}) · possession domicile ${poss.toFixed(0)} % · corners ${S('corners').toFixed(1)} · hors-jeu ${S('hj').toFixed(1)}`);
+  console.log(`  ${ok(nul / R.length, 0.13, 0.27)}nuls ${pc(nul, R.length)} · victoires à domicile ${pc(dom, R.length)} · ${ok(bDom, 0.52, 0.6)}buts à domicile ${pc(bDom, 1)} · écarts de 4 buts ou plus ${pc(gros, R.length)}`);
+  console.log(`  passes ${pas.toFixed(0)} (réussite ${pc(pok, pas)}) · possession domicile ${poss.toFixed(0)} % · corners ${S('corners').toFixed(1)} · ${ok(S('hj'), 1.5, 4.5)}hors-jeu ${S('hj').toFixed(1)} (max d'une équipe ${Math.max(...hjL)})`);
   console.log(`  ${ok(S('jaunes'), 2.6, 4.6)}fautes ${S('fautes').toFixed(1)} · jaunes ${S('jaunes').toFixed(2)} · ${ok(S('rouges'), 0.08, 0.3)}rouges ${S('rouges').toFixed(2)} · penaltys ${S('pen').toFixed(2)} · blessures ${moy(R.map(X => X.blessures.length)).toFixed(2)} · changements ${moy(R.map(X => X.changements[0] + X.changements[1])).toFixed(1)}`);
 }
-console.log(`\nMoteur détaillé : ${(Date.now() - t0) / echantillon.length | 0} ms par match`);
+if (echantillon.length) console.log(`\nMoteur détaillé : ${(Date.now() - t0) / echantillon.length | 0} ms par match`);
 
 /* écart de niveau → victoires du plus fort */
-{ const B = [[0, 0.5], [0.5, 1], [1, 2], [2, 9]], L = B.map(() => [0, 0, 0]);
+if (echantillon.length){ const B = [[0, 0.5], [0.5, 1], [1, 2], [2, 9]], L = B.map(() => [0, 0, 0]);
   for (const x of echantillon){ const d = x.n0 - x.n1, f = d >= 0 ? 0 : 1, ad = Math.abs(d), i = B.findIndex(([a, b]) => ad >= a && ad < b); if (i < 0) continue;
     const r = x.s[f] > x.s[1 - f] ? 0 : x.s[f] === x.s[1 - f] ? 1 : 2; L[i][r]++; }
   console.log('Écart de niveau (sur 20) → plus fort : victoires / nuls / défaites');
@@ -88,6 +93,58 @@ if (opt('consignes')){
       for (const [kk, cc] of Object.entries(C)){ a.T[kk] = cc.v[0][0]; b.T[kk] = cc.v[0][0]; } a.T[k] = v;
       const X = DMM.jouer(DMM.creerMatch(M, a, b, DMM.melange(graine, 'c', k, v, i), {texte:false, neutre:true})); bp += X.score[0]; bc += X.score[1]; if (X.score[0] > X.score[1]) g++; else if (X.score[0] === X.score[1]) n++; }
     console.log(`  ${(c.nom + ' : ' + lib).padEnd(30)} ${pc(g, N)} gagnés, ${pc(n, N)} nuls · ${(bp / N).toFixed(2)}-${(bc / N).toFixed(2)}`); }
+}
+
+/* v188 : le match joué pas à pas (etape, avec le film du direct 2D) doit être identique à jouer, à graine égale */
+if (opt('pas')){
+  let d = 0, img = 0; const N = Math.max(30, nbM / 2);
+  for (let i = 0; i < N; i++){ const m = tous[(i * 13) % tous.length], a = () => DM.equipeMatch(M, m.dom), b = () => DM.equipeMatch(M, m.ext), g = DMM.melange(graine, 'pas', i);
+    const X1 = DMM.jouer(DMM.creerMatch(M, a(), b(), g, {})), X2 = DMM.creerMatch(M, a(), b(), g, {film:true}); while (!X2.fini) DMM.etape(X2); img += X2.film.length;
+    if (JSON.stringify([X1.score, X1.stats, X1.ev.map(e => e.type + e.min)]) !== JSON.stringify([X2.score, X2.stats, X2.ev.map(e => e.type + e.min)])) d++; }
+  console.log(`\nPas à pas : ${d ? '!! ' + d + ' matchs différents' : 'OK, ' + N + ' matchs identiques à jouer'} · ${(img / N) | 0} images de film par match`);
+}
+/* v188 : hors-jeu contre une équipe qui fait le piège (D1, terrain neutre) */
+if (opt('horsjeu')){
+  const L = tous.filter(m => m.poule === 'D1-U'), N = Math.max(60, nbM), H = [[], []];
+  for (const piege of [false, true]) for (let i = 0; i < N; i++){ const m = L[i % L.length], a = DM.equipeMatch(M, m.dom), b = DM.equipeMatch(M, m.ext);
+    a.T.horsjeu = 'non'; b.T.horsjeu = piege ? 'oui' : 'non';
+    const X = DMM.jouer(DMM.creerMatch(M, a, b, DMM.melange(graine, 'hj', piege, i), {texte:false, neutre:true})); H[piege ? 1 : 0].push(X.stats[0].hj); }
+  const q = (L, p) => L.slice().sort((u, v) => u - v)[Math.floor(p * (L.length - 1))];
+  console.log('\nHors-jeu subis par une équipe (D1) : moyenne · 90e centile · maximum');
+  console.log(`  sans piège en face : ${moy(H[0]).toFixed(1)} · ${q(H[0], 0.9)} · ${Math.max(...H[0])}`);
+  console.log(`  contre le piège    : ${moy(H[1]).toFixed(1)} · ${q(H[1], 0.9)} · ${Math.max(...H[1])}`);
+}
+/* v188 : rôles (chaque rôle à toutes les places de ce poste, contre la même équipe aux rôles par défaut) */
+if (opt('roles')){
+  const L = tous.filter(m => m.poule === 'D1-U'), N = Math.max(60, nbM), vus = new Set();
+  console.log('\nRôles contre les rôles par défaut (D1, terrain neutre) : gagnés, nuls, buts pour-contre');
+  for (const [poste, RL] of Object.entries(DMD.ROLES)) for (const [rid, nom] of RL.slice(1)){ if (vus.has(nom + poste.length) && (poste === 'DD' || poste === 'MD' || poste === 'AD')) continue; vus.add(nom + poste.length);
+    let g = 0, n = 0, bp = 0, bc = 0, ok_ = 0;
+    for (let i = 0; i < N; i++){ const m = L[i % L.length], a = DM.equipeMatch(M, m.dom), b = DM.equipeMatch(M, m.dom); b.id = 'ref';
+      const F = DMD.FORMATIONS[a.form]; const pl = poste === 'DG' ? ['DG', 'DD'] : poste === 'MG' ? ['MG', 'MD'] : poste === 'AG' ? ['AG', 'AD'] : [poste];
+      a.roles = F.map(f => pl.includes(f[0]) ? rid : undefined); if (!a.roles.some(Boolean)) continue; ok_++;
+      const X = DMM.jouer(DMM.creerMatch(M, a, b, DMM.melange(graine, 'role', poste, rid, i), {texte:false, neutre:true})); bp += X.score[0]; bc += X.score[1]; if (X.score[0] > X.score[1]) g++; else if (X.score[0] === X.score[1]) n++; }
+    if (ok_) console.log(`  ${(poste + ' ' + nom).padEnd(34)} ${pc(g, ok_)} gagnés, ${pc(n, ok_)} nuls · ${(bp / ok_).toFixed(2)}-${(bc / ok_).toFixed(2)} (${ok_} matchs)`); }
+}
+/* v188 : marquage individuel du meilleur adversaire par le meilleur défenseur central */
+if (opt('ombre')){
+  const L = tous.filter(m => m.poule === 'D1-U'), N = Math.max(60, nbM); let g = 0, n = 0, bp = 0, bc = 0, bc0 = 0;
+  for (let i = 0; i < N; i++){ const m = L[i % L.length], a = DM.equipeMatch(M, m.dom), b = DM.equipeMatch(M, m.dom); b.id = 'ref';
+    const F = DMD.FORMATIONS[a.form], dc = a.tit.filter((id, s) => F[s][0] === 'DC' || F[s][0] === 'MDC').sort((u, v) => DMM.note20(M.joueurs[v], 'DC') - DMM.note20(M.joueurs[u], 'DC'))[0];
+    a.ci = {[dc]:{ombre:true}};
+    const X = DMM.jouer(DMM.creerMatch(M, a, b, DMM.melange(graine, 'ombre', i), {texte:false, neutre:true})); bp += X.score[0]; bc += X.score[1]; if (X.score[0] > X.score[1]) g++; else if (X.score[0] === X.score[1]) n++; }
+  console.log(`\nMarquage individuel du meilleur adversaire (D1, terrain neutre) : ${pc(g, N)} gagnés, ${pc(n, N)} nuls · ${(bp / N).toFixed(2)}-${(bc / N).toFixed(2)}`);
+}
+/* v188 : causerie de la mi-temps (même première période, chaque ton appliqué à l'équipe 0) */
+if (opt('causerie')){
+  const L = tous.filter(m => m.poule === 'D1-U'), N = Math.max(60, nbM);
+  console.log('\nCauserie de la mi-temps (D1, équipe à domicile) : points par match en seconde période · remontés / vexés en moyenne');
+  for (const ton of [null, 'calme', 'encourager', 'exiger', 'secouer']){ let pts = 0, rem = 0, vex = 0;
+    for (let i = 0; i < N; i++){ const m = L[i % L.length], X = DMM.creerMatch(M, DM.equipeMatch(M, m.dom), DM.equipeMatch(M, m.ext), DMM.melange(graine, 'caus', i), {texte:false});
+      while (!X.fini && X.mi === 1) DMM.etape(X); const s0 = X.score.slice();
+      if (ton){ const c = DMM.causerie(X, 0, ton); rem += c.remontes; vex += c.vexes; }
+      DMM.jouer(X); const d = (X.score[0] - s0[0]) - (X.score[1] - s0[1]); pts += d > 0 ? 3 : d === 0 ? 1 : 0; }
+    console.log(`  ${(ton || 'sans causerie').padEnd(14)} ${(pts / N).toFixed(2)} pt${ton ? ` · ${(rem / N).toFixed(1)} / ${(vex / N).toFixed(1)}` : ''}`); }
 }
 
 /* saisons complètes avec une équipe gérée (le moteur détaillé pour elle, le rapide pour les autres) */

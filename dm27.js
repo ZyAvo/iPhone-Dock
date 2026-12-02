@@ -1,4 +1,4 @@
-// mon-ecran-version: 8783d6d0
+// mon-ecran-version: f7af97a5
 /* DM27 (v184) — le monde et la saison, sans affichage : window.DM.
    Clubs et équipes du District du Tarn et de la R3 (DMD), joueurs inventés, calendrier aller-retour du dimanche, classements,
    semaine (le match de ton équipe au moteur détaillé, les autres au moteur rapide), blessures, cartons et suspensions purgées
@@ -122,7 +122,8 @@ function verifierCompo(M, eqId){
 }
 function equipeMatch(M, eqId, avecJeunes){
   const e = M.equipes[eqId]; verifierCompo(M, eqId);
-  return {id:e.id, nom:nomEquipe(M, e), form:e.form, T:{...e.T}, tit:e.tit.slice(), banc:e.banc.slice(), tireurs:{...e.tireurs}, cap:e.cap, manuel:false};
+  return {id:e.id, nom:nomEquipe(M, e), form:e.form, T:{...e.T}, tit:e.tit.slice(), banc:e.banc.slice(), tireurs:{...e.tireurs}, cap:e.cap, manuel:false,
+    roles:(e.roles || []).slice(), ci:JSON.parse(JSON.stringify(e.ci || {}))};   // v188 : rôles par place du système, consignes individuelles par joueur
 }
 
 /* ---------- calendrier : dimanches de septembre à mai, trêve des fêtes ---------- */
@@ -206,7 +207,7 @@ const semaine = M => M.calendrier[M.semaine] || null;
 function matchDuJoueur(M){ const S = semaine(M), id = equipeJoueur(M); return S && id ? S.matchs.find(m => m.dom === id || m.ext === id) || null : null; }
 function equipesPour(M, m){ return [equipeMatch(M, m.dom), equipeMatch(M, m.ext)]; }
 function grainePour(M, m){ return melange(M.graine, m.id); }
-function preparerMatch(M, m){ const [a, b] = equipesPour(M, m); return MM().creerMatch(M, a, b, grainePour(M, m), {domicile:true}); }
+function preparerMatch(M, m, opts){ const [a, b] = equipesPour(M, m); return MM().creerMatch(M, a, b, grainePour(M, m), {domicile:true, ...(opts || {})}); }
 function simulerMatch(M, m){
   const [a, b] = equipesPour(M, m), mj = matchDuJoueur(M);
   if (mj && m.id === mj.id) return MM().resume(MM().jouer(MM().creerMatch(M, a, b, grainePour(M, m), {domicile:true})));
@@ -240,6 +241,11 @@ function apresMatchJoueur(M, m, res){
   const nE = MM().niveauEquipe(M, equipeMatch(M, id)), nA = MM().niveauEquipe(M, equipeMatch(M, adv.id)), att = borne(0.5 + (nE - nA) * 0.09 + (k === 0 ? 0.05 : -0.05), 0.1, 0.9);
   const pts = f > c ? 1 : f === c ? 0.4 : 0, delta = (pts - att) * 9;
   M.manager.confiance = Math.round(borne(M.manager.confiance + delta, 0, 100));
+  /* v188 : moral du groupe (résultat, note du match, causerie ; ceux qui n'ont pas joué perdent un peu) */
+  const MO = D().EQ.moral, eq = M.equipes[id];
+  for (const jid of eq.effectif){ const j = M.joueurs[jid]; if (!j) continue; const p = res.perf[jid];
+    let v = (j.moral ?? 50) + (p ? (f > c ? MO.victoire : f === c ? MO.nul : MO.defaite) + (p.note - 6.3) * MO.note : MO.banc) + ((res.moral || {})[jid] || 0);
+    j.moral = Math.round(borne(v, 10, 95)); }
   for (const b of res.blessures || []) if (M.joueurs[b.id] && M.equipes[id].effectif.includes(b.id)) message(M, `Blessure : ${nomJ(M.joueurs[b.id])}`, `${b.nom}, environ ${b.jours} jours d'absence.`, 'bless');
   finances(M, m, k);
 }
@@ -266,6 +272,7 @@ function semaineVie(M){
   for (const j of Object.values(M.joueurs)){
     if (j.bless){ j.bless.jours -= 7; if (j.bless.jours <= 0){ j.bless = null; j.energie = 80; if (M.manager && j.eq === M.manager.equipe) message(M, `Retour : ${nomJ(j)}`, `${nomJ(j)} est rétabli.`, 'bless'); } }
     j.energie = Math.min(100, (j.energie ?? 100) + 30 + MM().at(j, 'end') * 0.8);
+    if (j.moral != null){ const MO = D().EQ.moral; j.moral = Math.round(j.moral + (MO.centre - j.moral) * MO.retour); }   // v188 : le moral revient doucement vers la normale
     progresser(j, r, 1 / 40);
   }
   /* fin de semaine du club : licences et subvention au bon moment */

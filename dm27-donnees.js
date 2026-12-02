@@ -1,4 +1,4 @@
-// mon-ecran-version: 8aff77bf
+// mon-ecran-version: 25183ac2
 /* DM27 (v184) — District Manager 27 : données du jeu. Clubs et poules réels du District du Tarn (saison 2026-2027, composition
    validée par le Comité Directeur le 17/07/2026) et la poule D de Régional 3 Occitanie où jouent quatre clubs tarnais.
    Les joueurs, dirigeants et arbitres sont inventés. Pas d'affichage ici : window.DMD. */
@@ -80,6 +80,11 @@ const CONSIGNES = {
   passes:{nom:'Jeu de passes', v:[['mixte', 'Mixte'], ['court', 'Court'], ['direct', 'Direct']]},
   largeur:{nom:'Largeur', v:[['normale', 'Normale'], ['resserree', 'Resserrée'], ['large', 'Large']]},
   horsjeu:{nom:'Piège du hors-jeu', v:[['non', 'Non'], ['oui', 'Oui']]},
+  /* v188 : coups de pied arrêtés */
+  corners:{nom:'Corners', cpa:true, v:[['auto', 'Variés'], ['premier', 'Premier poteau'], ['second', 'Second poteau'], ['court', 'Joués à deux']]},
+  coupsFrancs:{nom:'Coups francs', cpa:true, v:[['auto', 'Au choix du tireur'], ['frappe', 'Frappe directe'], ['centre', 'Centre'], ['court', 'Joués court']]},
+  montee:{nom:'Montée sur CPA', cpa:true, v:[['normale', '4 ou 5 joueurs'], ['peu', '3 joueurs'], ['beaucoup', '6 joueurs']]},
+  marquageCPA:{nom:'Marquage sur CPA', cpa:true, v:[['mixte', 'Mixte'], ['zone', 'En zone'], ['individuel', 'Individuel']]},
 };
 
 /* ---------- Réglages du moteur (calés avec outils/dev/dm27-essai.mjs) ---------- */
@@ -87,27 +92,76 @@ const EQ = {
   terrain:{L:105, l:68, surface:16.5, largSurf:40.3},
   feuille:{titulaires:11, remplacants:3, minimum:8},   // 14 joueurs sur la feuille, 3 remplaçants ; remplacements libres ; forfait à moins de 8
   temps:{mi:2700, passe:1.6, passeM:0.045, conduite:2.6, dribble:2.4, tir:1.2, centre:2.2, arret:{touche:14, sortie:20, faute:26, corner:28, but:62, horsjeu:22, coupFranc:30, penalty:55, blessure:75, changement:30}},
-  forme:{decale:0.42, decaleDef:0.36, glisse:0.30, glisseDef:0.42, bloc:{bas:-8, median:0, haut:8}, marquage:{zone:62, rayon:16, serre:0.8}, mentalite:{prudente:-3, equilibre:0, offensive:5}, largeur:{resserree:0.82, normale:1, large:1.14}},
-  passe:{zone:0.022, base:2.35, pas:0.11, vis:0.05, ctl:0.05, dist:0.046, inter:0.55, marque:0.65, pression:0.32, niveau:0.04},
-  profondeur:{base:-0.7, pas:0.10, vis:0.08, vit:0.09, horsjeu:0.18, piege:0.10, app:0.012, espace:0.06},
+  forme:{decale:0.42, decaleDef:0.36, glisse:0.30, glisseDef:0.42, bloc:{bas:-8, median:0, haut:8}, blocD:{bas:-8, median:0, haut:8}, marquage:{zone:62, rayon:16, serre:0.8, ombre:{depuis:55, serre:0.5}}, mentalite:{prudente:-3, equilibre:0, offensive:5}, largeur:{resserree:0.82, normale:1, large:1.14}},
+  passe:{court:0.18, direct:0.12, zone:0.022, base:2.35, pas:0.11, vis:0.05, ctl:0.05, dist:0.046, inter:0.55, marque:0.65, pression:0.32, niveau:0},   // v188 : niveau 0 (la R3 marquait plus que la D1)
+  /* v188 : portée du ballon derrière la ligne (bloc haut = espace dans le dos), le hors-jeu s'apprend (apprend : pOff × apprend^n ; mefiance : envie × mefiance^n) */
+  profondeur:{base:-0.7, pas:0.10, vis:0.08, vit:0.09, horsjeu:0.13, piege:0.08, piegeEspace:0.25, app:0.008, espace:0.06, portee:13, apprend:0.8, mefiance:0.8},
+  pressing:{fort:6.0, ombre:1.35},
   dribble:{base:0.25, ecart:0.11, vit:0.05, espace:7.5},
   centre:{base:-0.9, cen:0.12, nombre:0.32},
   tete:{k:0.13},
-  xg:{dist:7.2, angle:0.45, pression:0.6, tete:0.52, face:1.35, loin:0.012, min:0.006, max:0.82, bloc:0.7},
-  but:{fin:0.055, gardien:0.055, niveauG:0.030, niveauD:0.05, pivot:11.5},
+  xg:{dist:6.6, angle:0.45, pression:0.6, tete:0.52, face:1.35, loin:0.012, min:0.006, max:0.82, bloc:0.7},
+  but:{fin:0.055, gardien:0.055, niveauG:0.02, niveauD:0.035, pivot:12},
   penalty:{base:0.72, ecart:0.015},
   decision:{temp:0.022, tempDec:0.0016, perte:1.0, mentalite:{prudente:1.12, equilibre:1, offensive:0.86}, tir:1.0},
   faute:{duel:0.18, pression:0.06, agr:0.045, pressing:{faible:0.8, moyen:1, fort:1.3}, jaune:0.10, jauneAgr:0.012, rouge:0.004, surface:0.08, secondJaune:true, surfacePen:true},
   blessure:{duel:0.0016, faute:0.012},
-  fatigue:{min:0.58, actions:0.08, pressing:{faible:0.85, moyen:1, fort:1.22}, effet:0.30},
+  fatigue:{min:0.58, actions:0.08, pressing:{faible:0.85, moyen:1, fort:1.22}, bloc:{bas:0.95, haut:1.12}, effet:0.30},
   domicile:{bonus:0.035},
   niveau:{defBase:0.55, defPente:0.04},   // efficacité défensive (marquage, interceptions, pressing) : ≈ 0,82 en D4, 1,09 en R3
   jour:0.10,
-  defConsignes:{mentalite:{prudente:1.07, offensive:0.9}, largeur:{resserree:1.03, large:0.95}, pressing:{fort:1.03, faible:0.98}},
-  horsjeuPasse:0.025,
+  defConsignes:{mentalite:{prudente:1.07, offensive:0.9}, largeur:{resserree:0.98, large:1.0}, pressing:{fort:1.03, faible:0.98}, bloc:{haut:0.92, bas:1.04}},
+  horsjeuPasse:0.012,
+  qualConsignes:{bloc:{haut:1.5, bas:0.8}, mentalite:{offensive:1.08, prudente:0.93}},   // v188 : le prix des consignes en qualité d'occasions concédées
+  /* v188 : coups de pied arrêtés (routines, montée, marquage), consignes individuelles, causerie, moral */
+  cpa:{varies:[['premier', 3], ['second', 4], ['court', 1]], centre:{premier:-0.15, second:-0.55}, centreCF:-0.2, xg:{premier:0.78, second:1.1}, nombre:0.10,
+    cibles:{premier:[3, 3, 2, 2, 1, 1], second:[6, 3, 2, 1, 1, 1]}, montee:{peu:3, normale:4.5, beaucoup:6}, contre:{peu:0.02, normale:0.06, beaucoup:0.18},
+    zoneLibre:0.16, zoneCentre:-0.22, court:0.8, cfDirect:{auto:0.62, frappe:0.9, centre:0}, cfPortee:{auto:30, frappe:33}},
+  ci:{tir:{plus:1.4, moins:0.55}, dri:{plus:1.22, moins:0.75}},
+  causerie:{tons:{calme:{avanceL:1.5, avance:1.5, nul:1, retard:0, retardL:-0.5}, encourager:{avanceL:0.5, avance:1, nul:2, retard:2, retardL:1.5},
+    exiger:{avanceL:2.5, avance:2, nul:1.5, retard:1, retardL:0}, secouer:{avanceL:-3, avance:-2, nul:0, retard:2.5, retardL:3}}, caractere:1.5, jeunes:1, vexe:3.5, bruit:1, moral:2},
+  moral:{effet:0.03, victoire:5, nul:1, defaite:-4, note:2, banc:-1, retour:0.15, centre:55},
+};
+/* v188 : rôles par poste (liste courte ; le premier est celui par défaut). [id, nom, description, effets, attributs du rôle]
+   effets : ax (mètres vers l'avant avec le ballon), ay (part de l'écart à l'axe gommée : > 0 rentre dans l'axe), dx (mètres vers l'avant sans le ballon),
+   pref (préférences quand il a le ballon : passe, long = passe de plus de 26 m, profondeur, conduite, dribble, centre, tir, degagement),
+   cible (on le cherche plus en passe), prof (on le lance plus en profondeur), profP (ses appels réussissent mieux), aerien (duels aériens),
+   remise (ses passes courtes réussissent mieux), def (efficacité défensive de l'équipe), marque, presse, faute */
+const R_LAT = [['polyvalent', 'Latéral polyvalent', 'Monte et défend à parts égales', {}, ['tac', 'vit', 'end']],
+  ['defensif', 'Latéral défensif', 'Reste en couverture, centre peu', {ax:-8, dx:-1.5, def:1.012, pref:{centre:0.8, conduite:0.85}}, ['tac', 'mar', 'pla']],
+  ['offensif', 'Latéral offensif', 'Déborde et centre, laisse son couloir', {ax:10, def:0.985, cible:1.06, pref:{centre:1.22, conduite:1.12}}, ['cen', 'vit', 'end']]];
+const R_COU = [['couloir', 'Milieu de couloir', 'Reste large et centre', {ay:-0.08, pref:{centre:1.1}}, ['cen', 'vit', 'dri']],
+  ['interieur', 'Milieu intérieur', 'Rentre dans l\'axe, combine et frappe', {ay:0.32, pref:{centre:0.75, tir:1.15, passe:1.05}}, ['pas', 'fra', 'ctl']]];
+const R_AIL = [['debordeur', 'Ailier débordeur', 'Prend le couloir et centre', {ay:-0.1, pref:{centre:1.2, dribble:1.1}}, ['dri', 'vit', 'cen']],
+  ['interieur', 'Ailier intérieur', 'Repique vers l\'axe pour frapper', {ay:0.3, pref:{centre:0.75, tir:1.15, dribble:1.08}}, ['dri', 'fin', 'fra']]];
+const ROLES = {
+  G:[['classique', 'Gardien classique', 'Dégage long, reste sur sa ligne', {pref:{degagement:1.3, passe:0.85}}, ['arr', 'sor', 'com']],
+     ['relanceur', 'Gardien relanceur', 'Relance court au pied', {pref:{degagement:0.85, passe:1.05}}, ['mai', 'pas', 'san']]],
+  DC:[['axial', 'Défenseur axial', 'Tient sa zone', {}, ['tac', 'mar', 'tet']],
+      ['relanceur', 'Défenseur relanceur', 'Ressort le ballon, cherche la passe longue', {pref:{long:1.15, conduite:1.15, passe:1.05}}, ['pas', 'vis', 'san']],
+      ['stoppeur', 'Stoppeur', 'Sort au duel, marque serré, plus de fautes', {dx:2.5, marque:1.15, presse:1.15, faute:1.25}, ['tac', 'for', 'agr']]],
+  DG:R_LAT, DD:R_LAT,
+  MDC:[['sentinelle', 'Sentinelle', 'Protège la défense', {}, ['pla', 'tac', 'mar']],
+       ['recuperateur', 'Récupérateur', 'Presse et harcèle le porteur', {presse:1.2, faute:1.15, def:1.01, pref:{long:0.85}}, ['tac', 'agr', 'end']],
+       ['meneur_recule', 'Meneur reculé', 'Oriente le jeu de loin', {def:0.99, cible:1.08, pref:{long:1.25, profondeur:1.25, passe:1.05}}, ['pas', 'vis', 'dec']]],
+  MC:[['relayeur', 'Relayeur', 'Fait le lien d\'une surface à l\'autre', {}, ['pas', 'end', 'equi']],
+      ['meneur_recule', 'Meneur reculé', 'Oriente le jeu de loin', {cible:1.08, pref:{long:1.25, profondeur:1.2}}, ['pas', 'vis', 'dec']],
+      ['projection', 'Milieu qui se projette', 'Arrive lancé dans la surface', {ax:8, def:0.99, pref:{tir:1.15, conduite:1.1}}, ['app', 'fin', 'end']]],
+  MG:R_COU, MD:R_COU,
+  MOC:[['meneur', 'Meneur de jeu', 'Distribue et lance les attaquants', {cible:1.06, pref:{profondeur:1.15}}, ['pas', 'vis', 'ctl']],
+       ['soutien', 'Soutien de l\'attaque', 'Accompagne l\'avant-centre et frappe', {ax:4, pref:{tir:1.12, conduite:1.08}}, ['app', 'fin', 'san']]],
+  AG:R_AIL, AD:R_AIL,
+  BU:[['renard', 'Renard des surfaces', 'Vit dans la surface, frappe vite', {ax:3, pref:{tir:1.1, passe:0.92}}, ['fin', 'app', 'san']],
+      ['pivot', 'Pivot', 'Dos au but, remise et jeu de tête', {cible:1.1, aerien:1.25, remise:0.4, pref:{passe:1.04}}, ['for', 'tet', 'ctl']],
+      ['profondeur', 'Attaquant de profondeur', 'Attaque l\'espace dans le dos', {prof:1.0, profP:0.7, pref:{tir:1.05, conduite:1.05}}, ['vit', 'acc', 'app']]],
+};
+/* consignes individuelles : [clé, libellé, valeurs] (la première est celle par défaut) */
+const CONSIGNES_IND = {
+  tir:{nom:'Frappes de loin', v:[['', 'Normal'], ['plus', 'Souvent'], ['moins', 'Rarement']]},
+  dri:{nom:'Dribbles', v:[['', 'Normal'], ['plus', 'Plus'], ['moins', 'Moins']]},
 };
 /* modèle rapide (matchs des autres équipes) : buts ~ Poisson(λ), λ = exp(a + b × écart de niveau ± dom), recalé sur le moteur détaillé */
-const RAPIDE = {a:0.50, b:0.50, dom:0.21, disp:0.40, niveau:-0.034};   // v184 : régression de Poisson sur le moteur détaillé (dm27-essai.mjs --rapide, moyenne de deux graines)
+const RAPIDE = {a:0.54, b:0.467, dom:0.24, disp:0.375, niveau:-0.053};   // v184, recalé en v188 : régression de Poisson sur le moteur détaillé (dm27-essai.mjs --rapide, moyenne de deux graines)
 
 /* ---------- Économie (ordre de grandeur : ~50 000 € pour les meilleurs clubs de R3, licence ≤ 150 €) ---------- */
 const ECO = {budget:{R3:42000, D1:26000, D2:16000, D3:10000, D4:6500}, licence:{R3:150, D1:135, D2:120, D3:110, D4:100},
@@ -342,6 +396,6 @@ FRA:{h:['Lucas','Hugo','Louis','Gabriel','Arthur','Jules','Raphaël','Théo','Na
 };
 const ORIGINES = [['FRA', 78], ['POR', 8], ['MAG', 9], ['ESP', 5]];
 
-root.DMD = {DIVISIONS, MONTEES, POINTS, ATTRS, POSTES, POIDS, VOISINS, EFFECTIF, METIERS, BLESSURES, FORMATIONS, CONSIGNES, EQ, RAPIDE, ECO, OBJECTIFS, TEXTES,
+root.DMD = {DIVISIONS, MONTEES, POINTS, ATTRS, POSTES, POIDS, VOISINS, EFFECTIF, METIERS, BLESSURES, FORMATIONS, CONSIGNES, CONSIGNES_IND, ROLES, EQ, RAPIDE, ECO, OBJECTIFS, TEXTES,
   CLUBS, EQUIPES, AU_DESSUS, PROMUS_EXT, NOMS, ORIGINES, LOGO_URL, LOGOS};
 })(typeof window !== 'undefined' ? window : globalThis);
