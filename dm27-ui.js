@@ -1,4 +1,4 @@
-// mon-ecran-version: 8c2c0ebb
+// mon-ecran-version: a1f07ae7
 /* DM27 (v184, v188) — écrans du prototype : parties (3 emplacements, IndexedDB, synchro chiffrée comme QM27), accueil, match (v188 : direct
    en 2D joué pas à pas, contrôle en match, causerie ; puis résumé), effectif et fiche joueur, tactique (système, consignes, composition, tireurs), compétition (classements, résultats,
    calendrier, palmarès), club (président, finances, jeunes, réglages, sauvegardes). Visuels de QM27 (thème Grimoire), sans scènes. */
@@ -44,10 +44,39 @@ function toast(t){ const el = document.createElement('div'); el.className = 'toa
 function feuille(html){ fermerFeuille(); const f = document.createElement('div'); f.className = 'fond'; f.innerHTML = `<div class="feuille" role="dialog">${html}</div>`;
   f.addEventListener('click', e => { if (e.target === f) fermerFeuille(); }); document.body.appendChild(f); }
 function fermerFeuille(){ document.querySelectorAll('.fond').forEach(f => f.remove()); }
-/* blason : le logo du club (image de la FFF) s'il est connu et chargé, sinon le blason dessiné à ses couleurs avec son sigle */
-const blasonDe = (W, cid, cls = '') => { const c = W.clubs[cid] || {couleurs:['#555', '#ccc'], sigle:'?'}, n = D.LOGOS[cid];
-  const img = n ? `<img src="${D.LOGO_URL.replace('{n}', n)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentNode.classList.remove('logo');this.remove()">` : '';
+/* blason : le logo du club (image de la FFF) s'il est connu et chargé, sinon le blason dessiné à ses couleurs avec son sigle.
+   v189 : sans cadre blanc. Le fond blanc du JPG est détouré une fois (remplissage depuis les bords : le blanc à l'intérieur du logo
+   reste), le logo recadré au plus près et gardé sur l'appareil (localStorage « dm27:logos ») ; tant que ce n'est pas fait, ou si le
+   serveur refuse la lecture de l'image (CORS), le JPG est fondu dans la carte (multiply en clair, coins arrondis en sombre). */
+const K_LOGOS = 'dm27:logos', LOGOS_P = LS.lire(K_LOGOS, {}), LOGOS_EC = {};
+const urlLogo = n => D.LOGO_URL.replace('{n}', n);
+const blasonDe = (W, cid, cls = '') => { const c = W.clubs[cid] || {couleurs:['#555', '#ccc'], sigle:'?'}, n = D.LOGOS[cid], p = n && LOGOS_P[n];
+  const img = n ? `<img src="${p || urlLogo(n)}" ${p ? 'class="detoure"' : `data-logo="${n}" onload="DMU.detourer(this)"`} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentNode.classList.remove('logo');this.remove()">` : '';
   return `<span class="blason ${cls}${n ? ' logo' : ''}" style="--c1:${c.couleurs[0]};--c2:${c.couleurs[1]}"><b>${esc(c.sigle)}</b>${img}</span>`; };
+function detourer(el){
+  const n = el && el.dataset.logo; if (!n) return;
+  if (LOGOS_P[n]){ el.src = LOGOS_P[n]; el.classList.add('detoure'); el.removeAttribute('data-logo'); return; }
+  if (LOGOS_EC[n]) return;
+  LOGOS_EC[n] = fetch(urlLogo(n), {mode:'cors', credentials:'omit', referrerPolicy:'no-referrer'}).then(r => { if (!r.ok) throw new Error('http'); return r.blob(); })
+    .then(b => createImageBitmap(b)).then(bm => {
+      const T = 128, k = Math.min(1, T / Math.max(bm.width, bm.height)), w = Math.max(1, Math.round(bm.width * k)), h = Math.max(1, Math.round(bm.height * k));
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'); g.drawImage(bm, 0, 0, w, h);
+      const im = g.getImageData(0, 0, w, h), d = im.data, vu = new Uint8Array(w * h), pile = [];
+      const blanc = i => { const r = d[i * 4], v = d[i * 4 + 1], b2 = d[i * 4 + 2], mn = Math.min(r, v, b2); return mn > 205 && Math.max(r, v, b2) - mn < 40; };
+      for (let x = 0; x < w; x++){ pile.push(x, (h - 1) * w + x); } for (let y = 0; y < h; y++){ pile.push(y * w, y * w + w - 1); }
+      while (pile.length){ const i = pile.pop(); if (vu[i] || !blanc(i)) continue; vu[i] = 1;
+        const mn = Math.min(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]); d[i * 4 + 3] = mn >= 245 ? 0 : Math.round(255 * (245 - mn) / 40);   // bord adouci
+        const x = i % w, y = (i / w) | 0; if (x > 0) pile.push(i - 1); if (x < w - 1) pile.push(i + 1); if (y > 0) pile.push(i - w); if (y < h - 1) pile.push(i + w); }
+      let x0 = w, y0 = h, x1 = -1, y1 = -1;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 24){ if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      if (x1 < 0) throw new Error('vide');
+      g.putImageData(im, 0, 0);
+      const cw = x1 - x0 + 1, ch = y1 - y0 + 1, S = Math.max(cw, ch), m = Math.round(S * 0.03), out = document.createElement('canvas'); out.width = out.height = S + 2 * m;
+      out.getContext('2d').drawImage(cv, x0, y0, cw, ch, m + (S - cw) / 2, m + (S - ch) / 2, cw, ch);
+      LOGOS_P[n] = out.toDataURL('image/png'); LS.ecrire(K_LOGOS, LOGOS_P);
+      document.querySelectorAll(`img[data-logo="${n}"]`).forEach(detourer);
+    }).catch(() => {});   // CORS refusé ou hors ligne : le JPG reste, fondu dans la carte ; nouvel essai au prochain lancement
+}
 const blason = (cid, cls) => blasonDe(M, cid, cls);
 const blasonEq = (id, cls) => blason(M.equipes[id] ? M.equipes[id].club : null, cls);
 const classeNote = n => n >= 14 ? 'n4' : n >= 10 ? 'n3' : n >= 7 ? 'n2' : 'n1';
@@ -575,5 +604,5 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (n && emplacements()[n]){ try{ await chargerEmp(n); }catch{} }
   rendre();
 });
-window.DMU = {etat:() => ({M, EMP, U}), rendre};
+window.DMU = {etat:() => ({M, EMP, U}), rendre, detourer};
 })();

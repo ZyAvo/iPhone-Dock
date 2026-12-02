@@ -1,6 +1,6 @@
 {
- "lot": "v188",
- "date": "2026-12-02T06:45:19+00:00",
+ "lot": "v189",
+ "date": "2026-12-02T07:02:21+00:00",
  "fichiers": {
   ".github/workflows/actus.yml": "666cb3de",
   ".github/workflows/appli-ios.yml": "0ebe37df",
@@ -25,8 +25,8 @@
   "commun.js": "fc411b5f",
   "dm27-donnees.js": "25183ac2",
   "dm27-match.js": "2e726826",
-  "dm27-ui.js": "8c2c0ebb",
-  "dm27.html": "43a0e0cf",
+  "dm27-ui.js": "a1f07ae7",
+  "dm27.html": "4a90861d",
   "dm27.js": "f7af97a5",
   "ecarts.html": "042c02b5",
   "etat.html": "b28e4bb1",
