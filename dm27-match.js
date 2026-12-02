@@ -1,4 +1,4 @@
-// mon-ecran-version: 43341b6e
+// mon-ecran-version: fefa4718
 /* DM27 (v184) — moteur de match, sans affichage : window.DMM.
    Moteur détaillé « actions en temps continu » : chaque équipe garde sa forme (positions de base de son système, avec et sans le ballon,
    qui glissent avec le ballon, selon le bloc, la mentalité et la largeur) ; seul le porteur décide, parmi ses options (passes vers chaque
@@ -81,7 +81,7 @@ function creerMatch(M, e0, e1, graine, opts = {}){
     jour:[1 + r.gauss() * EQ.jour, 1 + r.gauss() * EQ.jour], dernierPasseur:null, debut:0, pasN:0, avecTexte:opts.texte !== false, trace:opts.trace ? [] : null, diag:opts.diag ? {} : null,
     tc:0, film:opts.film ? [] : null, hl:opts.film ? [] : null, moralD:{}, causerie:[null, null], ombre:[null, null]};
   X.e.forEach((e, k) => {
-    const F = D().FORMATIONS[e.form] || D().FORMATIONS['4-4-2'];
+    const F = D().formation(e);
     e.T = e.T || {}; e.ci = e.ci || {};
     X.sur[k] = F.map((f, s) => slot(f[0], s, e.tit[s] || null, (e.roles || [])[s]));
     X.banc[k] = (e.banc || []).slice();
@@ -105,11 +105,73 @@ function creerMatch(M, e0, e1, graine, opts = {}){
 /* une place du système : poste, joueur, rôle (DMD.ROLES ; le premier de la liste par défaut) */
 function roleDe(poste, rid){ const L = (D().ROLES || {})[poste] || []; return L.find(x => x[0] === rid) || L[0] || null; }
 function slot(poste, s, id, rid){ const R = roleDe(poste, rid); return {s, poste, id, rid:R ? R[0] : null, r:R ? R[3] : {}}; }
+/* ---------- v191 : synergies ----------
+   e : équipe de match (form, grille, roles, T, liens et fams pour l'équipe de l'entraîneur) ; slots : [{poste, rid, id}] dans l'ordre des places.
+   Rend le détail (pour la carte tactique) et les deux coefficients du moteur : pas (logit des passes) et defF (efficacité défensive). */
+const cleLien = (a, b) => a < b ? a + '|' + b : b + '|' + a;
+function autoPaire(e, a, b){ const S = D().EQ.syn; if (!e || !e.liens) return S.neutre; return 1 - Math.exp(-(e.liens[cleLien(a, b)] || 0) / S.rythme); }
+function lienPasse(X, k, a, b){ const e = X.e[k]; if (!e.liens) return 0; const S = D().EQ.syn; return S.lien * (autoPaire(e, a, b) - S.neutre); }
+/* plan de jeu : la case et le rôle de chaque place ; ressemblance de deux plans (même case : 0,7, même ligne et même poste : 0,45 ; même rôle en plus : 0,3 ou 0,2) */
+function planDe(e, slots){ const C = D().cellules(e); return C.map((c, i) => c + ':' + ((slots ? (slots[i] || {}).rid : (roleDe(D().posteCase(c), (e.roles || [])[i]) || [])[0]) || '')); }
+function ressemblance(A, B){
+  const libre = B.map(x => x.split(':')), pris = new Set(); let s = 0;
+  for (const x of A){ const [c, r] = x.split(':'); let i = libre.findIndex((y, n) => !pris.has(n) && y[0] === c);
+    if (i >= 0){ pris.add(i); s += 0.7 + (libre[i][1] === r ? 0.3 : 0); continue; }
+    const l = c.split('-')[0], p = D().posteCase(c); i = libre.findIndex((y, n) => !pris.has(n) && y[0].split('-')[0] === l && D().posteCase(y[0]) === p);
+    if (i >= 0){ pris.add(i); s += 0.45 + (libre[i][1] === r ? 0.2 : 0); } }
+  return s / Math.max(A.length, 1);
+}
+function famTactique(e, slots){ const S = D().EQ.syn; if (!e || !e.fams) return S.famIA; const P = planDe(e, slots); let f = 0; for (const x of e.fams) f = Math.max(f, x.f * ressemblance(P, x.p)); return f; }
+/* voisins sur la grille : lignes et colonnes adjacentes ; un cran plus loin si la case du milieu (ou la ligne entre les deux) est vide */
+const RG = {G:0, D:1, DM:2, M:3, AM:4, ST:5}, CG = {L:0, CL:1, C:2, CR:3, R:4};
+const rc = c => c === 'G' ? [0, 2] : [RG[c.split('-')[0]], CG[c.split('-')[1]]];
+function voisins(C, i, j){
+  const [r1, c1] = rc(C[i]), [r2, c2] = rc(C[j]), dr = Math.abs(r1 - r2), dc = Math.abs(c1 - c2);
+  if (dr <= 1 && dc <= 1) return true;
+  if (dr === 0 && dc === 2) return !C.some(c => { const [r, k] = rc(c); return r === r1 && k === (c1 + c2) / 2; });
+  if (dr === 2 && dc <= 1) return !C.some(c => { const [r, k] = rc(c); return r === (r1 + r2) / 2 && Math.abs(k - c1) <= 1 && Math.abs(k - c2) <= 1; });
+  return false;
+}
+function synergies(e, slots){
+  const EQ = D().EQ, S = EQ.syn, F = D().formation(e), C = D().cellules(e), T = e.T || {}, Y = D().SYN;
+  slots = slots || F.map((f, i) => { const R = roleDe(f[0], (e.roles || [])[i]); return {poste:f[0], rid:R ? R[0] : null, id:e.tit[i] || null}; });
+  const cle = i => slots[i] ? slots[i].poste + ':' + slots[i].rid : '', cote = i => F[i] ? (F[i][2] < 30 ? 'g' : F[i][2] > 38 ? 'd' : 'c') : 'c';
+  /* automatismes entre voisins sur le terrain */
+  const liens = []; let sa = 0;
+  for (let i = 0; i < F.length; i++) for (let j = i + 1; j < F.length; j++){ const a = slots[i] && slots[i].id, b = slots[j] && slots[j].id; if (!a || !b) continue;
+    if (!voisins(C, i, j)) continue; const v = autoPaire(e, a, b); liens.push([i, j, v]); sa += v; }
+  const auto = liens.length ? sa / liens.length : S.neutre, fam = famTactique(e, slots);
+  /* duos de rôles */
+  const duos = [];   // chaque duo compte une fois par équipe ; a et b : les places concernées
+  for (const [A, B, mc, at, df, txt] of Y.duos){ const pa = new Set(), pb = new Set(), P = [];
+    for (let i = 0; i < slots.length; i++) for (let j = 0; j < slots.length; j++){
+      if (i === j || !slots[i] || !slots[j] || !slots[i].id || !slots[j].id || !A.includes(cle(i)) || !B.includes(cle(j))) continue;
+      if (A === B && (j < i || pa.has(j) || pb.has(i))) continue; if (mc && cote(i) !== cote(j)) continue; pa.add(i); pb.add(j); P.push([i, j]); }
+    if (pa.size) duos.push({a:[...pa], b:[...pb], i:[...pa][0], j:[...pb][0], paires:P, att:at, def:df, txt}); }
+  /* l'équilibre de l'ensemble */
+  const eq = [], a = slots.filter(o => o && o.id), has = (...L) => a.some(o => L.includes(o.poste + ':' + o.rid)), nb = (...L) => a.filter(o => L.includes(o.poste + ':' + o.rid)).length;
+  const ligneD = C.filter((c, i) => slots[i] && slots[i].id && (c.startsWith('D-') || c === 'DM-L' || c === 'DM-R')).length;
+  if (ligneD <= 2) eq.push({att:0, def:-2, txt:`Seulement ${ligneD} défenseur${ligneD > 1 ? 's' : ''} en ligne`});
+  if (!a.some(o => ['MDC', 'MC', 'MOC'].includes(o.poste))) eq.push({att:-1, def:-1, txt:'Personne dans l\'axe du milieu'});
+  if (nb('DG:offensif', 'DD:offensif', 'DG:piston', 'DD:piston') >= 2 && !has('MDC:sentinelle', 'MDC:demi', 'DC:couverture') && ligneD <= 4) eq.push({att:0, def:-1, txt:'Les deux latéraux montent et personne ne couvre'});
+  if (!has('BU:renard', 'BU:pivot', 'BU:profondeur', 'BU:presseur', 'MOC:ombre', 'MOC:soutien', 'MC:projection', 'AG:excentre', 'AD:excentre')) eq.push({att:-1, def:0, txt:'Personne pour attaquer la surface'});
+  if (nb('MDC:meneur_recule', 'MC:meneur_recule', 'MOC:meneur', 'MG:meneur_excentre', 'MD:meneur_excentre', 'BU:faux9') >= 3) eq.push({att:-0.5, def:0, txt:'Trop de passeurs, pas assez d\'appels'});
+  /* rôles et consignes d'équipe */
+  const cons = [];
+  for (const [R, k, v, at, df, txt] of Y.consignes){ if ((T[k] || (D().CONSIGNES[k] || {v:[['']]}).v[0][0]) !== v) continue;
+    const L = slots.map((o, i) => i).filter(i => slots[i] && slots[i].id && R.includes(cle(i))); if (L.length) cons.push({a:L, i:L[0], att:at, def:df, txt}); }
+  const tot = c => [duos, eq, cons].reduce((s, L) => s + L.reduce((u, x) => u + x[c], 0), 0), b = x => borne(x, -S.max, S.max), att = tot('att'), def = tot('def');
+  return {F, C, slots, liens, auto, fam, duos, eq, cons, att, def,
+    pas:S.famPas * (fam - S.famIA) + S.att * b(att), defF:(1 + S.famDef * (fam - S.famIA)) * (1 + S.def * b(def)) * (1 + S.defAuto * (auto - S.neutre))};
+}
 /* efficacité défensive de l'équipe k : niveau, puis prix des consignes et des rôles (une équipe offensive ou très large se replie moins bien) */
 function recalculer(X, k){
   const EQ = D().EQ, T = X.e[k].T || {}, Dm = EQ.defConsignes;
   let f = X.defB[k] * (Dm.mentalite[T.mentalite] || 1) * (Dm.largeur[T.largeur] || 1) * (Dm.pressing[T.pressing] || 1) * (Dm.bloc[T.bloc] || 1);
   for (const o of X.sur[k]) if (o.id && o.r.def) f *= o.r.def;
+  /* v191 : synergies (automatismes, familiarité du plan de jeu, duos de rôles, rôles et consignes) ; couverture de la profondeur (gardien libéro, défenseur de couverture) */
+  const S = (X.syn || (X.syn = [null, null]))[k] = synergies(X.e[k], X.sur[k]);
+  f *= S.defF; X.couv = X.couv || [0, 0]; X.couv[k] = X.sur[k].reduce((s, o) => s + (o.id && o.r.couvre ? o.r.couvre : 0), 0);
   X.defF[k] = f;
   /* v188 : qualité des occasions concédées selon le bloc et la mentalité (un bloc bas laisse surtout des frappes contrées, un bloc haut battu laisse des occasions franches) */
   const Q = EQ.qualConsignes; X.qual[k] = X.qualB[k] * (Q.bloc[T.bloc] || 1) * (Q.mentalite[T.mentalite] || 1);
@@ -144,7 +206,7 @@ function A(X, k, id, cle){
 /* ---------- positions : forme de l'équipe autour du ballon ---------- */
 function positions(X){
   const a = X.poss, d = 1 - a, F = D().EQ.forme, Ta = X.e[a].T || {}, Td = X.e[d].T || {}, bx = X.bx, by = X.by;
-  const FA = D().FORMATIONS[X.e[a].form] || D().FORMATIONS['4-4-2'], FD = D().FORMATIONS[X.e[d].form] || D().FORMATIONS['4-4-2'];
+  const FA = D().formation(X.e[a]), FD = D().formation(X.e[d]);
   const larg = F.largeur[Ta.largeur] || 1, ment = F.mentalite[Ta.mentalite] || 0, bloc = F.bloc[Td.bloc] || 0, mentD = Td.mentalite === 'offensive' ? 4 : Td.mentalite === 'prudente' ? -3 : 0;
   /* défenseurs (repère de l'attaquant) */
   const PD = [], bxD = GX - bx, byD = 68 - by;
@@ -205,7 +267,7 @@ function options(X, P){
     const m = plusProche(PD, q.x, q.y); let marque = 0; if (m.d < 2.6) marque = (2.6 - m.d) / 2.6 * (1 + 0.03 * (A(X, d, m.p.id, 'mar') - A(X, a, q.id, 'ctl'))) * dF;
     const z = EP.base + EP.pas * (pas - Lr) + EP.vis * (vis - Lr) * (dd > 22 ? 1 : 0.4) + EP.ctl * (A(X, a, q.id, 'ctl') - Lr) - EP.dist * dd - EP.inter * inter - EP.marque * marque + EP.niveau * (X.niv[a] - 10)
       - EP.pression * pr.pr * (1.25 - san / 20) - (dd > 34 ? 0.35 : 0) - EP.zone * Math.max(0, q.x - 70)
-      + (T.passes === 'court' && dd < 20 ? EP.court : T.passes === 'direct' && dd > 26 ? EP.direct : 0) + (dd < 18 ? remise : 0);   // v188 : le jeu travaillé réussit mieux ce qu'il pratique
+      + (T.passes === 'court' && dd < 20 ? EP.court : T.passes === 'direct' && dd > 26 ? EP.direct : 0) + (dd < 18 ? remise : 0) + X.syn[a].pas + lienPasse(X, a, c, q.id);   // v191 : synergies et automatismes passeur-receveur   // v188 : le jeu travaillé réussit mieux ce qu'il pratique
     const p = sig(z); let V = xT(q.x, q.y) * (1 + 0.12 * Math.min(1, m.d / 8)) * (q.r.cible || 1);
     if (T.passes === 'court'){ if (dd < 20) V *= 1.08; else if (dd > 30) V *= 0.85; } else if (T.passes === 'direct'){ if (dd > 26 && q.x > bx + 8) V *= 1.14; else if (dd < 14) V *= 0.92; }
     const mx = (bx + q.x) / 2, my = (by + q.y) / 2, hj = q.x > ligne - 0.9 && q.x > bx + 5 ? EQ.horsjeuPasse * Math.pow(0.75, X.hjN[a]) * (1.2 - A(X, a, q.id, 'app') / 40) : 0;
@@ -223,7 +285,7 @@ function options(X, P){
       /* piège du hors-jeu : la ligne doit monter ensemble (concentration et placement des défenseurs) ; l'attaquant s'en méfie après chaque hors-jeu */
       const ligneQ = piege ? EP2.piege * (0.55 + 0.45 * X.ligneQ[d]) : 0;
       const pOff = borne((EP2.horsjeu + ligneQ - EP2.app * (A(X, a, q.id, 'app') - 10) * 2 + (def ? 0.01 * (A(X, d, def.id, 'pla') - 10) : 0)) * Math.pow(EP2.apprend, X.hjN[a]), 0.04, 0.45);
-      const p = sig(EP2.base + (q.r.profP || 0) + EP2.pas * (pas - Lr) + EP2.vis * (vis - Lr) + EP2.vit * (vA - vD) + (1 - dF) * 1.2 - 0.025 * dd + (piege ? EP2.piegeEspace : 0) - 0.6 * pr.pr - sortie * 3 + EP2.espace * (Math.min(espace, 34) - 20));
+      const p = sig(EP2.base + (q.r.profP || 0) + X.syn[a].pas + lienPasse(X, a, c, q.id) - X.couv[d] + EP2.pas * (pas - Lr) + EP2.vis * (vis - Lr) + EP2.vit * (vA - vD) + (1 - dF) * 1.2 - 0.025 * dd + (piege ? EP2.piegeEspace : 0) - 0.6 * pr.pr - sortie * 3 + EP2.espace * (Math.min(espace, 34) - 20));
       const V = xT(tx, ty) * 1.45 * (tx > 76 ? 1.25 : 1) * Math.pow(EP2.mefiance, X.hjN[a]) * (q.r.prof || 1);   // après plusieurs hors-jeu, l'équipe s'en méfie
       O.push({type:'profondeur', q, p, pOff, tx, ty, U:(1 - pOff) * p * V - (1 - (1 - pOff) * p) * perteXT((bx + tx) / 2, ty), dd});
     }
@@ -629,7 +691,8 @@ function consigneMatch(X, k, cle, v){
 function roleMatch(X, k, s, rid){ const o = X.sur[k][s]; if (!o) return; const n = slot(o.poste, s, o.id, rid); o.rid = n.rid; o.r = n.r; recalculer(X, k); }
 /* changement de système en cours de match : chacun prend la place où il est le meilleur, le gardien reste dans les buts */
 function systemeMatch(X, k, form){
-  const F = D().FORMATIONS[form]; if (!F || X.fini || X.e[k].form === form) return;
+  if (X.fini || X.e[k].form === form || (form === 'Perso' && !(X.e[k].grille || []).length)) return;
+  const F = D().formation({form, grille:X.e[k].grille}); if (!F) return;
   const ids = X.sur[k].filter(o => o.id).map(o => o.id), gk = (X.sur[k].find(o => o.id && o.poste === 'G') || {}).id, nv = F.map((f, s) => slot(f[0], s, null, null)), P = [];
   for (const id of ids) nv.forEach((o, s) => { const j = J(X, id); P.push([(o.poste === 'G' ? (id === gk ? 99 : -9) : id === gk ? -9 : niveauA(j, o.poste) + (j.poste === o.poste ? 0.6 : 0)), id, s]); });
   P.sort((u, w) => w[0] - u[0]); const pris = new Set();
@@ -681,7 +744,7 @@ function tirsAuBut(X){
 }
 /* séance d'un match joué au moteur rapide (compositions des équipes) */
 function tirsAuButRapide(M, a, b, graine){
-  idx(); const C = [a, b].map(e => { const F = D().FORMATIONS[e.form] || [], L = [], g = [];
+  idx(); const C = [a, b].map(e => { const F = D().formation(e), L = [], g = [];
     e.tit.forEach((id, s) => { const j = id && M.joueurs[id]; if (!j) return; (F[s] && F[s][0] === 'G' ? g : L).push({id, j}); });
     return camp(L, g[0] || null, (e.tireurs || {}).pen); });
   return seance(hasard(melange(graine, 'tab')), C[0], C[1]);
@@ -724,7 +787,7 @@ function resume(X){
 
 /* ---------- niveau d'une équipe de match (moteur rapide, prévisions) ---------- */
 function niveauEquipe(M, e){
-  const F = D().FORMATIONS[e.form] || D().FORMATIONS['4-4-2']; let s = 0, n = 0;
+  const F = D().formation(e); let s = 0, n = 0;
   F.forEach((f, i) => { const j = M.joueurs[e.tit[i]]; if (!j) return; const w = f[0] === 'G' ? 1.6 : 1; s += niveauA(j, f[0]) * w * (0.75 + 0.25 * (j.energie ?? 100) / 100); n += w; });
   const manque = F.length - e.tit.filter(id => M.joueurs[id]).length;
   return n ? s / n - manque * 0.9 : 0;
@@ -738,7 +801,7 @@ function rapide(M, e0, e1, graine, opts = {}){
   const pois = l => { let L = Math.exp(-l), k = 0, p = 1; do { k++; p *= r(); } while (p > L && k < 25); return k - 1; };
   const score = lam.map(pois), ev = [], perf = {}, cartons = {}, blessures = [];
   [e0, e1].forEach((e, k) => {
-    const F = D().FORMATIONS[e.form] || D().FORMATIONS['4-4-2'], ids = e.tit.filter(id => M.joueurs[id]);
+    const F = D().formation(e), ids = e.tit.filter(id => M.joueurs[id]);
     ids.forEach(id => { perf[id] = {k, b:0, pd:0, note:6, min:90, tit:1}; });
     const poidsBut = ids.map((id, i) => { const p = F[i] ? F[i][0] : 'MC', lg = D().POSTES[p].ligne; return [id, (lg === 'A' ? 5 : lg === 'M' ? 2.2 : lg === 'D' ? 0.6 : 0) * (0.5 + at(M.joueurs[id], 'fin') / 20)]; }).filter(x => x[1] > 0);
     for (let i = 0; i < score[k]; i++){ const id = r.pondere(poidsBut), pd = r() < 0.6 ? r.pondere(poidsBut.filter(x => x[0] !== id).map(x => [x[0], x[1] + 1.5])) : null;
@@ -753,5 +816,5 @@ function rapide(M, e0, e1, graine, opts = {}){
 }
 
 root.DMM = {hasard, melange, borne, sig, at, note20, familiarite, niveauA, xT, xG, creerMatch, pas, etape, jouer, temps, changementsAuto, remplacer, resume, niveauEquipe, rapide, positions, minute, nomJ,
-  remplacerManuel, consigneMatch, roleMatch, systemeMatch, causerie, notes, roleDe, etiquette, versDroite, tirsAuBut, tirsAuButRapide};
+  remplacerManuel, consigneMatch, roleMatch, systemeMatch, causerie, notes, roleDe, etiquette, versDroite, tirsAuBut, tirsAuButRapide, synergies, planDe, ressemblance, famTactique, autoPaire, cleLien};
 })(typeof window !== 'undefined' ? window : globalThis);

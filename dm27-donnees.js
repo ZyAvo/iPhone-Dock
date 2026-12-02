@@ -1,4 +1,4 @@
-// mon-ecran-version: b61dfd39
+// mon-ecran-version: effab26e
 /* DM27 (v184) — District Manager 27 : données du jeu. Clubs et poules réels du District du Tarn (saison 2026-2027, composition
    validée par le Comité Directeur le 17/07/2026) et la poule D de Régional 3 Occitanie où jouent quatre clubs tarnais.
    Les joueurs, dirigeants et arbitres sont inventés. Pas d'affichage ici : window.DMD. */
@@ -70,7 +70,6 @@ const FORMATIONS = {
   '4-3-3':[['G',4,34,9,34], ['DG',21,8,37,5], ['DC',17,26,27,25], ['DC',17,42,27,43], ['DD',21,60,37,63], ['MDC',30,34,44,34], ['MC',37,23,56,23], ['MC',37,45,56,45], ['AG',49,10,80,8], ['BU',54,34,83,34], ['AD',49,58,80,60]],
   '4-2-3-1':[['G',4,34,9,34], ['DG',21,8,37,5], ['DC',17,26,27,25], ['DC',17,42,27,43], ['DD',21,60,37,63], ['MDC',31,27,45,27], ['MDC',31,41,45,41], ['MG',43,10,70,8], ['MOC',45,34,67,34], ['MD',43,58,70,60], ['BU',54,34,83,34]],
   '3-5-2':[['G',4,34,9,34], ['DC',18,19,30,16], ['DC',15,34,25,34], ['DC',18,49,30,52], ['MG',34,6,60,5], ['MDC',30,34,44,34], ['MC',37,23,54,24], ['MC',37,45,54,44], ['MD',34,62,60,63], ['BU',51,28,80,28], ['BU',51,40,80,40]],
-  '5-3-2':[['G',4,34,9,34], ['DG',19,6,54,4], ['DC',15,20,27,20], ['DC',13,34,25,34], ['DC',15,48,27,48], ['DD',19,62,54,64], ['MC',34,22,56,22], ['MC',32,34,50,34], ['MC',34,46,56,46], ['BU',50,28,81,28], ['BU',50,40,81,40]],
 };
 /* consignes d'équipe : [valeur, libellé] ; la première est celle de départ */
 const CONSIGNES = {
@@ -123,6 +122,9 @@ const EQ = {
     caractere:1.5, jeunes:1, vexe:3.5, bruit:1, moral:2},
   entrainement:0.08,   // v190 : forme du jour ± 2 % selon la présence aux deux séances de la semaine
   moral:{effet:0.03, victoire:5, nul:1, defaite:-4, note:2, banc:-1, retour:0.15, centre:55},
+  /* v191 : synergies. Automatismes d'une paire = 1 − exp(−matchs ensemble / rythme) (ordinateur : neutre) ; passes entre eux : ± lien × (auto − neutre) en logit.
+     Familiarité du plan de jeu (cases et rôles) : l'ordinateur est à famIA ; passes ± famPas × écart, défense ± famDef × écart. Duos et consignes : att (logit des passes) et def (efficacité défensive) par point, plafonnés à max. */
+  syn:{neutre:0.75, rythme:8, debut:11, lien:0.35, defAuto:0.10, famIA:0.95, famPas:0.45, famDef:0.10, apprend:0.25, oubli:0.97, att:0.05, def:0.012, max:4},
 };
 /* v188 : rôles par poste (liste courte ; le premier est celui par défaut). [id, nom, description, effets, attributs du rôle]
    effets : ax (mètres vers l'avant avec le ballon), ay (part de l'écart à l'axe gommée : > 0 rentre dans l'axe), dx (mètres vers l'avant sans le ballon),
@@ -131,32 +133,147 @@ const EQ = {
    remise (ses passes courtes réussissent mieux), def (efficacité défensive de l'équipe), marque, presse, faute */
 const R_LAT = [['polyvalent', 'Latéral polyvalent', 'Monte et défend à parts égales', {}, ['tac', 'vit', 'end']],
   ['defensif', 'Latéral défensif', 'Reste en couverture, centre peu', {ax:-8, dx:-1.5, def:1.012, pref:{centre:0.8, conduite:0.85}}, ['tac', 'mar', 'pla']],
-  ['offensif', 'Latéral offensif', 'Déborde et centre, laisse son couloir', {ax:10, def:0.985, cible:1.06, pref:{centre:1.22, conduite:1.12}}, ['cen', 'vit', 'end']]];
+  ['offensif', 'Latéral offensif', 'Déborde et centre, laisse son couloir', {ax:10, def:0.985, cible:1.06, pref:{centre:1.22, conduite:1.12}}, ['cen', 'vit', 'end']],
+  /* v191 */
+  ['inverse', 'Latéral intérieur', 'Rentre dans l\'axe avec le ballon pour combiner', {ax:2, ay:0.45, def:1.004, pref:{centre:0.6, passe:1.08}}, ['pas', 'dec', 'ctl']],
+  ['piston', 'Piston', 'Avale tout le couloir, centre beaucoup', {ax:14, def:0.975, cible:1.08, pref:{centre:1.3, conduite:1.15}}, ['end', 'cen', 'vit']]];
 const R_COU = [['couloir', 'Milieu de couloir', 'Reste large et centre', {ay:-0.08, pref:{centre:1.1}}, ['cen', 'vit', 'dri']],
-  ['interieur', 'Milieu intérieur', 'Rentre dans l\'axe, combine et frappe', {ay:0.32, pref:{centre:0.75, tir:1.15, passe:1.05}}, ['pas', 'fra', 'ctl']]];
+  ['interieur', 'Milieu intérieur', 'Rentre dans l\'axe, combine et frappe', {ay:0.32, pref:{centre:0.75, tir:1.15, passe:1.05}}, ['pas', 'fra', 'ctl']],
+  ['defensif', 'Milieu de couloir défensif', 'Aide son latéral, reste bas', {ax:-4, dx:-3, def:1.01, presse:1.05, pref:{centre:0.9}}, ['tac', 'end', 'pla']],
+  ['meneur_excentre', 'Meneur excentré', 'Part du côté pour distribuer et lancer', {ay:0.15, cible:1.06, pref:{passe:1.08, profondeur:1.15, centre:0.9}}, ['pas', 'vis', 'ctl']]];
 const R_AIL = [['debordeur', 'Ailier débordeur', 'Prend le couloir et centre', {ay:-0.1, pref:{centre:1.2, dribble:1.1}}, ['dri', 'vit', 'cen']],
-  ['interieur', 'Ailier intérieur', 'Repique vers l\'axe pour frapper', {ay:0.3, pref:{centre:0.75, tir:1.15, dribble:1.08}}, ['dri', 'fin', 'fra']]];
+  ['interieur', 'Ailier intérieur', 'Repique vers l\'axe pour frapper', {ay:0.3, pref:{centre:0.75, tir:1.15, dribble:1.08}}, ['dri', 'fin', 'fra']],
+  ['excentre', 'Attaquant excentré', 'Attaque l\'espace dans le dos du latéral', {ax:4, ay:0.12, prof:0.7, profP:0.45, pref:{tir:1.1, centre:0.85}}, ['vit', 'app', 'fin']],
+  ['defensif', 'Ailier défensif', 'Revient défendre et presse le latéral', {dx:-3, def:1.008, presse:1.1, pref:{centre:1.05}}, ['end', 'tac', 'vit']]];
+const R_REC = ['recuperateur', 'Récupérateur', 'Presse et harcèle le porteur', {presse:1.2, faute:1.15, def:1.01, pref:{long:0.85}}, ['tac', 'agr', 'end']];
+const R_MR = ['meneur_recule', 'Meneur reculé', 'Oriente le jeu de loin', {def:0.99, cible:1.08, pref:{long:1.25, profondeur:1.25, passe:1.05}}, ['pas', 'vis', 'dec']];
 const ROLES = {
   G:[['classique', 'Gardien classique', 'Dégage long, reste sur sa ligne', {pref:{degagement:1.3, passe:0.85}}, ['arr', 'sor', 'com']],
-     ['relanceur', 'Gardien relanceur', 'Relance court au pied', {pref:{degagement:0.85, passe:1.05}}, ['mai', 'pas', 'san']]],
+     ['relanceur', 'Gardien relanceur', 'Relance court au pied', {pref:{degagement:0.85, passe:1.05}}, ['mai', 'pas', 'san']],
+     ['libero', 'Gardien libéro', 'Sort loin de sa ligne, couvre la profondeur', {couvre:0.3, pref:{degagement:0.9, passe:1.05}}, ['sor', 'mai', 'acc']]],
   DC:[['axial', 'Défenseur axial', 'Tient sa zone', {}, ['tac', 'mar', 'tet']],
       ['relanceur', 'Défenseur relanceur', 'Ressort le ballon, cherche la passe longue', {pref:{long:1.15, conduite:1.15, passe:1.05}}, ['pas', 'vis', 'san']],
-      ['stoppeur', 'Stoppeur', 'Sort au duel, marque serré, plus de fautes', {dx:2.5, marque:1.15, presse:1.15, faute:1.25}, ['tac', 'for', 'agr']]],
+      ['stoppeur', 'Stoppeur', 'Sort au duel, marque serré, plus de fautes', {dx:2.5, marque:1.15, presse:1.15, faute:1.25}, ['tac', 'for', 'agr']],
+      ['couverture', 'Défenseur de couverture', 'Reste un cran derrière et couvre la profondeur', {dx:-2.5, couvre:0.25, marque:0.95}, ['pla', 'vit', 'con']]],
   DG:R_LAT, DD:R_LAT,
   MDC:[['sentinelle', 'Sentinelle', 'Protège la défense', {}, ['pla', 'tac', 'mar']],
-       ['recuperateur', 'Récupérateur', 'Presse et harcèle le porteur', {presse:1.2, faute:1.15, def:1.01, pref:{long:0.85}}, ['tac', 'agr', 'end']],
-       ['meneur_recule', 'Meneur reculé', 'Oriente le jeu de loin', {def:0.99, cible:1.08, pref:{long:1.25, profondeur:1.25, passe:1.05}}, ['pas', 'vis', 'dec']]],
+       R_REC, R_MR,
+       ['demi', 'Demi-défenseur', 'Descend entre les centraux à la relance', {ax:-6, def:1.015, pref:{passe:1.05, long:1.08}}, ['pla', 'pas', 'tac']],
+       ['box', 'Milieu box-to-box', 'Couvre tout le terrain, d\'une surface à l\'autre', {ax:6, dx:1, presse:1.08, pref:{conduite:1.1, tir:1.05}}, ['end', 'pas', 'tac']]],
   MC:[['relayeur', 'Relayeur', 'Fait le lien d\'une surface à l\'autre', {}, ['pas', 'end', 'equi']],
       ['meneur_recule', 'Meneur reculé', 'Oriente le jeu de loin', {cible:1.08, pref:{long:1.25, profondeur:1.2}}, ['pas', 'vis', 'dec']],
-      ['projection', 'Milieu qui se projette', 'Arrive lancé dans la surface', {ax:8, def:0.99, pref:{tir:1.15, conduite:1.1}}, ['app', 'fin', 'end']]],
+      ['projection', 'Milieu qui se projette', 'Arrive lancé dans la surface', {ax:8, def:0.99, pref:{tir:1.15, conduite:1.1}}, ['app', 'fin', 'end']],
+      R_REC,
+      ['mezzala', 'Mezzala', 'Glisse dans le demi-espace, dribble et centre', {ax:6, ay:-0.25, def:0.99, pref:{dribble:1.12, conduite:1.1, centre:1.1}}, ['dri', 'pas', 'vis']]],
   MG:R_COU, MD:R_COU,
   MOC:[['meneur', 'Meneur de jeu', 'Distribue et lance les attaquants', {cible:1.06, pref:{profondeur:1.15}}, ['pas', 'vis', 'ctl']],
-       ['soutien', 'Soutien de l\'attaque', 'Accompagne l\'avant-centre et frappe', {ax:4, pref:{tir:1.12, conduite:1.08}}, ['app', 'fin', 'san']]],
+       ['soutien', 'Soutien de l\'attaque', 'Accompagne l\'avant-centre et frappe', {ax:4, pref:{tir:1.12, conduite:1.08}}, ['app', 'fin', 'san']],
+       ['ombre', 'Attaquant de l\'ombre', 'Plonge dans le dos de la défense', {ax:9, def:0.99, prof:0.8, profP:0.4, pref:{tir:1.15, conduite:1.08}}, ['app', 'fin', 'acc']],
+       ['presseur', 'Milieu offensif presseur', 'Harcèle la relance adverse', {dx:2, presse:1.25, faute:1.1}, ['end', 'agr', 'tac']]],
   AG:R_AIL, AD:R_AIL,
   BU:[['renard', 'Renard des surfaces', 'Vit dans la surface, frappe vite', {ax:3, pref:{tir:1.1, passe:0.92}}, ['fin', 'app', 'san']],
       ['pivot', 'Pivot', 'Dos au but, remise et jeu de tête', {cible:1.1, aerien:1.25, remise:0.4, pref:{passe:1.04}}, ['for', 'tet', 'ctl']],
-      ['profondeur', 'Attaquant de profondeur', 'Attaque l\'espace dans le dos', {prof:1.0, profP:0.7, pref:{tir:1.05, conduite:1.05}}, ['vit', 'acc', 'app']]],
+      ['profondeur', 'Attaquant de profondeur', 'Attaque l\'espace dans le dos', {prof:1.0, profP:0.7, pref:{tir:1.05, conduite:1.05}}, ['vit', 'acc', 'app']],
+      ['faux9', 'Faux 9', 'Décroche pour créer des espaces', {ax:-5, cible:1.08, remise:0.3, pref:{passe:1.08, dribble:1.08}}, ['pas', 'vis', 'ctl']],
+      ['presseur', 'Attaquant presseur', 'Premier défenseur, harcèle les centraux', {dx:3, presse:1.25, faute:1.1}, ['end', 'agr', 'acc']]],
 };
+
+/* ---------- v191 : grille des postes de la carte tactique ----------
+   Cinq lignes (défense, milieu défensif, milieu, milieu offensif, attaque) et cinq colonnes (G, CG, C, CD, D ; trois en attaque).
+   Une case donne le poste et les positions sans le ballon (x) et avec (xb) ; les places de l'axe se resserrent quand la case du centre est vide.
+   Les quatre premiers systèmes d'origine gardent leurs positions (FORMATIONS) ; les autres et le système perso sont calculés depuis la grille. */
+const LIGNES_G = {
+  D:{nom:'Défense', x:17, xb:27, xC:15, xbC:25, c:'DC', lat:['DG', 21, 37, 8, 5], larg:[[15, 18], [8, 9]]},
+  DM:{nom:'Milieu défensif', x:31, xb:45, xC:30, xbC:44, c:'MDC', lat:['DG', 24, 52, 6, 4], larg:[[11, 12], [7, 7]]},
+  M:{nom:'Milieu', x:36, xb:53, xC:33, xbC:50, c:'MC', lat:['MG', 38, 60, 9, 7], larg:[[11, 11], [6, 6]]},
+  AM:{nom:'Milieu offensif', x:45, xb:66, xC:45, xbC:67, c:'MOC', lat:['AG', 49, 80, 10, 8], larg:[[10, 10], [8, 8]]},
+  ST:{nom:'Attaque', x:53, xb:80, xC:54, xbC:83, c:'BU', lat:null, larg:[[10, 10], [5.5, 6]]},
+};
+const COLONNES = ['L', 'CL', 'C', 'CR', 'R'];
+const MIROIR = {DG:'DD', MG:'MD', AG:'AD'};
+const CASES = ['G'].concat(...Object.entries(LIGNES_G).map(([l, L]) => COLONNES.filter(c => L.lat || (c !== 'L' && c !== 'R')).map(c => l + '-' + c)));
+function posteCase(c){ if (c === 'G') return 'G'; const [l, col] = c.split('-'), L = LIGNES_G[l]; if (!L) return null; return col === 'L' ? L.lat[0] : col === 'R' ? MIROIR[L.lat[0]] : L.c; }
+function grilleVersF(cells){
+  const S = new Set(cells), n = l => cells.filter(c => c.startsWith(l + '-')).length;
+  /* soutien : avec un seul joueur devant (attaque et milieu offensif) et quatre défenseurs, le milieu monte plus haut avec le ballon ; défense à cinq : pistons et centraux resserrés */
+  const devant = n('ST') + n('AM'), cinq = n('D') >= 5, monte = cinq ? (devant <= 1 ? {M:5} : {}) : devant <= 1 ? {M:9, DM:4} : devant === 2 && !n('AM') ? {M:3} : {};
+  return cells.map(c => {
+    if (c === 'G') return ['G', 4, 34, 9, 34];
+    const [l, col] = c.split('-'), L = LIGNES_G[l]; if (!L) return ['MC', 34, 34, 50, 34];
+    const up = monte[l] || 0;
+    if (col === 'L' || col === 'R'){ let [p, x, xb, y, yb] = L.lat; if (l === "D" && cinq){ x = 20; xb = 46; y = 6; yb = 4; } xb += up;   // défense à cinq : pistons
+      return col === 'L' ? [p, x, y, xb, yb] : [MIROIR[p], x, 68 - y, xb, 68 - yb]; }
+    if (col === 'C') return [L.c, L.xC, 34, L.xbC + up, 34];
+    const w = l === 'D' && cinq ? [10, 14] : L.larg[S.has(l + '-C') ? 0 : 1], s = col === 'CL' ? -1 : 1;   // défense à cinq : les trois centraux restent serrés (essais v191 : écartés, ils laissent des trous)
+    return [L.c, L.x, 34 + s * w[0], L.xb + up, 34 + s * w[1]];
+  });
+}
+/* les systèmes prêts à l'emploi, place par place (même ordre que la composition) */
+const D4 = ['D-L', 'D-CL', 'D-CR', 'D-R'];
+const CELLULES = {
+  '4-4-2':['G', ...D4, 'M-L', 'M-CL', 'M-CR', 'M-R', 'ST-CL', 'ST-CR'],
+  '4-3-3':['G', ...D4, 'DM-C', 'M-CL', 'M-CR', 'AM-L', 'ST-C', 'AM-R'],
+  '4-2-3-1':['G', ...D4, 'DM-CL', 'DM-CR', 'M-L', 'AM-C', 'M-R', 'ST-C'],
+  '3-5-2':['G', 'D-CL', 'D-C', 'D-CR', 'M-L', 'DM-C', 'M-CL', 'M-CR', 'M-R', 'ST-CL', 'ST-CR'],
+  '5-3-2':['G', 'D-L', 'D-CL', 'D-C', 'D-CR', 'D-R', 'M-CL', 'M-C', 'M-CR', 'ST-CL', 'ST-CR'],
+  '4-1-4-1':['G', ...D4, 'DM-C', 'M-L', 'M-CL', 'M-CR', 'M-R', 'ST-C'],
+  '4-4-1-1':['G', ...D4, 'M-L', 'M-CL', 'M-CR', 'M-R', 'AM-C', 'ST-C'],
+  '4-3-1-2':['G', ...D4, 'DM-C', 'M-CL', 'M-CR', 'AM-C', 'ST-CL', 'ST-CR'],
+  '3-4-3':['G', 'D-CL', 'D-C', 'D-CR', 'M-L', 'M-CL', 'M-CR', 'M-R', 'AM-L', 'ST-C', 'AM-R'],
+  '5-4-1':['G', 'D-L', 'D-CL', 'D-C', 'D-CR', 'D-R', 'M-L', 'M-CL', 'M-CR', 'M-R', 'ST-C'],
+};
+for (const [f, c] of Object.entries(CELLULES)) if (!FORMATIONS[f]) FORMATIONS[f] = grilleVersF(c);   // v191 : le 5-3-2 vient aussi de la grille (centraux resserrés : il encaissait beaucoup trop)
+const cacheF = {};
+/* système d'une équipe (préréglé ou perso) : [poste, x, y, x avec le ballon, y avec le ballon] par place */
+function formation(e){
+  if (e && e.form === 'Perso' && Array.isArray(e.grille) && e.grille.length === 11){ const k = e.grille.join(); return cacheF[k] || (cacheF[k] = grilleVersF(e.grille)); }
+  return FORMATIONS[e && e.form] || FORMATIONS['4-4-2'];
+}
+const cellules = e => e && e.form === 'Perso' && Array.isArray(e.grille) && e.grille.length === 11 ? e.grille : CELLULES[e && e.form] || CELLULES['4-4-2'];
+
+/* ---------- v191 : synergies (automatismes, familiarité, duos de rôles, rôles et consignes) ----------
+   Les rôles s'écrivent « POSTE:rôle ». duos : [rôles A, rôles B, même côté ?, attaque, défense, texte] ({a} et {b} : les deux joueurs).
+   consignes : [rôles, consigne, valeur, attaque, défense, texte]. Un point d'attaque ou de défense vaut EQ.syn.att / EQ.syn.def. */
+const lat = (...r) => r.flatMap(x => ['DG', 'DD'].map(p => p + ':' + x));
+const cot = (pp, ...r) => r.flatMap(x => pp.map(p => p + ':' + x));
+const SYN = {
+  duos:[
+    [['BU:pivot'], ['BU:renard', 'BU:profondeur', 'MOC:soutien', 'MOC:ombre'], false, 1, 0, '{a} remise pour {b}'],
+    [['BU:profondeur', 'AG:excentre', 'AD:excentre', 'MOC:ombre'], ['MDC:meneur_recule', 'MC:meneur_recule', 'MOC:meneur', 'DC:relanceur', 'MG:meneur_excentre', 'MD:meneur_excentre', 'G:relanceur'], false, 1, 0, '{b} lance {a} dans la profondeur'],
+    [['BU:faux9'], ['AG:interieur', 'AD:interieur', 'AG:excentre', 'AD:excentre', 'MOC:ombre', 'MC:projection', 'MDC:box'], false, 1, 0, '{a} décroche, {b} attaque l\'espace libéré'],
+    [lat('offensif', 'piston'), cot(['AG', 'AD', 'MG', 'MD'], 'interieur').concat(cot(['AG', 'AD'], 'excentre')), true, 1, 0, '{a} prend le couloir libéré par {b}'],
+    [lat('offensif', 'piston'), cot(['AG', 'AD'], 'debordeur').concat(cot(['MG', 'MD'], 'couloir')), true, -1, 0, '{a} et {b} se marchent dessus dans le même couloir'],
+    [lat('offensif', 'piston'), cot(['MG', 'MD', 'AG', 'AD'], 'defensif'), true, 0, 1, '{b} couvre les montées de {a}'],
+    [lat('inverse'), cot(['AG', 'AD'], 'debordeur').concat(cot(['MG', 'MD'], 'couloir')), true, 1, 0, '{a} rentre dans l\'axe, {b} garde la largeur'],
+    [cot(['AG', 'AD'], 'debordeur').concat(cot(['MG', 'MD'], 'couloir'), lat('piston')), ['BU:pivot', 'BU:renard'], false, 1, 0, 'Les centres de {a} pour {b}'],
+    [['DC:stoppeur'], ['DC:couverture'], false, 0, 1, '{a} sort au duel, {b} couvre derrière'],
+    [['DC:stoppeur'], ['DC:stoppeur'], false, 0, -1, '{a} et {b} sortent tous les deux : la charnière se fait aspirer'],
+    [['DC:couverture'], ['DC:couverture'], false, 0, -0.5, '{a} et {b} reculent tous les deux : le bloc s\'étire'],
+    [['MDC:recuperateur', 'MC:recuperateur'], ['MDC:meneur_recule', 'MC:meneur_recule', 'MDC:demi'], false, 0.5, 0.5, '{a} récupère, {b} oriente'],
+    [['MC:projection', 'MDC:box', 'MC:mezzala'], ['MDC:sentinelle', 'MDC:demi'], false, 0, 1, '{b} couvre les courses de {a}'],
+    [['BU:renard'], ['BU:renard'], false, -1, 0, '{a} et {b} attendent tous les deux dans la surface'],
+    [['BU:faux9'], ['BU:faux9'], false, -1, 0, '{a} et {b} décrochent tous les deux : personne devant'],
+    [['MOC:meneur'], ['BU:profondeur', 'BU:renard'], false, 0.5, 0, '{a} sert {b}'],
+  ],
+  consignes:[
+    [['G:relanceur'], 'passes', 'court', 1, 0, '{a} lance le jeu court'],
+    [['G:classique'], 'passes', 'court', -0.5, 0, '{a} relance mal au pied pour un jeu court'],
+    [['G:libero'], 'bloc', 'haut', 0, 1, '{a} couvre l\'espace dans le dos du bloc haut'],
+    [['G:libero'], 'bloc', 'bas', 0, -0.5, '{a} sort trop loin devant un bloc bas'],
+    [['DC:couverture'], 'horsjeu', 'oui', 0, -1, '{a} reste derrière et casse le piège du hors-jeu'],
+    [['DC:couverture'], 'bloc', 'haut', 0, 1, '{a} couvre le dos du bloc haut'],
+    [['DC:stoppeur', 'MDC:recuperateur', 'MC:recuperateur', 'MOC:presseur', 'BU:presseur', 'AG:defensif', 'AD:defensif'], 'pressing', 'fort', 0, 0.5, '{a} donne le ton du pressing'],
+    [['MOC:presseur', 'BU:presseur'], 'pressing', 'faible', 0, -0.5, '{a} presse seul, le bloc ne suit pas'],
+    [['BU:pivot', 'MDC:meneur_recule', 'MC:meneur_recule'], 'passes', 'direct', 1, 0, '{a} fait vivre le jeu direct'],
+    [['MOC:meneur', 'BU:faux9'], 'passes', 'court', 0.5, 0, '{a} s\'épanouit dans le jeu court'],
+    [['BU:profondeur', 'AG:excentre', 'AD:excentre', 'MOC:ombre'], 'bloc', 'bas', 1, 0, '{a} a de l\'espace pour contrer'],
+    [lat('offensif', 'piston'), 'mentalite', 'prudente', -1, 0, '{a} ne monte plus avec une mentalité prudente'],
+    [cot(['AG', 'AD'], 'debordeur').concat(cot(['MG', 'MD'], 'couloir'), lat('piston')), 'largeur', 'large', 0.5, 0, '{a} a tout le couloir pour lui'],
+    [cot(['AG', 'AD'], 'debordeur').concat(cot(['MG', 'MD'], 'couloir'), lat('piston')), 'largeur', 'resserree', -1, 0, '{a} étouffe dans un jeu resserré'],
+    [lat('inverse').concat(['MC:mezzala']), 'largeur', 'large', -0.5, 0, '{a} rentre dans l\'axe alors qu\'on joue large'],
+  ],
+};
+
 /* consignes individuelles : [clé, libellé, valeurs] (la première est celle par défaut) */
 const CONSIGNES_IND = {
   tir:{nom:'Frappes de loin', v:[['', 'Normal'], ['plus', 'Souvent'], ['moins', 'Rarement']]},
@@ -398,6 +515,6 @@ FRA:{h:['Lucas','Hugo','Louis','Gabriel','Arthur','Jules','Raphaël','Théo','Na
 };
 const ORIGINES = [['FRA', 78], ['POR', 8], ['MAG', 9], ['ESP', 5]];
 
-root.DMD = {DIVISIONS, MONTEES, POINTS, ATTRS, POSTES, POIDS, VOISINS, EFFECTIF, METIERS, BLESSURES, FORMATIONS, CONSIGNES, CONSIGNES_IND, ROLES, EQ, RAPIDE, ECO, OBJECTIFS, TEXTES,
+root.DMD = {DIVISIONS, MONTEES, POINTS, ATTRS, POSTES, POIDS, VOISINS, EFFECTIF, METIERS, BLESSURES, FORMATIONS, CONSIGNES, CONSIGNES_IND, ROLES, EQ, LIGNES_G, COLONNES, CASES, CELLULES, posteCase, grilleVersF, formation, cellules, SYN, RAPIDE, ECO, OBJECTIFS, TEXTES,
   CLUBS, EQUIPES, AU_DESSUS, PROMUS_EXT, NOMS, ORIGINES, LOGO_URL, LOGOS};
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,4 +1,4 @@
-// mon-ecran-version: d9e8b856
+// mon-ecran-version: f6b71725
 /* DM27 (v184, v190 : coupes, absences, entraînement, temps de jeu, mutations, rapport sur l'adversaire) — le monde et la saison, sans affichage : window.DM.
    Clubs et équipes du District du Tarn et de la R3 (DMD), joueurs inventés, calendrier aller-retour du dimanche, classements,
    semaine (le match de ton équipe au moteur détaillé, les autres au moteur rapide), blessures, cartons et suspensions purgées
@@ -57,7 +57,7 @@ const nomEquipe = (M, e) => M.clubs[e.club].nom + (e.num > 1 ? ' ' + e.num : '')
 function creerEquipe(M, r, cid, num, div, poule){
   const id = `${cid}-${num}`, DV = D().DIVISIONS.find(d => d.id === div);
   const niv = DV.niveau + r.gauss() * DV.ecart - (num > 1 ? 0.3 : 0);
-  const e = {id, club:cid, num, div, poule, effectif:[], niv:Math.round(niv * 10) / 10, form:r.pondere([['4-4-2', 5], ['4-3-3', 3], ['4-2-3-1', 3], ['3-5-2', 1], ['5-3-2', 1]]),
+  const e = {id, club:cid, num, div, poule, effectif:[], niv:Math.round(niv * 10) / 10, form:r.pondere([['4-4-2', 5], ['4-3-3', 3], ['4-2-3-1', 3], ['3-5-2', 1], ['5-3-2', 1], ['4-1-4-1', 1], ['4-4-1-1', 2], ['4-3-1-2', 1], ['3-4-3', 0.5], ['5-4-1', 0.5]]),   // v191 : dix systèmes
     T:consignesIA(r), tit:[], banc:[], tireurs:{}, forme:[]};
   M.equipes[id] = e; M.clubs[cid].equipes.push(id); (M.poules[div + '-' + poule] = M.poules[div + '-' + poule] || []).push(id);
   completerEffectif(M, r, e, true);
@@ -86,7 +86,7 @@ const ordreDiv = div => D().DIVISIONS.findIndex(d => d.id === div);
 
 /* ---------- composition ---------- */
 function compoAuto(M, eqId, garder){
-  const e = M.equipes[eqId], F = D().FORMATIONS[e.form], NA = MM().niveauA;
+  const e = M.equipes[eqId], F = D().formation(e), NA = MM().niveauA;
   const L = e.effectif.filter(id => dispo(M, id) && !M.joueurs[id].indispo), pris = new Set(), tit = new Array(F.length).fill(null);
   /* meilleures paires (joueur, poste) d'abord ; un joueur à son poste naturel est préféré à niveau proche */
   const paires = [];
@@ -115,7 +115,7 @@ function verifierCompo(M, eqId){
   e.tit = e.tit.map(id => (id && dispo(M, id) && e.effectif.includes(id)) ? id : (change = true, null));
   e.banc = e.banc.filter(id => dispo(M, id) && e.effectif.includes(id) && !e.tit.includes(id));
   if (change || e.tit.some(x => !x)){
-    const F = D().FORMATIONS[e.form], libres = e.effectif.filter(id => dispo(M, id) && !e.tit.includes(id) && !e.banc.includes(id));
+    const F = D().formation(e), libres = e.effectif.filter(id => dispo(M, id) && !e.tit.includes(id) && !e.banc.includes(id));
     e.tit.forEach((id, i) => { if (id) return; const p = F[i][0], pool = [...e.banc, ...libres].filter(x => !e.tit.includes(x));
       const b = pool.sort((a, c) => MM().niveauA(M.joueurs[c], p) - MM().niveauA(M.joueurs[a], p))[0]; if (b){ e.tit[i] = b; e.banc = e.banc.filter(x => x !== b); } });
     while (e.banc.length < D().EQ.feuille.remplacants){ const b = e.effectif.find(id => dispo(M, id) && !e.tit.includes(id) && !e.banc.includes(id)); if (!b) break; e.banc.push(b); }
@@ -124,16 +124,36 @@ function verifierCompo(M, eqId){
 }
 function equipeMatch(M, eqId, avecJeunes){
   const e = M.equipes[eqId]; verifierCompo(M, eqId); const humain = !!(M.manager && eqId === M.manager.equipe);
-  return {id:e.id, nom:nomEquipe(M, e), form:e.form, T:{...e.T}, tit:e.tit.slice(), banc:e.banc.slice(), tireurs:{...e.tireurs}, cap:e.cap, manuel:false, humain,
+  return {id:e.id, nom:nomEquipe(M, e), form:e.form, grille:e.grille ? e.grille.slice() : null, T:{...e.T}, tit:e.tit.slice(), banc:e.banc.slice(), tireurs:{...e.tireurs}, cap:e.cap, manuel:false, humain,
+    liens:humain ? (e.liens || null) : null, fams:humain ? (e.fams || null) : null,   // v191 : automatismes et familiarité tactique (équipe de l'entraîneur ; l'ordinateur est neutre)
     roles:humain || (e.roles && e.roles.length) ? (e.roles || []).slice() : rolesIA(M, e), ci:JSON.parse(JSON.stringify(e.ci || {}))};   // v188 : rôles par place, consignes individuelles
 }
 /* v190 : l'ordinateur donne à chacun le rôle qui lui va le mieux (seulement s'il est nettement meilleur que le rôle par défaut) */
 function rolesIA(M, e){
-  const F = D().FORMATIONS[e.form] || [], R = D().ROLES || {}, fit = (j, r) => r[4].reduce((s, k) => s + MM().at(j, k), 0) / r[4].length;
+  const F = D().formation(e), R = D().ROLES || {}, fit = (j, r) => r[4].reduce((s, k) => s + MM().at(j, k), 0) / r[4].length;
   return F.map((f, s) => { const j = M.joueurs[e.tit[s]], L = R[f[0]] || []; if (!j || L.length < 2) return undefined;
     const d = fit(j, L[0]); let best = L[0], bv = d; for (const r of L.slice(1)){ const v = fit(j, r); if (v > bv){ bv = v; best = r; } }
     return bv > d + 1 ? best[0] : undefined; });
 }
+
+/* ---------- v191 : automatismes et familiarité tactique de l'équipe de l'entraîneur ----------
+   liens : nombre de matchs joués ensemble par paire de joueurs (au départ, ceux qui sont déjà au club en ont « debut ») ; fams : plans de jeu appris [{p, f}] */
+function initTactique(M, e){
+  const S = D().EQ.syn;
+  if (!e.liens){ e.liens = {}; const L = e.effectif.slice(); for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) e.liens[MM().cleLien(L[i], L[j])] = S.debut; }
+  if (!e.fams) e.fams = [{p:MM().planDe(e), f:S.famIA}];
+}
+function apprendreTactique(M, e, res, k){
+  const S = D().EQ.syn; initTactique(M, e);
+  const ids = Object.entries(res.perf || {}).filter(([id, p]) => p.k === k && p.min >= 30 && e.effectif.includes(id)).map(([id]) => id);
+  for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++){ const c = MM().cleLien(ids[i], ids[j]); e.liens[c] = Math.min(40, (e.liens[c] || 0) + 1); }
+  const P = MM().planDe(e), f0 = MM().famTactique(e), x = e.fams.find(y => y.p.join() === P.join());
+  for (const y of e.fams) if (y !== x) y.f = Math.round(y.f * S.oubli * 1000) / 1000;
+  const f = Math.round(Math.min(1, f0 + S.apprend * (1 - f0)) * 1000) / 1000;
+  if (x) x.f = Math.max(x.f, f); else e.fams.push({p:P, f});
+  e.fams = e.fams.sort((u, v) => v.f - u.f).slice(0, 6);
+}
+function oublierLiens(e, jid){ if (!e || !e.liens) return; for (const c of Object.keys(e.liens)) if (c.split('|').includes(jid)) delete e.liens[c]; }
 
 /* ---------- calendrier : dimanches de septembre à mai, trêve des fêtes ---------- */
 function bergerTours(ids){
@@ -253,14 +273,14 @@ function partir(M, j, e){
   retirer(M, j.id, e); const o = L.length ? r.choix(L) : null; if (!o){ delete M.joueurs[j.id]; return 'un autre district'; }
   o.effectif.push(j.id); j.eq = o.id; j.attente = 0; j.num = 0; numeroter(M, o); return nomEquipe(M, o);
 }
-function retirer(M, jid, e){ e.effectif = e.effectif.filter(x => x !== jid); e.tit = e.tit.map(x => x === jid ? null : x); e.banc = e.banc.filter(x => x !== jid); verifierCompo(M, e.id); }
+function retirer(M, jid, e){ oublierLiens(e, jid); e.effectif = e.effectif.filter(x => x !== jid); e.tit = e.tit.map(x => x === jid ? null : x); e.banc = e.banc.filter(x => x !== jid); verifierCompo(M, e.id); }
 
 /* ---------- v190 : mutations (recrutement) : période normale avant la 1re journée, hors période jusqu'à fin janvier ; 6 mutés par saison dont 2 hors période ---------- */
 const MUT = {max:6, hors:2, effectifMax:25, effectifMin:14};
 function periodeMutations(M){ const S = semaine(M); if (!S) return 'fermee'; if (M.semaine === 0) return 'normale'; const d = new Date(S.date); return d.getUTCMonth() >= 7 || d.getUTCMonth() === 0 ? 'hors' : 'fermee'; }
 function compteurMutes(M){ const c = M.manager; if (!c.mutes || c.mutes.saison !== M.saison) c.mutes = {saison:M.saison, n:0, hors:0}; return c.mutes; }
 function interet(M, j, e){
-  const moi = M.equipes[equipeJoueur(M)], d = ordreDiv(e.div) - ordreDiv(moi.div), F = D().FORMATIONS[moi.form];
+  const moi = M.equipes[equipeJoueur(M)], d = ordreDiv(e.div) - ordreDiv(moi.div), F = D().formation(moi);
   let p = d > 0 ? 0.55 + 0.1 * Math.min(2, d - 1) : d === 0 ? 0.32 : 0.08;
   const places = moi.tit.map((id, s) => [F[s][0], id]).filter(([poste]) => poste === j.poste || MM().niveauA(j, poste) >= note(j) - 0.5);
   if (places.some(([poste, id]) => !id || MM().niveauA(j, poste) > MM().niveauA(M.joueurs[id], poste) + 0.3)) p += 0.15;   // il sera titulaire
@@ -301,7 +321,7 @@ function liberer(M, jid){
 function rapport(M, m){
   const id = equipeJoueur(M), adv = m.dom === id ? m.ext : m.dom, e = M.equipes[adv], em = equipeMatch(M, adv), moi = equipeMatch(M, id), C = D().CONSIGNES;
   const lib = (k) => { const c = C[k]; const v = e.T[k] || c.v[0][0]; return (c.v.find(x => x[0] === v) || c.v[0])[1]; };
-  const F = D().FORMATIONS[e.form], dang = em.tit.map((jid, s) => [jid, F[s][0]]).filter(([jid, p]) => jid && D().POSTES[p].ligne !== 'D' && p !== 'G')
+  const F = D().formation(e), dang = em.tit.map((jid, s) => [jid, F[s][0]]).filter(([jid, p]) => jid && D().POSTES[p].ligne !== 'D' && p !== 'G')
     .map(([jid, p]) => [jid, MM().note20(M.joueurs[jid], p)]).sort((a, b) => b[1] - a[1]).slice(0, 2).map(x => x[0]);
   const nA = MM().niveauEquipe(M, em), nM = MM().niveauEquipe(M, moi), absents = e.effectif.filter(x => !dispo(M, x)).length, conseils = [];
   if (e.T.bloc === 'haut') conseils.push('Ils défendent haut : des ballons dans leur dos peuvent faire mal (attaquant de profondeur, passes directes).');
@@ -349,6 +369,7 @@ function choisirClub(M, eqId, nom){
 function initClubJoueur(M, r){
   const c = M.clubs[M.manager.club], e = M.equipes[M.manager.equipe];
   if (!c.jeunes.length) for (let i = 0; i < 7; i++) c.jeunes.push(creerJeune(M, r, c, e).id);
+  initTactique(M, e);   // v191
   if (!c.fin){ const B = D().ECO.budget[e.div] || 6000; c.fin = {solde:Math.round(B * (0.25 + r() * 0.2) / 100) * 100, budget:B, rec:{}, dep:{}, journal:[]}; }
 }
 function creerJeune(M, r, c, e){
@@ -418,6 +439,7 @@ function apresMatchJoueur(M, m, res){
   for (const jid of eq.effectif){ const j = M.joueurs[jid]; if (!j) continue; const p = res.perf[jid];
     let v = (j.moral ?? 50) + (p ? (f > c ? MO.victoire : f === c ? MO.nul : MO.defaite) + (p.note - 6.3) * MO.note : MO.banc) + ((res.moral || {})[jid] || 0);
     j.moral = Math.round(borne(v, 10, 95)); }
+  apprendreTactique(M, eq, res, k);   // v191 : automatismes entre ceux qui ont joué ensemble, familiarité du plan de jeu
   for (const b of res.blessures || []) if (M.joueurs[b.id] && M.equipes[id].effectif.includes(b.id)) message(M, `Blessure : ${nomJ(M.joueurs[b.id])}`, `${b.nom}, environ ${b.jours} jours d'absence.`, 'bless');
   finances(M, m, k);
 }
@@ -485,7 +507,8 @@ function clubsLibres(M){ const div = M.equipes[M.manager.equipe] ? M.equipes[M.m
   const L = Object.values(M.equipes).filter(e => e.id !== M.manager.equipe && e.club !== M.manager.club && (e.div === div || e.div === sous));
   const r = hasard(melange(M.graine, 'libres', M.saison, M.semaine)); return L.sort(() => r() - 0.5).slice(0, 8).map(e => e.id); }
 function reprendre(M, eqId){
-  const e = M.equipes[eqId], c = M.clubs[e.club];
+  const e = M.equipes[eqId], c = M.clubs[e.club], av = M.equipes[M.manager.equipe];
+  if (av && av !== e){ delete av.liens; delete av.fams; }   // v191 : automatismes et plans de jeu restent à l'ancien club
   Object.assign(M.manager, {equipe:eqId, club:c.id, confiance:55, depuis:M.saison, limoge:false, raison:null});
   initClubJoueur(M, hasard(melange(M.graine, 'club', eqId))); objectifSaison(M);
   message(M, `Nouveau départ à ${c.nom}`, `Objectif du président : ${libObjectif(M.manager.objectif)}.`, 'club');
@@ -635,10 +658,11 @@ function charger(txt){
   const M = typeof txt === 'string' ? JSON.parse(txt) : txt;
   if (!M || !M.joueurs || !M.equipes || !(M.v >= 1 && M.v <= VERSION)) throw new Error('Fichier DM27 illisible ou d\'une version plus récente');
   for (const j of Object.values(M.joueurs)) if (typeof j.a === 'string') j.a = deLettres(j.a);
+  if (M.manager && M.equipes[M.manager.equipe]) initTactique(M, M.equipes[M.manager.equipe]);   // v191 : parties d'avant (automatismes de départ)
   return M;
 }
 
-root.DM = {COUPES, lancerCoupes, absent, rapport, candidats, recruter, liberer, periodeMutations, compteurMutes, MUT, qualifie, libTour, TRAVAIL_WE, nouveauMonde, choisirClub, clubsDeDepart, clubsLibres, reprendre, compoAuto, verifierCompo, equipeMatch, nomEquipe, note, dispo, nomJ, classement, pouleDe, rangDe,
+root.DM = {initTactique, apprendreTactique, COUPES, lancerCoupes, absent, rapport, candidats, recruter, liberer, periodeMutations, compteurMutes, MUT, qualifie, libTour, TRAVAIL_WE, nouveauMonde, choisirClub, clubsDeDepart, clubsLibres, reprendre, compoAuto, verifierCompo, equipeMatch, nomEquipe, note, dispo, nomJ, classement, pouleDe, rangDe,
   semaine, matchDuJoueur, preparerMatch, simulerMatch, terminerSemaine, appliquerMatch, equipeJoueur, libObjectif, jeunes, convoquerJeune, integrerJeune, renvoyerJeune, retourJeunes,
   serialiser, charger, ordreDiv, message, finDeSaison, AGE_SENIOR, tireursAuto, numeroter};
 })(typeof window !== 'undefined' ? window : globalThis);

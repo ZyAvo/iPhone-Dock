@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="mon-ecran-version" content="601bc3e2">
+<meta name="mon-ecran-version" content="fd5f1d48">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>DM27</title>
 <meta name="apple-mobile-web-app-title" content="DM27">
@@ -21,6 +21,8 @@ body{margin:0;font-size:14px}
 </style>
 <!-- v184 : District Manager 27, appli à part (même thème que QM27) -->
 <script src="themes.js?v=43571387"></script>
+<script>/* v191 : habillage « vestiaire » (sombre, imposé) par défaut ; « classique » = l'ancien thème, clair ou sombre */
+try{ if (localStorage.getItem('dm27:habillage') !== 'classique'){ document.documentElement.classList.add('vest'); document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0b1424'); } }catch(e){ document.documentElement.classList.add('vest'); }</script>
 <link rel="preload" href="polices/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="commun.css?v=5b436a95">
 <style>
@@ -239,6 +241,103 @@ table.cl td.p{color:var(--ink-faint)} table.cl tr.monte td:first-child{box-shado
 .vide{color:var(--ink-faint);text-align:center;padding:12px 0}
 .attr b{min-width:22px;text-align:right}
 .a1{color:var(--mauvais)} .a2{color:var(--moyen)} .a3{color:var(--ink)} .a4{color:var(--bon)}
+
+/* ---------- v191 : carte tactique (tous thèmes) ---------- */
+.chips.defile-chips{flex-wrap:wrap;overflow:visible}
+.tac-terrain{position:relative;margin:10px auto 0;aspect-ratio:68/96;max-width:520px;border-radius:12px;overflow:hidden;user-select:none;-webkit-user-select:none;
+  background:repeating-linear-gradient(180deg,#2d7a45 0 6.25%,#317f4a 6.25% 12.5%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08),0 10px 24px -16px rgba(0,0,0,.7)}
+.tac-terrain > svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.tac-terrain .lignes rect,.tac-terrain .lignes path,.tac-terrain .lignes ellipse{fill:none;stroke:rgba(255,255,255,.5);stroke-width:1.2;vector-effect:non-scaling-stroke}
+.tac-terrain .lignes .pt{fill:rgba(255,255,255,.6)}
+.tac-terrain .liens line{stroke-width:3;stroke-linecap:round;vector-effect:non-scaling-stroke;opacity:.9}
+.liens .fort{stroke:#5fe08a} .liens .moyen{stroke:#f2c14e} .liens .faible{stroke:#ff6b6b;stroke-dasharray:5 5}
+.tok{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:1px;width:20%;max-width:96px;z-index:2;touch-action:manipulation}
+.tok .rond{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:.74rem;color:#fff;border:2px solid rgba(255,255,255,.9);box-shadow:0 4px 10px -3px rgba(0,0,0,.7);transition:transform .15s}
+.tok .rond.G{background:#d9a520;color:#1d1503} .tok .rond.D{background:#2f9e5a} .tok .rond.M{background:#2f78c4} .tok .rond.A{background:#d63a74}
+.tok .nm{max-width:100%;padding:1px 5px;border-radius:5px;background:rgba(6,14,26,.8);color:#fff;font-size:.68rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tok .rl{max-width:100%;font-size:.58rem;font-weight:700;color:#ffe0ee;text-shadow:0 1px 2px rgba(0,0,0,.9);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:uppercase;letter-spacing:.03em}
+.tok.sel .rond{outline:3px solid #ff4f9a;outline-offset:2px;transform:scale(1.08)}
+.placer .tok:not(.sel) .rond{opacity:.85}
+.case{position:absolute;transform:translate(-50%,-50%);width:32px;height:32px;border-radius:50%;border:2px dashed rgba(255,255,255,.75);background:rgba(255,255,255,.1);color:#fff;font-size:.56rem;font-weight:800;z-index:1;animation:fondu .2s}
+.case:active{background:rgba(255,79,154,.5)}
+.tac-info{display:flex;align-items:center;gap:8px;margin-top:8px;padding:8px;border-radius:10px;background:var(--card-2);border:1px solid var(--line)}
+.tac-info .t{flex:1;min-width:0} .tac-info .t b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .tac-info .t span{font-size:.78rem;color:var(--ink-soft)}
+.tac-info .btn{min-height:36px;padding:0 12px}
+.tac-aide{margin:8px 0 0}
+.tac-leg{display:flex;gap:12px;flex-wrap:wrap;margin-top:6px} .tac-leg i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.tac-leg .fort{background:#5fe08a} .tac-leg .moyen{background:#f2c14e} .tac-leg .faible{background:#ff6b6b}
+.tac-j.off{opacity:.45} .tac-j .num{font-size:.7rem}
+.coh{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 3.4em;gap:10px;align-items:center;padding:5px 0;font-size:.84rem} .coh b{text-align:right}
+.coh .jauge i.bon{background:var(--bon)} .coh .jauge i.moyen{background:var(--moyen)} .coh .jauge i.mauvais{background:var(--mauvais)}
+.syn{margin-top:8px;display:flex;flex-direction:column} .syn > div{display:flex;gap:8px;font-size:.84rem;padding:6px 0;border-bottom:1px solid var(--line)} .syn > div:last-child{border-bottom:0}
+.syn i{font-style:normal;font-weight:800;width:1em;flex:none} .syn .plus i{color:var(--bon)} .syn .moins i{color:var(--mauvais)}
+.syn em{font-style:normal;font-size:.66rem;color:var(--ink-faint);text-transform:uppercase;letter-spacing:.05em;margin-left:4px;white-space:nowrap}
+details.carte > summary{list-style:none;cursor:pointer} details.carte > summary::-webkit-details-marker{display:none} details.carte > summary h2{margin:0} details[open].carte > summary h2{margin-bottom:10px}
+details.carte > summary h2::after{content:"▾";margin-left:6px;color:var(--ink-faint)}
+html.desk .cols.tac{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+/* v191 : bandeau du club (accueil) */
+.bandeau{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:18px;background:var(--card);border:1px solid var(--line)}
+.bandeau .club{display:flex;align-items:center;gap:12px;min-width:0} .bandeau .club > div{min-width:0}
+.bandeau h1{margin:0;font-size:1.25rem;letter-spacing:-.01em;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .bandeau .club span{font-size:.8rem;color:var(--ink-soft)}
+.tuiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.tuile{padding:7px 8px;border-radius:10px;background:var(--card-2);border:1px solid var(--line);min-width:0}
+.tuile span{display:block;font-size:.58rem;text-transform:uppercase;letter-spacing:.03em;color:var(--ink-soft);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tuile b{display:block;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ---------- v191 : habillage « vestiaire » : bleu nuit, en-têtes denses, accents magenta, notes en pastilles (toujours sombre) ---------- */
+html.vest:root:root{   /* (0,3,1) : passe devant le thème du jeu écrit par themes.js, y compris en sombre */
+  --base:#0b1424; --ink:#e9eef6; --ink-soft:#9fb2ca; --ink-faint:#6c809a;
+  --card:#111d31; --card-2:#172640; --line:rgba(150,180,225,.13); --head:rgba(12,22,38,.94);
+  --accent:#e8337f; --on-accent:#fff; --sheet-solid:#111d31; --rose:#ff5fa2; --cyan:#45c4ec;
+  --or:#f2c14e; --or-doux:rgba(232,51,127,.15); --bon:#43c26d; --moyen:#e8b43c; --mauvais:#ef5b5b;
+  color-scheme:dark;
+}
+html.vest body::after{display:none}   /* le fond à taches de KiosK */
+html.vest body{background:radial-gradient(900px 420px at 50% -160px, #1b3459 0%, rgba(11,20,36,0) 70%) no-repeat, var(--base)}
+html.vest header.qm{background:var(--head);border-bottom:1px solid rgba(232,51,127,.45)}
+html.vest .marque-dm,html.vest .marque-qm{color:var(--rose)}
+html.vest .titre b{text-transform:uppercase;letter-spacing:.04em;font-weight:800;font-size:.95rem}
+html.vest .carte,html.vest .bandeau{border-radius:10px;background:linear-gradient(180deg,#13213a,#0f1b2f);box-shadow:0 12px 30px -24px #000}
+html.vest .carte h2{color:var(--rose);font-weight:800;letter-spacing:.08em;font-size:.74rem;border-bottom:1px solid var(--line);padding-bottom:8px}
+html.vest .carte h2 a,html.vest .carte h2 button{color:var(--cyan)}
+html.vest .carte h2 .mut{color:var(--ink-soft);letter-spacing:.02em;text-transform:none;font-weight:600}
+html.vest .btn{border-radius:8px;background:linear-gradient(180deg,#f0478d,#d4246c);box-shadow:0 6px 16px -10px #e8337f;text-transform:uppercase;letter-spacing:.02em;font-size:.8rem;font-weight:800}
+html.vest .btn.sec{background:#1a2a45;border-color:rgba(150,180,225,.18);box-shadow:none;color:var(--ink)}
+html.vest .btn.or{background:var(--or);color:#1d1503}
+html.vest .chip{border-radius:7px;background:#16253d}
+html.vest .chip.on,html.vest .seg button.on{background:var(--accent);color:#fff}
+html.vest .seg{border-radius:9px;background:#0d1828}
+html.vest .seg button{border-radius:7px;text-transform:uppercase;letter-spacing:.03em;font-size:.74rem;font-weight:750}
+html.vest .el{border-bottom-color:rgba(150,180,225,.09)}
+html.vest button.el:active{background:rgba(232,51,127,.08)}
+html.vest .el.on{background:rgba(232,51,127,.14)}
+html.vest .poste{border:0;border-radius:5px;color:#fff;background:#3a4a63}
+html.vest .poste.G{background:#d9a520;color:#1d1503} html.vest .poste.D{background:#2f9e5a;color:#fff} html.vest .poste.M{background:#2f78c4;color:#fff} html.vest .poste.A{background:#d63a74;color:#fff}
+html.vest .note{border:0;border-radius:6px;color:#fff;background:#3a4a63}
+html.vest .note.n4{background:#2f9e5a;color:#fff} html.vest .note.n3{background:#6b8f37;color:#fff} html.vest .note.n2{background:#c0861d;color:#fff} html.vest .note.n1{background:#c2413f;color:#fff}
+html.vest .etat{border-radius:5px}
+html.vest table.cl th{color:var(--rose);border-bottom-color:rgba(232,51,127,.3)}
+html.vest table.cl tbody tr:nth-child(even) td{background:rgba(255,255,255,.018)}
+html.vest table.cl tr.moi td{background:rgba(232,51,127,.16)}
+html.vest .jauge{background:#0b1626} html.vest .jauge i{background:var(--accent)}
+html.vest .barre{background:#0b1626}
+html.vest .slot select,html.vest .sel,html.vest .champ{background:#0c1729;border-color:rgba(150,180,225,.18);border-radius:7px}
+html.vest .feuille{background:#101c30;border-top:2px solid var(--accent)}
+html.vest .fermer{background:#172640}
+html.vest nav.qm-nav{background:rgba(10,19,33,.97);border-top:1px solid rgba(150,180,225,.12)}
+html.vest nav.qm-nav button{text-transform:uppercase;letter-spacing:.04em;font-size:.6rem;font-weight:750}
+html.vest nav.qm-nav button.on{color:#fff;box-shadow:inset 0 3px 0 var(--accent)}
+html.vest nav.qm-nav button.on svg{color:var(--rose)}
+html.vest .horloge{color:var(--rose)}
+html.vest .panneau{border-color:var(--accent);box-shadow:0 0 0 1px rgba(232,51,127,.25)}
+html.vest .toast-qm{background:#1a2a45;color:#fff;border:1px solid var(--accent)}
+html.vest .tuile{background:#0d1828;border-radius:8px} html.vest .tuile span{color:var(--rose)}
+html.vest .bandeau{border-left:4px solid var(--accent)}
+html.vest .blason > img:not(.detoure){mix-blend-mode:normal;border-radius:22%}
+html.vest .tab-l i.ok{color:var(--bon)}
+html.vest #terrain{background:#245f3a}
+html.vest .tac-info{background:#0d1828}
+html.vest .etoiles{color:var(--or)}
 </style>
 </head>
 <body>
@@ -253,10 +352,10 @@ table.cl td.p{color:var(--ink-faint)} table.cl tr.monte td:first-child{box-shado
 <nav class="qm-nav" id="nav" hidden aria-label="Menus du jeu"><div class="in"></div></nav>
 <input type="file" id="fichier" accept=".json,application/json" hidden>
 <script src="synchro.js?v=848eea30"></script>
-<script src="dm27-donnees.js?v=b61dfd39"></script>
-<script src="dm27-match.js?v=43341b6e"></script>
-<script src="dm27.js?v=d9e8b856"></script>
-<script src="dm27-ui.js?v=e93b7b07"></script>
+<script src="dm27-donnees.js?v=effab26e"></script>
+<script src="dm27-match.js?v=fefa4718"></script>
+<script src="dm27.js?v=f6b71725"></script>
+<script src="dm27-ui.js?v=0f518892"></script>
 <script src="commun.js?v=fc411b5f"></script>
 </body>
 </html>

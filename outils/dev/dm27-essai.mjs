@@ -1,9 +1,10 @@
-// mon-ecran-version: 6e6910f4
+// mon-ecran-version: c1ac61fa
 // DM27 : banc d'essai du moteur. Usage : node outils/dev/dm27-essai.mjs [matchs par division] [saisons] [options]
 // options : --sans-divisions, --rapide (cale le moteur rapide sur le moteur détaillé et affiche les paramètres), --systemes (matrice des systèmes),
 //           --consignes (effet des consignes), --graine=N
 //           v188 : --pas (pas à pas avec film = jouer), --horsjeu (hors-jeu contre le piège), --roles (chaque rôle contre le rôle par défaut),
 //           --cpa (routines de coups de pied arrêtés et marquage), --causerie (effet des quatre tons), --ombre (marquage individuel)
+//           v191 : --synergies (duos, équilibre et consignes des équipes de l'ordinateur ; équipe sans automatismes contre la même neutre)
 // Joue des matchs au moteur détaillé dans chaque division et compare les moyennes aux cibles (foot amateur du Tarn :
 // D1 ≈ 3,5 buts par match, D4 nettement plus, R3 un peu moins ; voir LISEZ-MOI-dev, section v184), puis des saisons complètes.
 import { readFileSync } from 'node:fs';
@@ -84,6 +85,19 @@ if (opt('systemes')){
       b.id = 'ref'; const X = DMM.jouer(DMM.creerMatch(M, a, b, DMM.melange(graine, 's', f, i), {texte:false, neutre:true}));
       bp += X.score[0]; bc += X.score[1]; if (X.score[0] > X.score[1]) v++; else if (X.score[0] === X.score[1]) n++; else p++; }
     console.log(`  ${f.padEnd(8)} ${pc(v, N)} / ${pc(n, N)} / ${pc(p, N)} · ${(bp / N).toFixed(2)}-${(bc / N).toFixed(2)}`); }
+}
+/* v191 : synergies des équipes de l'ordinateur, puis une équipe sans automatismes (recrues) ni familiarité contre la même équipe neutre */
+if (opt('synergies')){
+  const L = Object.values(M.equipes).filter(e => !e.hors).map(e => DMM.synergies(DM.equipeMatch(M, e.id))), cnt = {};
+  for (const S of L) for (const x of [...S.duos, ...S.eq, ...S.cons]) cnt[x.txt] = (cnt[x.txt] || 0) + 1;
+  console.log(`\nSynergies de l'ordinateur (${L.length} équipes) : attaque ${moy(L.map(S => S.att)).toFixed(2)} · défense ${moy(L.map(S => S.def)).toFixed(2)} · passes ${moy(L.map(S => S.pas)).toFixed(3)} (logit) · défense ×${moy(L.map(S => S.defF)).toFixed(3)}`);
+  console.log(Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([t, n]) => `  ${String(n).padStart(3)}  ${t}`).join('\n'));
+  const Lm = tous.filter(m => m.poule === 'D1-U'), N = Math.max(60, nbM);
+  for (const [lib, liens, fam] of [['sans automatismes', 0, 0.95], ['système tout neuf', 11, 0.45], ['groupe soudé (40 matchs)', 40, 1]]){ let g = 0, n = 0, bp = 0, bc = 0;
+    for (let i = 0; i < N; i++){ const m = Lm[i % Lm.length], a = DM.equipeMatch(M, m.dom), b = DM.equipeMatch(M, m.dom); b.id = 'ref';
+      a.liens = {}; for (const x of a.tit) for (const y of a.tit) if (x && y && x < y) a.liens[DMM.cleLien(x, y)] = liens; a.fams = [{p:DMM.planDe(a), f:fam}];
+      const X = DMM.jouer(DMM.creerMatch(M, a, b, DMM.melange(graine, 'syn', lib, i), {texte:false, neutre:true})); bp += X.score[0]; bc += X.score[1]; if (X.score[0] > X.score[1]) g++; else if (X.score[0] === X.score[1]) n++; }
+    console.log(`  ${lib.padEnd(26)} ${pc(g, N)} gagnés, ${pc(n, N)} nuls · ${(bp / N).toFixed(2)}-${(bc / N).toFixed(2)}`); }
 }
 if (opt('consignes')){
   const L = tous.filter(m => m.poule === 'D1-U'), N = Math.max(60, nbM), C = DMD.CONSIGNES;

@@ -1,4 +1,4 @@
-// mon-ecran-version: e93b7b07
+// mon-ecran-version: 0f518892
 /* DM27 (v184, v188) — écrans du prototype : parties (3 emplacements, IndexedDB, synchro chiffrée comme QM27), accueil, match (v188 : direct
    en 2D joué pas à pas, contrôle en match, causerie ; puis résumé), effectif et fiche joueur, tactique (système, consignes, composition, tireurs), compétition (classements, résultats,
    calendrier, palmarès), club (président, finances, jeunes, réglages, sauvegardes). Visuels de QM27 (thème Grimoire), sans scènes. */
@@ -208,7 +208,10 @@ function vueAccueil(){
   } else if (S) prochain = `<div class="carte"><h2>Semaine du ${fmtDate(S.date)}</h2><p class="mut">Pas de match pour ton équipe cette semaine.</p><button class="btn plein" data-act="continuer">Semaine suivante</button></div>`;
   const conf = mgr.confiance, dern = dernierMatch();
   const msgs = M.boite.slice(0, 5);
-  return `<div class="cols"><div>${prochain}
+  /* v191 : bandeau du club */
+  const ban = `<div class="bandeau"><div class="club">${blasonEq(e.id, 'g')}<div><h1>${esc(nomEq(e.id))}</h1><span>${divNom(e.div)}${e.poule === 'U' ? '' : ' · poule ' + e.poule} · ${esc(mgr.nom)}</span></div></div>
+    <div class="tuiles"><div class="tuile"><span>Classement</span><b>${L.j ? rg + (rg === 1 ? 'er' : 'e') : '–'}</b></div><div class="tuile"><span>Points</span><b>${L.pts}</b></div><div class="tuile"><span>Forme</span><b>${formeHTML(e.forme) || '–'}</b></div><div class="tuile"><span>Confiance</span><b>${conf} %</b></div></div></div>`;
+  return `${ban}<div class="cols"><div>${prochain}
     ${dern ? `<div class="carte"><h2>Dernier résultat</h2>${ligneResultat(dern)}</div>` : ''}
     <div class="carte"><h2>Classement <button data-act="vue" data-v="competition">Voir</button></h2><div class="ligne"><b style="font-size:1.6rem">${L.j ? rg + (rg === 1 ? 'er' : 'e') : '–'}</b><span class="mut">sur ${M.poules[cle].length} · ${L.pts} pts · ${L.j} joués · ${L.bp}-${L.bc}</span></div></div></div>
     <div><div class="carte"><h2>Président</h2><p style="margin:0 0 6px">Objectif : <b>${esc(DM.libObjectif(mgr.objectif))}</b></p><div class="jauge"><i style="width:${conf}%;background:${conf < 25 ? 'var(--mauvais)' : conf < 50 ? 'var(--moyen)' : 'var(--bon)'}"></i></div><p class="petit mut" style="margin:6px 0 0">Confiance ${conf} %${conf < 25 ? ' : ta place est menacée' : ''}</p></div>
@@ -301,7 +304,8 @@ function peindre(cv, c, o){
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)){ cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.height = H + 'px'; }
   const g = cv.getContext('2d'), sx = W / 105, sy = H / 68, X_ = x => x * sx, Y_ = y => y * sy;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  for (let i = 0; i < 12; i++){ g.fillStyle = i % 2 ? '#3d8b47' : '#45964f'; g.fillRect(i * W / 12, 0, W / 12 + 1, H); }
+  const vest = document.documentElement.classList.contains('vest');   // v191 : pelouse plus sombre avec l'habillage vestiaire
+  for (let i = 0; i < 12; i++){ g.fillStyle = i % 2 ? (vest ? '#27693f' : '#3d8b47') : (vest ? '#2c7346' : '#45964f'); g.fillRect(i * W / 12, 0, W / 12 + 1, H); }
   g.strokeStyle = 'rgba(255,255,255,.78)'; g.lineWidth = Math.max(1, W / 360);
   g.strokeRect(X_(0.5), Y_(0.5), X_(104), Y_(67)); g.beginPath(); g.moveTo(X_(52.5), Y_(0.5)); g.lineTo(X_(52.5), Y_(67.5)); g.stroke();
   g.beginPath(); g.ellipse(X_(52.5), Y_(34), X_(9.15), Y_(9.15), 0, 0, 7); g.stroke();
@@ -410,7 +414,7 @@ function feuilleConsignes(){
   const L = U.live, k = L.k, e = X.e[k]; if (!L.pause) L.pause = {type:'manuel'}; majPanneau(); majControles();
   const sel = (cle, c) => `<label>${c.nom}<select class="sel" data-chg="consLive" data-k="${cle}">${c.v.map(([v, l]) => `<option value="${v}" ${(e.T[cle] || c.v[0][0]) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`;
   feuille(`<div class="tete"><div class="t"><h3>Consignes en match</h3><span class="mut petit">Elles s'appliquent dès la reprise</span></div><button class="fermer" data-act="fermer">✕</button></div>
-    <h4 style="margin:4px 0 6px">Système</h4><div class="seg defile">${Object.keys(D.FORMATIONS).map(f => `<button class="${f === e.form ? 'on' : ''}" data-act="systemeLive" data-f="${f}">${f}</button>`).join('')}</div>
+    <h4 style="margin:4px 0 6px">Système</h4><div class="seg defile">${Object.keys(D.FORMATIONS).concat(e.grille ? ['Perso'] : []).map(f => `<button class="${f === e.form ? 'on' : ''}" data-act="systemeLive" data-f="${f}">${f}</button>`).join('')}</div>
     <h4 style="margin:12px 0 6px">Équipe</h4><div class="grille2">${Object.entries(D.CONSIGNES).filter(([, c]) => !c.cpa).map(([cl, c]) => sel(cl, c)).join('')}</div>
     <h4 style="margin:12px 0 6px">Coups de pied arrêtés</h4><div class="grille2">${Object.entries(D.CONSIGNES).filter(([, c]) => c.cpa).map(([cl, c]) => sel(cl, c)).join('')}</div>
     <h4 style="margin:12px 0 6px">Rôles</h4>${X.sur[k].map((o, s) => { const R = D.ROLES[o.poste] || []; if (!o.id || R.length < 2) return ''; return `<div class="slot"><span class="poste ${ligneDe(o.poste)}">${o.poste}</span><span style="flex:1;min-width:0;font-size:.86rem">${esc(court(M.joueurs[o.id]))}</span><select class="sel" style="flex:1.3" data-chg="roleLive" data-s="${s}">${R.map(r => `<option value="${r[0]}" ${o.rid === r[0] ? 'selected' : ''}>${r[1]}</option>`).join('')}</select></div>`; }).join('')}
@@ -457,7 +461,7 @@ function voirMatch(id){
 /* ---------- effectif et fiche joueur ---------- */
 const ORDRE_P = Object.keys(D.POSTES);
 function vueEffectif(){
-  const e = moiE(), F = D.FORMATIONS[e.form], tit = new Set(e.tit), banc = new Set(e.banc);
+  const e = moiE(), F = D.formation(e), tit = new Set(e.tit), banc = new Set(e.banc);
   const L = e.effectif.map(id => M.joueurs[id]).filter(Boolean).sort((a, b) => ORDRE_P.indexOf(a.poste) - ORDRE_P.indexOf(b.poste) || DM.note(b) - DM.note(a));
   return `<div class="carte"><h2>Effectif <span class="mut">${L.length} joueurs</span></h2><div class="liste">${L.map(j => {
     const st = j.bless ? `<span class="etat bl" title="${esc(j.bless.nom)}">✚ ${Math.ceil(j.bless.jours / 7)} sem.</span>` : j.susp ? `<span class="etat su">S ${j.susp.n}</span>` : DM.absent(M, j) ? `<span class="etat su" title="${esc(j.abs.r)}">Abs.</span>` : j.jeune ? '<span class="etat je">J</span>' : j.reclame ? '<span class="etat bl" title="Il réclame du temps de jeu">Râle</span>' : '';
@@ -483,32 +487,93 @@ function ficheJoueur(id){
 }
 
 /* ---------- tactique ---------- */
+/* v191 : carte tactique. Le terrain est vu de haut, on attaque vers le haut ; chaque place est une case de la grille (DMD.CASES).
+   Mode « joueurs » : touche une place puis une autre (ou un joueur du banc) pour échanger ; touche deux fois pour le rôle.
+   Mode « placer » : touche une place puis une case libre pour la déplacer (le système devient « Perso »). */
+const TAC = {sel:null, mode:'joueurs'};
+const RANG_G = {G:90.5, D:74.5, DM:60, M:45.5, AM:31, ST:16.5}, COL_G = {L:11, CL:30, C:50, CR:70, R:89}, COL_ST = {CL:34, C:50, CR:66};
+const posCase = c => { if (c === 'G') return [50, RANG_G.G]; const [l, col] = c.split('-'); return [(l === 'ST' ? COL_ST : COL_G)[col], RANG_G[l]]; };
+const TERRAIN_SVG = `<svg class="lignes" viewBox="0 0 68 105" preserveAspectRatio="none" aria-hidden="true"><rect x="1" y="1" width="66" height="103"/><path d="M1 52.5H67"/><ellipse cx="34" cy="52.5" rx="9.15" ry="9.15"/>
+  <rect x="13.85" y="1" width="40.3" height="16.5"/><rect x="24.85" y="1" width="18.3" height="5.5"/><rect x="13.85" y="87.5" width="40.3" height="16.5"/><rect x="24.85" y="98.5" width="18.3" height="5.5"/><circle cx="34" cy="52.5" r=".6" class="pt"/><circle cx="34" cy="11" r=".5" class="pt"/><circle cx="34" cy="94" r=".5" class="pt"/></svg>`;
+const noteCl = v => v >= 13 ? 'n4' : v >= 10.5 ? 'n3' : v >= 8.5 ? 'n2' : 'n1';
+const nomsPlaces = (e, L) => L.map(i => e.tit[i] ? court(M.joueurs[e.tit[i]]) : '?').join(' et ');
+function texteSyn(e, x){ return x.txt.replace('{a}', nomsPlaces(e, x.a || [x.i])).replace('{b}', nomsPlaces(e, x.b || [x.j])); }
 function vueTactique(){
-  const e = moiE(), F = D.FORMATIONS[e.form], NA = DMM.niveauA;
-  DM.verifierCompo(M, e.id);
-  const dispo = e.effectif.filter(id => DM.dispo(M, id)).map(id => M.joueurs[id]);
+  const e = moiE(), NA = DMM.niveauA;
+  DM.verifierCompo(M, e.id); DM.initTactique(M, e);
+  const F = D.formation(e), C = D.cellules(e), em = DM.equipeMatch(M, e.id), S = DMM.synergies(em), niv = DMM.niveauEquipe(M, em), sel = TAC.sel, placer = TAC.mode === 'placer';
+  const pris = new Set(C), selPoste = sel != null && F[sel] ? F[sel][0] : null;
+  /* liens d'automatismes entre voisins */
+  const liens = placer ? '' : S.liens.map(([i, j, v]) => { const [x1, y1] = posCase(C[i]), [x2, y2] = posCase(C[j]); return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${v >= 0.72 ? "fort" : v >= 0.5 ? "moyen" : "faible"}"/>`; }).join('');
+  const jetons = C.map((c, i) => { const [x, y] = posCase(c), id = e.tit[i], j = id && M.joueurs[id], p = F[i][0], R = DMM.roleDe(p, (e.roles || [])[i]), v = j ? NA(j, p) : 0;
+    return `<button class="tok${sel === i ? ' sel' : ''}" style="left:${x}%;top:${y}%" data-act="tacSlot" data-i="${i}" aria-label="${esc(D.POSTES[p].nom)} : ${j ? esc(nomJ(j)) : 'place vide'}">
+      <span class="rond ${ligneDe(p)}">${j ? v.toFixed(1) : '?'}</span><span class="nm">${j ? esc(j.n) : 'Vide'}</span><span class="rl">${R ? esc(roleCourt(R)) : p}</span></button>`; }).join('');
+  const cases = placer && sel != null && sel > 0 ? D.CASES.filter(c => c !== 'G' && !pris.has(c)).map(c => { const [x, y] = posCase(c); return `<button class="case" style="left:${x}%;top:${y}%" data-act="tacCase" data-c="${c}" aria-label="Déplacer ici (${D.posteCase(c)})">${D.posteCase(c)}</button>`; }).join('') : '';
+  /* bandeau de la place choisie */
+  let info = `<p class="petit mut tac-aide">${placer ? 'Touche une place, puis une case libre pour la déplacer. Le gardien reste dans les buts.' : 'Touche un joueur puis un autre (ou un remplaçant) pour les échanger. Touche-le deux fois pour son rôle et ses consignes.'}</p>`;
+  if (sel != null && F[sel]){ const id = e.tit[sel], j = id && M.joueurs[id], R = DMM.roleDe(F[sel][0], (e.roles || [])[sel]);
+    info = `<div class="tac-info"><span class="poste ${ligneDe(F[sel][0])}">${F[sel][0]}</span><div class="t"><b>${j ? esc(nomJ(j)) : 'Place vide'}</b><span>${R ? esc(R[1]) : ''}${j ? ` · ${NA(j, F[sel][0]).toFixed(1)} à ce poste` : ''}</span></div>
+      <button class="btn sec" data-act="role" data-i="${sel}">Rôle</button><button class="fermer" data-act="tacSlot" data-i="-1" aria-label="Annuler">✕</button></div>`; }
+  /* banc et réserve */
+  const autres = e.effectif.filter(id => !e.tit.includes(id)).map(id => M.joueurs[id]).filter(Boolean)
+    .sort((a, b) => ((e.banc.indexOf(a.id) + 1 || 99) - (e.banc.indexOf(b.id) + 1 || 99)) || (DM.dispo(M, b.id) - DM.dispo(M, a.id)) || (selPoste ? NA(b, selPoste) - NA(a, selPoste) : DM.note(b) - DM.note(a)));
+  const ligneJ = j => { const ok = DM.dispo(M, j.id), b = e.banc.indexOf(j.id), v = selPoste ? NA(j, selPoste) : DM.note(j);
+    const st = j.bless ? `<span class="etat bl">✚</span>` : j.susp && j.susp.n > 0 ? `<span class="etat su">S</span>` : DM.absent(M, j) ? `<span class="etat su">Abs.</span>` : '';
+    return `<button class="el tac-j${ok ? '' : ' off'}" data-act="tacJoueur" data-j="${j.id}"${ok ? '' : ' aria-disabled="true"'}><span class="num">${b >= 0 ? 'R' + (b + 1) : ''}</span><span class="poste ${ligneDe(j.poste)}">${j.poste}</span><div class="t"><b>${esc(nomJ(j))}</b><span>${j.age} ans · énergie ${Math.round(j.energie ?? 100)} %</span></div>${st}<span class="note ${noteCl(v)}">${v.toFixed(1)}</span></button>`; };
+  const presets = Object.keys(D.FORMATIONS).concat(e.grille ? ['Perso'] : []);
+  return `<div class="cols tac"><div>
+    <div class="carte"><h2>Système <span class="mut">niveau ${niv.toFixed(1)}</span></h2><div class="chips defile-chips">${presets.map(f => `<button class="chip${f === e.form ? ' on' : ''}" data-act="formation" data-f="${f}">${f}</button>`).join('')}</div>
+      <div class="seg" style="margin-top:10px"><button class="${placer ? '' : 'on'}" data-act="tacMode" data-m="joueurs">Joueurs</button><button class="${placer ? 'on' : ''}" data-act="tacMode" data-m="placer">Déplacer les places</button></div>
+      <div class="tac-terrain${placer ? ' placer' : ''}">${TERRAIN_SVG}<svg class="liens" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${liens}</svg>${cases}${jetons}</div>
+      ${info}
+      ${placer ? '' : `<div class="tac-leg petit mut"><span><i class="fort"></i>automatismes solides</span><span><i class="moyen"></i>moyens</span><span><i class="faible"></i>à construire</span></div>`}
+      <div class="btns" style="margin-top:8px"><button class="btn sec" data-act="compoAuto">Composition auto</button></div></div>
+    <div class="carte"><h2>Banc et réserve <span class="mut">${selPoste ? 'niveau au poste ' + selPoste : 'note au poste habituel'}</span></h2><div class="liste">${autres.map(ligneJ).join('') || '<p class="vide">Personne</p>'}</div>
+      <p class="petit mut" style="margin:8px 0 0">R1 à R3 : remplaçants (remplacements libres). ${sel != null ? 'Touche un joueur pour le mettre à la place choisie.' : 'Choisis d\'abord une place sur le terrain pour y faire entrer quelqu\'un.'}</p></div>
+  </div><div>${carteCoherence(e, S)}
+  ${[['Consignes d\'équipe', false], ['Coups de pied arrêtés', true]].map(([t, cpa]) => `<div class="carte"><h2>${t}</h2><div class="grille2">${Object.entries(D.CONSIGNES).filter(([, c]) => !!c.cpa === cpa).map(([k, c]) => `<label>${c.nom}<select class="sel" data-chg="consigne" data-k="${k}">${c.v.map(([v, l]) => `<option value="${v}" ${(e.T[k] || c.v[0][0]) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`).join('')}</div></div>`).join('')}
+  <div class="carte"><h2>Tireurs et capitaine</h2><div class="grille2">${[['pen', 'Penaltys'], ['cf', 'Coups francs'], ['corner', 'Corners'], ['cap', 'Capitaine']].map(([k, l]) => { const cur = k === 'cap' ? e.cap : (e.tireurs || {})[k];
+    return `<label>${l}<select class="sel" data-chg="tireur" data-k="${k}">${e.tit.filter(Boolean).map(id => M.joueurs[id]).map(j => `<option value="${j.id}" ${j.id === cur ? 'selected' : ''}>${esc(court(j))}</option>`).join('')}</select></label>`; }).join('')}</div></div>
+  ${listeCompo(e)}</div></div>`;
+}
+/* la composition en liste (accessibilité, choix précis) */
+function listeCompo(e){
+  const F = D.formation(e), NA = DMM.niveauA, dispo = e.effectif.filter(id => DM.dispo(M, id)).map(id => M.joueurs[id]);
   const opts = (poste, sel, vide) => (vide ? `<option value="">—</option>` : '') + dispo.slice().sort((a, b) => NA(b, poste) - NA(a, poste)).map(j => `<option value="${j.id}" ${j.id === sel ? 'selected' : ''}>${esc(court(j))} · ${j.poste} · ${NA(j, poste).toFixed(1)}</option>`).join('');
-  const niv = DMM.niveauEquipe(M, DM.equipeMatch(M, e.id));
-  return `<div class="carte"><h2>Système <span class="mut">niveau ${niv.toFixed(1)}</span></h2><div class="seg defile">${Object.keys(D.FORMATIONS).map(f => `<button class="${f === e.form ? 'on' : ''}" data-act="formation" data-f="${f}">${f}</button>`).join('')}</div></div>
-  <div class="cols"><div><div class="carte"><h2>Composition <button data-act="compoAuto">Composition auto</button></h2>
+  return `<details class="carte"><summary><h2 style="display:inline">Composition en liste</h2></summary>
     ${F.map((f, i) => { const R = DMM.roleDe(f[0], (e.roles || [])[i]), ci = (e.ci || {})[e.tit[i]] || {}, mq = (ci.tir || ci.dri || ci.ombre) ? ' •' : '';
       return `<div class="slot"><span class="poste ${ligneDe(f[0])}">${f[0]}</span><select data-chg="tit" data-i="${i}" aria-label="${D.POSTES[f[0]].nom}">${opts(f[0], e.tit[i], !e.tit[i])}</select><button class="chip role" data-act="role" data-i="${i}" title="Rôle et consignes individuelles">${R ? esc(roleCourt(R)) : '—'}${mq}</button></div>`; }).join('')}
-    <h4 style="margin:12px 0 4px">Remplaçants (remplacements libres)</h4>
-    ${[0, 1, 2].map(i => `<div class="slot"><span class="poste">R${i + 1}</span><select data-chg="banc" data-i="${i}" aria-label="Remplaçant ${i + 1}">${opts(M.joueurs[e.banc[i]] ? M.joueurs[e.banc[i]].poste : 'MC', e.banc[i], true)}</select></div>`).join('')}
-    <p class="petit mut" style="margin:8px 0 0">Touche le rôle d'une place pour le changer et donner des consignes individuelles. Pendant le match, tu fais tes changements toi-même ou tu les laisses à l'adjoint.</p></div></div>
-  <div>${[['Consignes d\'équipe', false], ['Coups de pied arrêtés', true]].map(([t, cpa]) => `<div class="carte"><h2>${t}</h2><div class="grille2">${Object.entries(D.CONSIGNES).filter(([, c]) => !!c.cpa === cpa).map(([k, c]) => `<label>${c.nom}<select class="sel" data-chg="consigne" data-k="${k}">${c.v.map(([v, l]) => `<option value="${v}" ${(e.T[k] || c.v[0][0]) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`).join('')}</div></div>`).join('')}
-  <div class="carte"><h2>Tireurs et capitaine</h2><div class="grille2">${[['pen', 'Penaltys'], ['cf', 'Coups francs'], ['corner', 'Corners'], ['cap', 'Capitaine']].map(([k, l]) => { const cur = k === 'cap' ? e.cap : (e.tireurs || {})[k];
-    return `<label>${l}<select class="sel" data-chg="tireur" data-k="${k}">${e.tit.filter(Boolean).map(id => M.joueurs[id]).map(j => `<option value="${j.id}" ${j.id === cur ? 'selected' : ''}>${esc(court(j))}</option>`).join('')}</select></label>`; }).join('')}</div></div></div></div>`;
+    <h4 style="margin:12px 0 4px">Remplaçants</h4>
+    ${[0, 1, 2].map(i => `<div class="slot"><span class="poste">R${i + 1}</span><select data-chg="banc" data-i="${i}" aria-label="Remplaçant ${i + 1}">${opts(M.joueurs[e.banc[i]] ? M.joueurs[e.banc[i]].poste : 'MC', e.banc[i], true)}</select></div>`).join('')}</details>`;
 }
+/* v191 : cohérence tactique (automatismes, familiarité, duos, consignes) */
+function carteCoherence(e, S){
+  const pc = v => Math.round(v * 100) + ' %', jg = (t, v, txt, cl) => `<div class="coh"><span>${t}</span><div class="jauge"><i class="${cl}" style="width:${Math.round(borne01(v) * 100)}%"></i></div><b>${txt}</b></div>`;
+  const tot = (L, c) => L.reduce((s, x) => s + x[c], 0), pts = L => { const v = tot(L, 'att') + tot(L, 'def'); return (v > 0 ? '+' : '') + String(Math.round(v * 10) / 10).replace('.', ','); };
+  const cl = v => v >= 0.72 ? "bon" : v >= 0.5 ? "moyen" : "mauvais";
+  /* une ligne par paire (duos) ou par joueur (consignes) : le texte reste au singulier ; le duo ne compte qu'une fois dans le total */
+  const lignes = [...S.duos.flatMap(x => (x.paires || [[x.i, x.j]]).map(([i, j]) => ({...x, a:[i], b:[j]}))), ...S.eq, ...S.cons.flatMap(x => (x.a || [x.i]).map(i => ({...x, a:[i]})))]
+    .map(x => ({v:x.att + x.def, t:texteSyn(e, x), k:x.att && x.def ? 'jeu' : x.att ? 'attaque' : 'défense'})).sort((a, b) => b.v - a.v);
+  const nouv = e.tit.filter(Boolean).filter(id => e.tit.filter(Boolean).some(o => o !== id && (e.liens || {})[DMM.cleLien(id, o)] > 0) === false);
+  return `<div class="carte"><h2>Cohérence tactique</h2>
+    ${jg('Automatismes', S.auto, pc(S.auto), cl(S.auto))}${jg('Familiarité', S.fam, pc(S.fam), cl(S.fam))}
+    ${jg('Duos et équilibre', 0.5 + (tot(S.duos, 'att') + tot(S.duos, 'def') + tot(S.eq, 'att') + tot(S.eq, 'def')) / 8, pts([...S.duos, ...S.eq]), (tot(S.duos, 'att') + tot(S.duos, 'def') + tot(S.eq, 'att') + tot(S.eq, 'def')) >= 0 ? 'bon' : 'mauvais')}
+    ${jg('Rôles et consignes', 0.5 + (tot(S.cons, 'att') + tot(S.cons, 'def')) / 6, pts(S.cons), (tot(S.cons, 'att') + tot(S.cons, 'def')) >= 0 ? 'bon' : 'mauvais')}
+    ${lignes.length ? `<div class="syn">${lignes.map(x => `<div class="${x.v >= 0 ? 'plus' : 'moins'}"><i>${x.v >= 0 ? '✓' : '✗'}</i><span>${esc(x.t)} <em>${x.k}</em></span></div>`).join('')}</div>` : '<p class="vide">Aucun duo marquant : essaie des rôles complémentaires.</p>'}
+    ${nouv.length ? `<p class="petit" style="margin:8px 0 0;color:var(--moyen)">Sans automatismes : ${esc(nouv.map(id => court(M.joueurs[id])).join(', '))}. Ils en gagnent à chaque match joué ensemble.</p>` : ''}
+    <p class="petit mut" style="margin:8px 0 0">Les automatismes viennent des matchs joués ensemble. La familiarité baisse quand tu changes de système ou de rôles, puis remonte match après match. Duos, équilibre et consignes changent un peu la réussite des passes et la solidité défensive.</p></div>`;
+}
+const borne01 = v => Math.max(0, Math.min(1, v));
 
 const ROLE_COURT = {classique:'Classique', relanceur:'Relanceur', axial:'Axial', stoppeur:'Stoppeur', polyvalent:'Polyvalent', defensif:'Défensif', offensif:'Offensif', sentinelle:'Sentinelle',
   recuperateur:'Récupérateur', meneur_recule:'Meneur rec.', relayeur:'Relayeur', projection:'Projection', couloir:'Couloir', interieur:'Intérieur', meneur:'Meneur', soutien:'Soutien',
-  debordeur:'Débordeur', renard:'Renard', pivot:'Pivot', profondeur:'Profondeur'};
+  debordeur:'Débordeur', renard:'Renard', pivot:'Pivot', profondeur:'Profondeur',
+  libero:'Libéro', couverture:'Couverture', inverse:'Lat. intérieur', piston:'Piston', demi:'Demi-déf.', box:'Box-to-box', mezzala:'Mezzala', meneur_excentre:'Meneur exc.', ombre:'Att. de l\'ombre', presseur:'Presseur', excentre:'Excentré', faux9:'Faux 9'};   // v191
 const roleCourt = R => ROLE_COURT[R[0]] || R[1];
 /* v188 : rôle d'une place du système et consignes individuelles du joueur qui l'occupe */
 function rendreGarde(){ const y = window.scrollY; rendre(); window.scrollTo(0, y); }
 function feuilleRole(i){
-  const e = moiE(), F = D.FORMATIONS[e.form], poste = F[i][0], R = D.ROLES[poste] || [], cur = DMM.roleDe(poste, (e.roles || [])[i]), id = e.tit[i], j = id && M.joueurs[id], ci = (e.ci || {})[id] || {};
+  const e = moiE(), F = D.formation(e), poste = F[i][0], R = D.ROLES[poste] || [], cur = DMM.roleDe(poste, (e.roles || [])[i]), id = e.tit[i], j = id && M.joueurs[id], ci = (e.ci || {})[id] || {};
   const conv = r => j ? r[4].reduce((s, k) => s + DMM.at(j, k), 0) / r[4].length : 0;
   const peutOmbre = ['D', 'M'].includes(ligneDe(poste)) && poste !== 'MOC' && poste !== 'MG' && poste !== 'MD';
   feuille(`<div class="tete"><span class="poste ${ligneDe(poste)}">${poste}</span><div class="t"><h3>${j ? esc(nomJ(j)) : 'Place vide'}</h3><span class="mut petit">${D.POSTES[poste].nom} · place ${i + 1}</span></div><button class="fermer" data-act="fermer">✕</button></div>
@@ -605,7 +670,7 @@ function vueClub(){
       <p class="petit mut" style="margin:8px 0 0">Recettes ${eur(somme(F.rec))} · dépenses ${eur(somme(F.dep))} cette saison. Prototype : buvette, arbitrage, déplacements, licences, mairie et sponsors ; le reste viendra avec l'économie complète.</p></div>
     <div class="carte"><h2>Jeunes du club <span class="mut">U16 à U19</span></h2>${J.length ? `<div class="liste">${J.map(j => `<button class="el" data-act="joueur" data-j="${j.id}"><span class="poste ${ligneDe(j.poste)}">${j.poste}</span><div class="t"><b>${esc(nomJ(j))}</b><span>${j.age} ans · ${DM.note(j).toFixed(1)} · potentiel <span class="etoiles">${etoiles(j.cache.pot)}</span></span></div>${e.effectif.includes(j.id) ? '<span class="etat je">convoqué</span>' : ''}</button>`).join('')}</div>` : '<p class="vide">Aucun jeune</p>'}
       <p class="petit mut" style="margin:8px 0 0">Touche un jeune pour le convoquer un match ou l'intégrer aux seniors (dès ${DM.AGE_SENIOR} ans dans ce prototype).</p></div></div>
-    <div>${carteMutations()}<div class="carte"><h2>Réglages</h2><div class="grille2"><label>Apparence<select class="sel" data-chg="mode">${[['auto', 'Automatique'], ['clair', 'Clair'], ['sombre', 'Sombre']].map(([v, l]) => `<option value="${v}" ${(window.Themes && Themes.modeJeu ? Themes.modeJeu() : 'auto') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    <div>${carteMutations()}<div class="carte"><h2>Réglages</h2><div class="grille2"><label>Apparence<select class="sel" data-chg="mode">${[['vest', 'Vestiaire (sombre)'], ['auto', 'Classique automatique'], ['clair', 'Classique clair'], ['sombre', 'Classique sombre']].map(([v, l]) => `<option value="${v}" ${(document.documentElement.classList.contains('vest') ? 'vest' : window.Themes && Themes.modeJeu ? Themes.modeJeu() : 'auto') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label>Vitesse du direct<select class="sel" data-chg="vit">${VITESSES.map(v => `<option value="${v}" ${vitesse() === v ? 'selected' : ''}>×${String(v).replace('.', ',')} (≈ ${(3 / v).toLocaleString('fr-FR')} min)</option>`).join('')}</select></label></div>
       <label class="el"><div class="t"><b>Temps forts seulement</b><span>Le direct saute les phases sans danger</span></div><input type="checkbox" data-chg="tf" ${REG.tempsForts ? 'checked' : ''} style="width:22px;height:22px"></label>
       <label class="el"><div class="t"><b>L'adjoint fait les changements</b><span>Fatigue et blessures ; tu peux toujours changer toi-même</span></div><input type="checkbox" data-chg="adjoint" ${REG.adjoint !== false ? 'checked' : ''} style="width:22px;height:22px"></label></div>
@@ -660,7 +725,23 @@ const ACT = {
   joueur:d => ficheJoueur(d.j),
   lireMsg:d => { const x = M.boite.find(b => b.id === d.id); if (!x) return; x.lu = true; feuille(`<div class="tete"><div class="t"><h3>${esc(x.titre)}</h3><span class="mut petit">${x.date ? fmtDate(x.date) : ''}</span></div><button class="fermer" data-act="fermer">✕</button></div><p class="msg">${esc(x.corps)}</p>`); },
   voirMatch:d => voirMatch(d.id),
-  formation:d => { const e = moiE(); e.form = d.f; e.roles = []; DM.compoAuto(M, e.id); sauver(); rendre(); toast(`Système ${d.f} : composition refaite, rôles par défaut`); },
+  formation:d => { const e = moiE(); if (e.form === d.f) return; if (d.f === 'Perso' && !e.grille) return; e.form = d.f; e.roles = []; TAC.sel = null; DM.compoAuto(M, e.id); sauver(); rendreGarde();
+    toast(`Système ${d.f} : composition refaite, rôles par défaut${DMM.famTactique(e) < 0.7 ? ' ; l\'équipe doit l\'apprendre' : ''}`); },
+  /* v191 : carte tactique */
+  tacMode:d => { TAC.mode = d.m; TAC.sel = null; rendreGarde(); },
+  tacSlot:d => { const e = moiE(), i = +d.i;
+    if (i < 0){ TAC.sel = null; return rendreGarde(); }
+    if (TAC.mode === 'placer'){ if (i === 0){ toast('Le gardien reste dans les buts'); TAC.sel = null; } else TAC.sel = TAC.sel === i ? null : i; return rendreGarde(); }
+    if (TAC.sel == null){ TAC.sel = i; return rendreGarde(); }
+    if (TAC.sel === i){ TAC.sel = null; rendreGarde(); return feuilleRole(i); }
+    const a = TAC.sel; [e.tit[a], e.tit[i]] = [e.tit[i], e.tit[a]]; TAC.sel = null; DM.tireursAuto(M, e); sauver(); rendreGarde(); },
+  tacCase:d => { const e = moiE(), i = TAC.sel; if (i == null || i === 0) return; const C = D.cellules(e).slice(); if (C.includes(d.c)) return;
+    const avant = D.posteCase(C[i]); C[i] = d.c; e.grille = C; e.form = 'Perso'; e.roles = e.roles || []; if (D.posteCase(d.c) !== avant) e.roles[i] = undefined;
+    sauver(); rendreGarde(); toast(`Place déplacée : ${D.POSTES[D.posteCase(d.c)].nom.toLowerCase()} (système perso)`); },
+  tacJoueur:d => { const e = moiE(), i = TAC.sel, id = d.j; if (i == null) return ficheJoueur(id);
+    if (!DM.dispo(M, id)) return toast('Ce joueur n\'est pas disponible');
+    const ancien = e.tit[i], b = e.banc.indexOf(id); e.tit[i] = id; if (b >= 0){ if (ancien) e.banc[b] = ancien; else e.banc.splice(b, 1); }
+    TAC.sel = null; DM.verifierCompo(M, e.id); DM.tireursAuto(M, e); sauver(); rendreGarde(); toast(`${court(M.joueurs[id])} entre${ancien ? ` à la place de ${court(M.joueurs[ancien])}` : ''}`); },
   role:d => feuilleRole(+d.i),
   choisirRole:d => { const e = moiE(); e.roles = e.roles || []; e.roles[+d.i] = d.r; sauver(); feuilleRole(+d.i); rendreGarde(); },
   ombre:d => { const e = moiE(), id = e.tit[+d.i]; if (!id) return; e.ci = e.ci || {}; const on = !(e.ci[id] && e.ci[id].ombre);
@@ -684,7 +765,10 @@ const CHG = {
   consigne:(el) => { moiE().T[el.dataset.k] = el.value; sauver(); toast('Consigne enregistrée'); },
   ci:(el) => { const e = moiE(), id = e.tit[+el.dataset.i]; if (!id) return; e.ci = e.ci || {}; const c = {...(e.ci[id] || {})}; if (el.value) c[el.dataset.k] = el.value; else delete c[el.dataset.k]; e.ci[id] = c; sauver(); rendreGarde(); },
   tireur:(el) => { const e = moiE(); if (el.dataset.k === 'cap') e.cap = el.value; else e.tireurs[el.dataset.k] = el.value; sauver(); },
-  mode:(el) => { if (window.Themes && Themes.choisirModeJeu) Themes.choisirModeJeu(el.value === 'auto' ? null : el.value); },
+  mode:(el) => { const v = el.value === 'vest', H = document.documentElement;   // v191 : habillage vestiaire (sombre imposé) ou classique (clair, sombre ou automatique)
+    try{ localStorage.setItem('dm27:habillage', v ? 'vestiaire' : 'classique'); }catch{}
+    H.classList.toggle('vest', v); const mt = document.querySelector('meta[name="theme-color"]'); if (mt) mt.setAttribute('content', v ? '#0b1424' : '#1f150f');
+    if (!v && window.Themes && Themes.choisirModeJeu) Themes.choisirModeJeu(el.value === 'auto' ? null : el.value); },
   vit:(el) => { REG.vitesse = +el.value; regler(); },
   tf:(el) => { REG.tempsForts = el.checked; regler(); },
   adjoint:(el) => { REG.adjoint = el.checked; regler(); if (U.live && X) X.e[U.live.k].manuel = !el.checked; },
