@@ -1,4 +1,4 @@
-/* KiosK — serveur des pronos entre amis (Google Apps Script, v181).
+/* KiosK — serveur des pronos entre amis (Google Apps Script, v192).
    Garde les joueurs et les pronos dans le Google Sheets auquel ce script est attaché (onglets « Joueurs » et « Pronos », créés tout seuls).
    Refuse un prono après le coup d'envoi (horaires lus sur le site publié, pas envoyés par le téléphone) et ne montre
    les pronos des autres qu'une fois le match commencé. Jusqu'à la v153, les points et le classement étaient calculés par la page seulement.
@@ -30,6 +30,9 @@
    un match commencé depuis plus de 2 h 30 sans résultat dans les fichiers publiés est demandé directement à ESPN (pronos, paris, combinés).
    Facultatif : relancerTaches() (déclencheur toutes les 30 min, à poser avec installerRelance) relance les tâches Sport, Actus et (v181)
    Programme TV quand leurs données ont trop vieilli (liste lue dans outils/relances.json du site, modifiable sans redéployer), avec un jeton GitHub rangé dans la propriété du script GH_JETON (jamais dans le dépôt).
+   v192 : un nouveau prono (ou pari, joueur, abonnement, mois clôturé) s'écrit sur la ligne qui suit la dernière remplie ; quand l'onglet n'avait plus
+   de ligne vide (02/12/2026 : une ligne supprimée à la main a pris la dernière), l'écriture échouait et plus aucun nouveau prono n'était gardé
+   (seules les modifications passaient). ajouter() ajoute maintenant 200 lignes quand l'onglet est plein.
    Mise en place : voir outils/dev/PRONOS.md. */
 const SITE = 'https://zyavo.github.io/iPhone-Dock/';            // adresse du dock publié
 const LIGUES = {'fra.1':'fra-1', 'eng.1':'eng-1', '270559':'270559', 'uefa.champions':'uefa-champions', 'uefa.nations':'uefa-nations', '17567':'17567'};   // id ESPN → fichier donnees/sport/<fichier>.json
@@ -56,7 +59,11 @@ const ABONNEMENTS = () => feuille('Abonnements', ['groupe', 'pseudo', 'adresse',
 const tache = q => { const c = PropertiesService.getScriptProperties().getProperty('CLE_TACHE'); return !!c && c.length >= 16 && String(q.cle || '') === c; };
 const PARIS = () => feuille('Paris', ['groupe', 'pseudo', 'match', 'ligue', 'choix', 'mise', 'cote', 'le', 'mois', 'dom', 'ext', 'coup d\'envoi', 'gain', 'selections'], ['A:E', 'I:K', 'N:N']);   // v77 : colonne N (combinés)
 const T = v => String(v);                                          // valeur de cellule en texte
-const ajouter = (f, ligne) => f.getRange(f.getLastRow() + 1, 1, 1, ligne.length).setValues([ligne]);   // v61 : pas d'appendRow (conversions)
+const ajouter = (f, ligne) => {                                    // v61 : pas d'appendRow (conversions)
+  const n = f.getLastRow() + 1;
+  if (n > f.getMaxRows()) f.insertRowsAfter(f.getMaxRows(), 200);   // v192 : onglet plein (plus de ligne vide) : on en ajoute, avec le format de la dernière
+  f.getRange(n, 1, 1, ligne.length).setValues([ligne]);
+};
 const moisL = r => +r[11] ? moisDe(+r[11]) : (r[8] instanceof Date ? moisDe(r[8]) : T(r[8]));         // v61 : mois d'une ligne de Paris
 const AV = s => { const m = /^([^|]{1,8})\|([0-7])$/.exec(String(s || '')); return m ? m[0] : ''; };   // avatar « emoji|n° de couleur »
 const PHOTO = s => { s = String(s || ''); return s.length < 40000 && /^data:image\/jpeg;base64,[A-Za-z0-9+\/]+=*$/.test(s) ? s : ''; };   // v69

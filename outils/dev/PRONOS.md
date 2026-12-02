@@ -34,6 +34,11 @@ Un invité non inscrit voit la carte Règles et le formulaire.
   (plus petite somme des écarts |dom − réel| + |ext − réel| ; ex æquo : 3 chacun ; seul à avoir le bon résultat : 3). Calculé dans la page (`points`), d'après les pronos du match.
 - Badge « 🎯 +3 · le plus proche » en rugby ; stats et trophée Sniper : « pronos à 3 points ».
 
+## Onglet plein (v192, Code.gs v192)
+- Le script écrit chaque nouvelle ligne juste sous la dernière remplie. Si l'onglet n'a plus de ligne vide (par exemple après la suppression d'une ligne à la main), les versions d'avant la v192 n'enregistraient plus aucun nouveau prono ; la v192 ajoute 200 lignes toute seule.
+- Pour retirer un prono à la main : effacer le contenu de la ligne plutôt que supprimer la ligne.
+- Mise en place : coller `outils/pronos/Code.gs` v192, Enregistrer, Déployer › Gérer les déploiements › ✏️ › Version : Nouvelle version › Déployer.
+
 ## Résultats sans la tâche Sport (v180, Code.gs v180)
 - GitHub saute parfois les passages programmés de la tâche Sport pendant des heures. Désormais un match commencé reste dans « À pronostiquer »
   (« ⏳ Résultat en attente ») jusqu'à son résultat (48 h au plus) ; la page lit le score final chez ESPN et le garde sur l'appareil, puis le match passe dans Résultats.
