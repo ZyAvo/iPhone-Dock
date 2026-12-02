@@ -33,6 +33,13 @@
    v192 : un nouveau prono (ou pari, joueur, abonnement, mois clôturé) s'écrit sur la ligne qui suit la dernière remplie ; quand l'onglet n'avait plus
    de ligne vide (02/12/2026 : une ligne supprimée à la main a pris la dernière), l'écriture échouait et plus aucun nouveau prono n'était gardé
    (seules les modifications passaient). ajouter() ajoute maintenant 200 lignes quand l'onglet est plein.
+   v192 aussi : rangement des pronos en trois onglets. « Pronos » : matchs à venir et terminés depuis moins de 48 h (le seul onglet où l'on écrit) ;
+   « Récents » : pronos réglés depuis plus de 48 h, gardés 45 jours (lus pour la page : Résultats, et pour clôturer le mois) ;
+   « Archives » : au-delà de 45 jours et une fois le mois clôturé, plus jamais lus (gardés pour mémoire, 12 colonnes).
+   ranger() fait le tri chaque nuit vers 4 h (déclencheur posé une fois avec installerRangement depuis l'éditeur).
+   v192 encore : SpreadsheetApp.flush() avant de rendre chaque verrou. Sans lui, une écriture pouvait n'être faite qu'après la sortie :
+   deux envois rapprochés du même prono ne voyaient pas la ligne de l'autre et en ajoutaient chacun une (10 doublons au 02/12/2026,
+   comptés deux fois à la clôture de novembre).
    Mise en place : voir outils/dev/PRONOS.md. */
 const SITE = 'https://zyavo.github.io/iPhone-Dock/';            // adresse du dock publié
 const LIGUES = {'fra.1':'fra-1', 'eng.1':'eng-1', '270559':'270559', 'uefa.champions':'uefa-champions', 'uefa.nations':'uefa-nations', '17567':'17567'};   // id ESPN → fichier donnees/sport/<fichier>.json
@@ -53,17 +60,41 @@ function feuille(nom, entetes, texte){
   return f;
 }
 const JOUEURS = () => feuille('Joueurs', ['groupe', 'pseudo', 'code (empreinte)', 'inscrit le', 'avatar', 'photo', 'photo v'], ['A:C', 'F:G']);
-const PRONOS = () => feuille('Pronos', ['groupe', 'pseudo', 'match', 'ligue', 'dom', 'ext', 'le', 'coup d\'envoi', 'score dom', 'score ext', 'points', 'réglé le'], 'A:D');   // v154 : H à L
+const ENTETES_P = ['groupe', 'pseudo', 'match', 'ligue', 'dom', 'ext', 'le', 'coup d\'envoi', 'score dom', 'score ext', 'points', 'réglé le'];
+const PRONOS = () => feuille('Pronos', ENTETES_P, 'A:D');   // v154 : H à L
+const etroite = nom => {                                          // v192 : onglet de rangement, 12 colonnes seulement (moins de cellules vides)
+  const neuf = !SpreadsheetApp.getActive().getSheetByName(nom), f = feuille(nom, ENTETES_P, 'A:D');
+  if (neuf && f.getMaxColumns() > ENTETES_P.length) f.deleteColumns(ENTETES_P.length + 1, f.getMaxColumns() - ENTETES_P.length);
+  return f;
+};
+const RECENTS = () => etroite('Récents');                         // v192 : réglés depuis plus de 48 h, gardés 45 jours
+const ARCHIVES = () => etroite('Archives');                       // v192 : au-delà, jamais relus
 const HISTORIQUE = () => feuille('Historique', ['mois', 'groupe', 'pseudo', 'jeu', 'points', 'exacts', 'justes', 'pronos', 'rang', 'clôturé le'], 'A:D');   // v154
 const ABONNEMENTS = () => feuille('Abonnements', ['groupe', 'pseudo', 'adresse', 'p256dh', 'auth', 'ligues', 'appareil', 'le'], 'A:G');   // v72
 const tache = q => { const c = PropertiesService.getScriptProperties().getProperty('CLE_TACHE'); return !!c && c.length >= 16 && String(q.cle || '') === c; };
 const PARIS = () => feuille('Paris', ['groupe', 'pseudo', 'match', 'ligue', 'choix', 'mise', 'cote', 'le', 'mois', 'dom', 'ext', 'coup d\'envoi', 'gain', 'selections'], ['A:E', 'I:K', 'N:N']);   // v77 : colonne N (combinés)
 const T = v => String(v);                                          // valeur de cellule en texte
+const place = (f, derniere) => { if (derniere > f.getMaxRows()) f.insertRowsAfter(f.getMaxRows(), derniere - f.getMaxRows() + 200); };   // v192 : onglet plein : lignes ajoutées (format de la dernière)
 const ajouter = (f, ligne) => {                                    // v61 : pas d'appendRow (conversions)
-  const n = f.getLastRow() + 1;
-  if (n > f.getMaxRows()) f.insertRowsAfter(f.getMaxRows(), 200);   // v192 : onglet plein (plus de ligne vide) : on en ajoute, avec le format de la dernière
+  const n = f.getLastRow() + 1; place(f, n);
   f.getRange(n, 1, 1, ligne.length).setValues([ligne]);
 };
+const L12 = r => { const x = r.slice(0, 12); while (x.length < 12) x.push(''); return x; };
+function ajouterLignes(f, rows){                                    // v192 : plusieurs lignes d'un coup, à la suite
+  if (!rows.length) return;
+  const n = f.getLastRow() + 1; place(f, n + rows.length - 1);
+  f.getRange(n, 1, rows.length, 12).setValues(rows.map(L12));
+}
+function reecrire(f, rows, avant){                                  // v192 : remplace les lignes de données (avant = nombre de lignes d'avant, sans l'en-tête)
+  if (rows.length){ place(f, rows.length + 1); f.getRange(2, 1, rows.length, 12).setValues(rows.map(L12)); }
+  if (avant > rows.length) f.getRange(rows.length + 2, 1, avant - rows.length, 12).clearContent();
+}
+/* v192 : pronos lus pour la page et la clôture des mois : « Pronos » puis « Récents » ; une ligne de Récents déjà présente dans Pronos
+   (doublon laissé par une coupure du rangement) est ignorée */
+function lignesPronos(){
+  const p = PRONOS().getDataRange().getValues().slice(1).filter(r => T(r[0])), cle = r => T(r[0]) + '|' + T(r[1]) + '|' + T(r[2]), vus = new Set(p.map(cle));
+  return p.concat(RECENTS().getDataRange().getValues().slice(1).filter(r => T(r[0]) && !vus.has(cle(r))));
+}
 const moisL = r => +r[11] ? moisDe(+r[11]) : (r[8] instanceof Date ? moisDe(r[8]) : T(r[8]));         // v61 : mois d'une ligne de Paris
 const AV = s => { const m = /^([^|]{1,8})\|([0-7])$/.exec(String(s || '')); return m ? m[0] : ''; };   // avatar « emoji|n° de couleur »
 const PHOTO = s => { s = String(s || ''); return s.length < 40000 && /^data:image\/jpeg;base64,[A-Za-z0-9+\/]+=*$/.test(s) ? s : ''; };   // v69
@@ -171,7 +202,7 @@ function regler(g){
       else if (/POSTPONED|CANCEL|ABANDON/.test(x[3]) && now - +r[11] > 864e5) gain = +r[5];          // match reporté ou annulé : remboursé
       if (gain !== null) f.getRange(k + 1, 13).setValue(gain);
     });
-  }finally{ verrou.releaseLock(); }
+  }finally{ SpreadsheetApp.flush(); verrou.releaseLock(); }   // v192 : écrire avant de rendre le verrou
 }
 /* v77 : combiné : résultat de chaque match (r : ok, ko, nul) ; renvoie {sel : JSON à réécrire ou null, gain : null si pas encore décidé} */
 const estCombi = r => T(r[2]).slice(0, 2) === 'C-';
@@ -230,7 +261,7 @@ function reglerPronos(g){
       } else if (/CANCEL|ABANDON/.test(x[3] || '') && now - t > 2 * 864e5) ks.forEach(k => f.getRange(k + 1, 8, 1, 5).setValues([[t || '', '', '', '-', new Date()]]));
       else if (t && !+r0[7]) ks.forEach(k => f.getRange(k + 1, 8).setValue(t));   // pas fini : on note déjà le coup d'envoi (mois du prono)
     });
-  }finally{ verrou.releaseLock(); }
+  }finally{ SpreadsheetApp.flush(); verrou.releaseLock(); }   // v192 : écrire avant de rendre le verrou
 }
 /* clôture des mois finis : une ligne par joueur ayant au moins un prono réglé ce mois-là (mois du coup d'envoi, heure de Paris),
    quand tous les pronos du mois sont réglés, ou au plus tard 3 jours après la fin du mois. Une fois écrit, un mois ne change plus. */
@@ -239,7 +270,7 @@ function cloturer(g){
   try{
     const hf = HISTORIQUE(), fait = new Set(hf.getDataRange().getValues().slice(1).filter(r => T(r[1]) === g).map(r => T(r[0]) + '|' + T(r[3])));
     const cur = moisDe(Date.now()), paquets = {};
-    PRONOS().getDataRange().getValues().slice(1).forEach(r => { if (T(r[0]) !== g || !+r[7]) return;
+    lignesPronos().forEach(r => { if (T(r[0]) !== g || !+r[7]) return;   // v192 : Pronos + Récents
       const M = moisDe(+r[7]); if (M < cur) (paquets[M + '|' + jeuDe(T(r[3]))] || (paquets[M + '|' + jeuDe(T(r[3]))] = [])).push(r); });
     let ajout = false;
     Object.keys(paquets).sort().forEach(k => {
@@ -254,7 +285,7 @@ function cloturer(g){
     });
     if (ajout) tableau();
     return ajout;
-  }finally{ verrou.releaseLock(); }
+  }finally{ SpreadsheetApp.flush(); verrou.releaseLock(); }   // v192 : écrire avant de rendre le verrou
 }
 /* onglet « Tableau » (lecture seule, réécrit à chaque clôture) : par groupe et par jeu, joueurs en colonnes, mois en lignes, total en bas */
 function tableau(){
@@ -281,6 +312,40 @@ function toutRegler(){
   groupes.forEach(g => { reglerPronos(g); cloturer(g); });
   tableau();
   Logger.log(groupes.length + ' groupe(s) réglé(s) ; voir les onglets Pronos (colonnes H à L), Historique et Tableau');
+}
+/* v192 : rangement des pronos (chaque nuit, voir installerRangement ; peut aussi se lancer à la main depuis l'éditeur).
+   Pronos → Récents : prono réglé (colonne K remplie) dont le coup d'envoi date de plus de 48 h.
+   Récents → Archives : coup d'envoi de plus de 45 jours et mois clôturé dans l'Historique (ou plus de 90 jours quoi qu'il arrive).
+   Pronos → Archives : ligne sans coup d'envoi jamais réglée (match disparu des fichiers), saisie il y a plus de 45 jours.
+   Ordre : on copie d'abord, on retire ensuite (une coupure laisse au pire un doublon, ignoré par lignesPronos, jamais une perte). */
+function ranger(){
+  try{ toutRegler(); }catch(e){ Logger.log('Réglage avant rangement : ' + e); }
+  const verrou = LockService.getScriptLock(); verrou.waitLock(30000);
+  try{
+    const now = Date.now(), J = 864e5;
+    const fermes = new Set(HISTORIQUE().getDataRange().getValues().slice(1).map(r => T(r[1]) + '|' + T(r[0]) + '|' + T(r[3])));
+    const fp = PRONOS(), lp = fp.getDataRange().getValues().slice(1).filter(r => T(r[0])), garde = [], versR = [], versA = [];
+    const vieux = r => { const t = +r[7]; return t && now - t > 45 * J && (fermes.has(T(r[0]) + '|' + moisDe(t) + '|' + jeuDe(T(r[3]))) || now - t > 90 * J); };
+    lp.forEach(r => { const t = +r[7], le = r[6] instanceof Date ? r[6].getTime() : 0;
+      if (r[10] !== '' && vieux(r)) versA.push(r);
+      else if (r[10] !== '' && t && now - t > 2 * J) versR.push(r);
+      else if (!t && r[10] === '' && le && now - le > 45 * J) versA.push(r);
+      else garde.push(r); });
+    const fr = RECENTS(), lr = fr.getDataRange().getValues().slice(1).filter(r => T(r[0])), resteR = [];
+    lr.forEach(r => { if (vieux(r)) versA.push(r); else resteR.push(r); });
+    if (!versR.length && !versA.length){ Logger.log('Rangement : rien à déplacer'); return; }
+    ajouterLignes(ARCHIVES(), versA);
+    reecrire(fr, resteR.concat(versR), fr.getLastRow() - 1);
+    reecrire(fp, garde, fp.getLastRow() - 1);
+    Logger.log(`Rangement : ${versR.length} prono(s) vers Récents, ${versA.length} vers Archives ; restent ${garde.length} dans Pronos, ${resteR.length + versR.length} dans Récents`);
+  }finally{ SpreadsheetApp.flush(); verrou.releaseLock(); }   // v192 : écrire avant de rendre le verrou
+}
+/* à lancer une fois depuis l'éditeur : rangement chaque nuit vers 4 h (heure de Paris), puis un premier rangement tout de suite */
+function installerRangement(){
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'ranger').forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('ranger').timeBased().everyDays(1).atHour(4).inTimezone('Europe/Paris').create();
+  Logger.log('Rangement posé (chaque nuit vers 4 h).');
+  ranger();
 }
 
 /* soldes mois par mois (mois du coup d'envoi, heure de Paris) ; podium des mois finis (joueurs ayant parié) → bonus du mois suivant ; général = cumul des soldes de fin de mois */
@@ -315,7 +380,7 @@ const ACTIONS = {
       if (x){ if (T(x[2]) !== empreinte(g, p, pin)) return {err:'pris'}; if (av) f.getRange(i + 2, 5).setValue(av); return {ok:true}; }
       ajouter(f, [g, p, empreinte(g, p, pin), new Date(), av]);
       return {ok:true};
-    }finally{ verrou.releaseLock(); }
+    }finally{ SpreadsheetApp.flush(); verrou.releaseLock(); }   // v192 : écrire avant de rendre le verrou
   },
   parier(q){
     const j = joueur(q); if (!j) return {err:'code'};
@@ -331,7 +396,7 @@ const ACTIONS = {
       const ligne = [j.g, j.p, String(q.match), String(q.ligue || ''), h, a, new Date(), t];          // v154 : + coup d'envoi (colonne H)
       if (i > 0) f.getRange(i + 1, 1, 1, ligne.length).setValues([ligne]); else ajouter(f, ligne);
       return {ok:true};
-    }finally{ verrou.releaseLock(); }
+    }finally{ SpreadsheetApp.flush(); verrou.releaseLock(); }   // v192 : écrire avant de rendre le verrou
   },
   avatar(q){
     const j = joueur(q); if (!j) return {err:'code'};
@@ -364,7 +429,7 @@ const ACTIONS = {
       const i = l.findIndex((r, n) => n > 0 && T(r[2]) === adr);
       if (i > 0) f.getRange(i + 1, 1, 1, ligne.length).setValues([ligne]); else ajouter(f, ligne);
       return {ok:true};
-    }finally{ verrou.releaseLock(); }
+    }finally{ SpreadsheetApp.flush(); verrou.releaseLock(); }   // v192 : écrire avant de rendre le verrou
   },
   desabonner(q){                                                   // v72 : par le joueur (son appareil) ou par la tâche (adresse expirée)
     const t = tache(q), j = t ? null : joueur(q); if (!t && !j) return {err:'code'};
@@ -374,7 +439,7 @@ const ACTIONS = {
       const f = ABONNEMENTS(), l = f.getDataRange().getValues();
       for (let n = l.length - 1; n > 0; n--) if (T(l[n][2]) === adr && (t || (T(l[n][0]) === j.g && T(l[n][1]) === j.p))) f.deleteRow(n + 1);
       return {ok:true};
-    }finally{ verrou.releaseLock(); }
+    }finally{ SpreadsheetApp.flush(); verrou.releaseLock(); }   // v192 : écrire avant de rendre le verrou
   },
   rappels(q){                                                      // v72 : pour la tâche « Rappels des pronos » seulement
     if (!tache(q)) return {err:'cle'};
@@ -406,7 +471,7 @@ const ACTIONS = {
       const ligne = [j.g, j.p, id, C.lg, choix, mise, cote, new Date(), M, C.eq[0] || '', C.eq[1] || '', C.t, ''];
       if (i > 0) f.getRange(i + 1, 1, 1, ligne.length).setValues([ligne]); else ajouter(f, ligne);
       return {ok:true, cote};
-    }finally{ verrou.releaseLock(); }
+    }finally{ SpreadsheetApp.flush(); verrou.releaseLock(); }   // v192 : écrire avant de rendre le verrou
   },
   combiner(q){                                                     // v77 : créer, modifier (q.id) ou annuler (q.id + q.annuler) un combiné
     const j = joueur(q); if (!j) return {err:'code'};
@@ -437,7 +502,7 @@ const ACTIONS = {
       const ligne = [j.g, j.p, id, 'combi', 'c', mise, cote, new Date(), M, 'Combiné', sel.length + ' matchs', t0, '', JSON.stringify(sel)];
       if (i > 0) f.getRange(i + 1, 1, 1, ligne.length).setValues([ligne]); else ajouter(f, ligne);
       return {ok:true, id, cote};
-    }finally{ verrou.releaseLock(); }
+    }finally{ SpreadsheetApp.flush(); verrou.releaseLock(); }   // v192 : écrire avant de rendre le verrou
   },
   paris(q){
     const j = joueur(q); if (!j) return {err:'code'};
@@ -459,7 +524,7 @@ const ACTIONS = {
     const histo = HISTORIQUE().getDataRange().getValues().slice(1).filter(r => T(r[1]) === j.g)
       .map(r => [T(r[0]), T(r[3]), T(r[2]), +r[4], +r[5], +r[6], +r[7], +r[8]]);           // [mois, jeu, pseudo, points, exacts, justes, pronos, rang]
     const fermes = new Set(histo.map(x => x[0] + '|' + x[1]));
-    PRONOS().getDataRange().getValues().slice(1).filter(r => T(r[0]) === j.g).forEach(r => {
+    lignesPronos().filter(r => T(r[0]) === j.g).forEach(r => {       // v192 : Pronos + Récents (Résultats de la page : 45 jours)
       const t = +r[7], M = t ? moisDe(t) : '';                     // v154 : résultat des matchs réglés pas encore clôturés (la page les compte même s'ils ne sont plus dans ses fichiers)
       if (r[10] !== '' && r[10] !== '-' && t && M >= debut && !fermes.has(M + '|' + jeuDe(T(r[3])))) res[T(r[2])] = [+r[8], +r[9], t, T(r[3])];
       const id = T(r[2]), nom = T(r[1]), h0 = H[id] || t, commence = r[10] !== '' || (h0 && now >= h0);   // v154 : horaire noté dans la ligne si le fichier du match a disparu
@@ -479,7 +544,7 @@ function verifier(){
   CacheService.getScriptCache().removeAll(Object.values(LIGUES).concat(Object.values(EXTRAS)).map(f => 'h:' + f));
   const n = Object.keys(horaires()).length;
   Logger.log(n ? n + ' matchs trouvés sur ' + SITE : 'Aucun match lu : vérifier SITE (' + SITE + ')');
-  JOUEURS(); PRONOS(); PARIS(); ABONNEMENTS(); HISTORIQUE();
+  JOUEURS(); PRONOS(); PARIS(); ABONNEMENTS(); HISTORIQUE(); RECENTS(); ARCHIVES();
   Logger.log(PropertiesService.getScriptProperties().getProperty('CLE_TACHE') ? 'Rappels : CLE_TACHE en place' : 'Rappels : propriété du script CLE_TACHE absente (voir PRONOS.md)');
   Logger.log(Object.keys(cotesMatin()).length + ' matchs avec la cote du matin');
 }

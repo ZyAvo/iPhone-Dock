@@ -34,6 +34,11 @@ Un invité non inscrit voit la carte Règles et le formulaire.
   (plus petite somme des écarts |dom − réel| + |ext − réel| ; ex æquo : 3 chacun ; seul à avoir le bon résultat : 3). Calculé dans la page (`points`), d'après les pronos du match.
 - Badge « 🎯 +3 · le plus proche » en rugby ; stats et trophée Sniper : « pronos à 3 points ».
 
+## Rangement des pronos (v192, Code.gs v192)
+- **Pronos** : matchs à venir et terminés depuis moins de 48 h. **Récents** : pronos réglés depuis plus de 48 h, gardés 45 jours (onglet Résultats de la page, clôture du mois). **Archives** : au-delà de 45 jours, une fois le mois clôturé ; plus jamais lus, gardés pour mémoire.
+- Tri chaque nuit vers 4 h : exécuter `installerRangement` une fois depuis l'éditeur (pose le déclencheur et range tout de suite). `ranger` peut aussi se lancer à la main.
+- Ne pas trier ni supprimer de lignes à la main dans ces onglets ; l'Historique reste la référence des classements.
+
 ## Onglet plein (v192, Code.gs v192)
 - Le script écrit chaque nouvelle ligne juste sous la dernière remplie. Si l'onglet n'a plus de ligne vide (par exemple après la suppression d'une ligne à la main), les versions d'avant la v192 n'enregistraient plus aucun nouveau prono ; la v192 ajoute 200 lignes toute seule.
 - Pour retirer un prono à la main : effacer le contenu de la ligne plutôt que supprimer la ligne.
