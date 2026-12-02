@@ -1,4 +1,4 @@
-// mon-ecran-version: 2e726826
+// mon-ecran-version: 43341b6e
 /* DM27 (v184) — moteur de match, sans affichage : window.DMM.
    Moteur détaillé « actions en temps continu » : chaque équipe garde sa forme (positions de base de son système, avec et sans le ballon,
    qui glissent avec le ballon, selon le bloc, la mentalité et la largeur) ; seul le porteur décide, parmi ses options (passes vers chaque
@@ -127,7 +127,7 @@ function preparerJoueur(X, k, id){
   const j = J(X, id); if (!j) return;
   const reg = (j.cache && j.cache.reg) || 11;
   X.E[id] = borne(j.energie ?? 100, 30, 100);
-  X.fj[id] = borne((1 + X.r.gauss() * (0.02 + (18 - reg) / 14 * 0.06)) * (1 + D().EQ.moral.effet * ((j.moral ?? 50) - 50) / 50), 0.82, 1.18);   // v188 : le moral pèse un peu sur la forme du jour
+  X.fj[id] = borne((1 + X.r.gauss() * (0.02 + (18 - reg) / 14 * 0.06)) * (1 + D().EQ.moral.effet * ((j.moral ?? 50) - 50) / 50) * (1 + D().EQ.entrainement * ((j.entr ?? 0.75) - 0.75)), 0.82, 1.18);   // v190 : présence à l'entraînement   // v188 : le moral pèse un peu sur la forme du jour
   X.perf[id] = X.perf[id] || {k, min0:null, min1:null, b:0, pd:0, tirs:0, cad:0, xg:0, pas:0, pasOk:0, dri:0, driOk:0, duelsG:0, inter:0, perdus:0, arr:0, enc:0, fautes:0, note:6};
 }
 function statsVides(){ return {buts:0, tirs:0, cadres:0, xg:0, corners:0, fautes:0, jaunes:0, rouges:0, hj:0, passes:0, passesOk:0, poss:0, pen:0}; }
@@ -570,8 +570,19 @@ const minute = X => Math.min(X.mi === 1 ? 45 : 90, Math.floor(X.t / 60) + 1);
 function temps(X){
   if (X.fini) return;
   if (X.mi === 1 && X.t >= X.fin1 + additionnel(X, 1) * 60){ X.mi = 2; X.add1 = additionnel(X, 1); X.t = X.fin1; dire(X, 'mi', -1, null, null, 'Mi-temps');
-    for (const k of [0, 1]) for (const o of X.sur[k]) if (o.id) X.E[o.id] = Math.min(100, X.E[o.id] + 4); engagement(X, 1 - X.debut); return; }
+    for (const k of [0, 1]) for (const o of X.sur[k]) if (o.id) X.E[o.id] = Math.min(100, X.E[o.id] + 4);
+    planMiTemps(X); engagement(X, 1 - X.debut); return; }
   if (X.mi === 2 && X.t >= X.fin2 + additionnel(X, 2) * 60){ X.add2 = additionnel(X, 2); terminer(X); }
+}
+/* v190 : à la mi-temps, l'entraîneur de l'ordinateur change de plan selon le score (et un bloc haut trop exposé redescend) */
+function planMiTemps(X){
+  for (const k of [0, 1]){ const e = X.e[k]; if (e.humain || e.manuel) continue;
+    const T = e.T, av = [T.mentalite, T.pressing, T.bloc].join(), diff = X.score[k] - X.score[1 - k], L = [];
+    if (diff < 0){ if (T.mentalite !== 'offensive'){ T.mentalite = 'offensive'; L.push('passe à l\'offensive'); } if (diff <= -2 && T.pressing !== 'fort'){ T.pressing = 'fort'; L.push('presse haut'); } if (T.bloc === 'bas'){ T.bloc = 'median'; L.push('remonte son bloc'); } }
+    else if (diff >= 2 && T.mentalite !== 'prudente'){ T.mentalite = 'prudente'; L.push('gère son avance'); }
+    else if (diff === 0 && T.bloc === 'haut' && X.stats[1 - k].xg > X.stats[k].xg + 0.8){ T.bloc = 'median'; L.push('recule son bloc'); }
+    if ([T.mentalite, T.pressing, T.bloc].join() !== av){ if (X.T0) X.T0[k] = T.mentalite; recalculer(X, k); dire(X, 'plan', k, null, null, `${e.nom} change de plan : ${L.join(', ')}`); }
+  }
 }
 const additionnel = (X, mi) => Math.min(7, 1 + Math.round(X.arretMi[mi] * 0.45));
 function terminer(X){
@@ -627,11 +638,13 @@ function systemeMatch(X, k, form){
   X.e[k].form = form; recalculer(X, k);
 }
 /* causerie de la mi-temps : un ton pour tout le groupe ; l'effet dépend du score et du caractère de chacun (forme du jour et moral) */
-function causerie(X, k, ton){
-  if (X.causerie[k]) return X.causerie[k];
-  const C = D().EQ.causerie, B = C.tons[ton]; if (!B) return null; idx();
-  const diff = X.score[k] - X.score[1 - k], sit = diff >= 2 ? 'avanceL' : diff === 1 ? 'avance' : diff === 0 ? 'nul' : diff === -1 ? 'retard' : 'retardL';
-  const r = hasard(melange(X.graine, 'causerie', k)), L = [];
+function causerie(X, k, ton, moment){
+  const av = moment === 'avant', T = av ? (X.causerieAv || (X.causerieAv = [null, null])) : X.causerie;
+  if (T[k]) return T[k];
+  const C = D().EQ.causerie, B = (av ? C.avant : C.tons)[ton]; if (!B) return null; idx();
+  const diff = X.score[k] - X.score[1 - k], ecart = X.niv[k] - X.niv[1 - k] + (X.domicile && !X.neutre ? (k === 0 ? 0.3 : -0.3) : 0);
+  const sit = av ? (ecart > 0.8 ? 'favori' : ecart < -0.8 ? 'outsider' : 'egal') : diff >= 2 ? 'avanceL' : diff === 1 ? 'avance' : diff === 0 ? 'nul' : diff === -1 ? 'retard' : 'retardL';
+  const r = hasard(melange(X.graine, 'causerie', k, av ? 'avant' : 'mi')), L = [];
   for (const id of [...X.sur[k].map(o => o.id), ...X.banc[k]]){
     const j = id && J(X, id); if (!j || L.some(x => x.id === id)) continue;
     const car = (j.a[IDX.det] - 10) * 0.6 + (j.a[IDX.lea] - 10) * 0.2 + (j.a[IDX.con] - 10) * 0.2;   // caractère
@@ -644,7 +657,34 @@ function causerie(X, k, ton){
     X.moralD[id] = (X.moralD[id] || 0) + Math.round(e * C.moral);
     L.push({id, e:Math.round(e * 10) / 10});
   }
-  return (X.causerie[k] = {ton, sit, remontes:L.filter(x => x.e >= 1.5).length, vexes:L.filter(x => x.e <= -1).length, L});
+  return (T[k] = {ton, sit, remontes:L.filter(x => x.e >= 1.5).length, vexes:L.filter(x => x.e <= -1).length, L});
+}
+/* ---------- v190 : tirs au but (coupes : pas de prolongation, séance directement après 90 minutes) ---------- */
+const forceTir = (j, en) => (at(j, 'cpa') * 0.4 + at(j, 'fin') * 0.3 + at(j, 'san') * 0.3) - (100 - (en ?? 100)) / 25;
+function seance(r, A, B){
+  const seq = [], sc = [0, 0], p = (t, g) => borne(0.75 + 0.022 * (t - 10) - 0.018 * (g - 10), 0.5, 0.93);
+  for (let n = 0; n < 40; n++){
+    for (const k of [0, 1]){ const E = k ? B : A, O = k ? A : B, t = E.tireurs[n % E.tireurs.length], ok = r() < p(t.v, O.g.v); if (ok) sc[k]++; seq.push({k, id:t.id, ok});
+      if (n < 5){ const rest0 = 5 - (n + 1), rest1 = 5 - (k ? n + 1 : n); if (sc[0] + rest0 < sc[1] || sc[1] + rest1 < sc[0]) return {seq, score:sc, gagnant:sc[0] > sc[1] ? 0 : 1}; }
+      else if (k === 1 && sc[0] !== sc[1]) return {seq, score:sc, gagnant:sc[0] > sc[1] ? 0 : 1}; }
+  }
+  return {seq, score:sc, gagnant:sc[0] >= sc[1] ? 0 : 1};
+}
+function camp(L, g, tir){ const T = L.map(o => ({id:o.id, v:forceTir(o.j, o.en)})).sort((a, b) => b.v - a.v); const i = T.findIndex(t => t.id === tir); if (i > 0) T.unshift(T.splice(i, 1)[0]);
+  return {tireurs:T.length ? T : [{id:null, v:8}], g:{id:g ? g.id : null, v:g ? at(g.j, 'arr') * 0.7 + at(g.j, 'com') * 0.3 : 8}}; }
+/* séance du match détaillé : les joueurs sur le terrain, fatigue comprise */
+function tirsAuBut(X){
+  if (X.tab) return X.tab; idx();
+  const C = [0, 1].map(k => { const L = X.sur[k].filter(o => o.id && o.poste !== 'G').map(o => ({id:o.id, j:J(X, o.id), en:X.E[o.id]})), g = X.sur[k].find(o => o.id && o.poste === 'G');
+    return camp(L, g ? {id:g.id, j:J(X, g.id)} : null, (X.e[k].tireurs || {}).pen); });
+  return (X.tab = seance(hasard(melange(X.graine, 'tab')), C[0], C[1]));
+}
+/* séance d'un match joué au moteur rapide (compositions des équipes) */
+function tirsAuButRapide(M, a, b, graine){
+  idx(); const C = [a, b].map(e => { const F = D().FORMATIONS[e.form] || [], L = [], g = [];
+    e.tit.forEach((id, s) => { const j = id && M.joueurs[id]; if (!j) return; (F[s] && F[s][0] === 'G' ? g : L).push({id, j}); });
+    return camp(L, g[0] || null, (e.tireurs || {}).pen); });
+  return seance(hasard(melange(graine, 'tab')), C[0], C[1]);
 }
 
 /* ---------- notes des joueurs ---------- */
@@ -679,7 +719,7 @@ function resume(X){
     ev:X.ev.filter(e => e.type !== 'debut' && e.type !== 'fin' && e.type !== 'faute' && e.type !== 'arret' && e.type !== 'horsjeu' && e.type !== 'poteau' && e.type !== 'sortie' || e.but),
     perf:Object.fromEntries(Object.entries(X.perf).filter(([, p]) => p.min0 != null).map(([id, p]) => [id, {k:p.k, b:p.b, pd:p.pd, note:p.note, min:Math.max(0, (p.min1 ?? 90) - (p.min0 || 0)), tit:X.e[p.k].tit.includes(id) ? 1 : 0}])),
     cartons:{...X.cartons}, blessures:X.blessures.map(b => ({id:b.id, k:b.k, nom:b.nom, jours:b.jours})), forfait:X.forfait ?? null, add:[X.add1 || 0, X.add2 || 0], detaille:true,
-    moral:{...X.moralD}};
+    moral:{...X.moralD}, tab:X.tab || null, clips:X.clips || null};
 }
 
 /* ---------- niveau d'une équipe de match (moteur rapide, prévisions) ---------- */
@@ -713,5 +753,5 @@ function rapide(M, e0, e1, graine, opts = {}){
 }
 
 root.DMM = {hasard, melange, borne, sig, at, note20, familiarite, niveauA, xT, xG, creerMatch, pas, etape, jouer, temps, changementsAuto, remplacer, resume, niveauEquipe, rapide, positions, minute, nomJ,
-  remplacerManuel, consigneMatch, roleMatch, systemeMatch, causerie, notes, roleDe, etiquette, versDroite};
+  remplacerManuel, consigneMatch, roleMatch, systemeMatch, causerie, notes, roleDe, etiquette, versDroite, tirsAuBut, tirsAuButRapide};
 })(typeof window !== 'undefined' ? window : globalThis);

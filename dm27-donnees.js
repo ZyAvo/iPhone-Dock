@@ -1,4 +1,4 @@
-// mon-ecran-version: 25183ac2
+// mon-ecran-version: b61dfd39
 /* DM27 (v184) — District Manager 27 : données du jeu. Clubs et poules réels du District du Tarn (saison 2026-2027, composition
    validée par le Comité Directeur le 17/07/2026) et la poule D de Régional 3 Occitanie où jouent quatre clubs tarnais.
    Les joueurs, dirigeants et arbitres sont inventés. Pas d'affichage ici : window.DMD. */
@@ -119,7 +119,9 @@ const EQ = {
     zoneLibre:0.16, zoneCentre:-0.22, court:0.8, cfDirect:{auto:0.62, frappe:0.9, centre:0}, cfPortee:{auto:30, frappe:33}},
   ci:{tir:{plus:1.4, moins:0.55}, dri:{plus:1.22, moins:0.75}},
   causerie:{tons:{calme:{avanceL:1.5, avance:1.5, nul:1, retard:0, retardL:-0.5}, encourager:{avanceL:0.5, avance:1, nul:2, retard:2, retardL:1.5},
-    exiger:{avanceL:2.5, avance:2, nul:1.5, retard:1, retardL:0}, secouer:{avanceL:-3, avance:-2, nul:0, retard:2.5, retardL:3}}, caractere:1.5, jeunes:1, vexe:3.5, bruit:1, moral:2},
+    exiger:{avanceL:2.5, avance:2, nul:1.5, retard:1, retardL:0}, secouer:{avanceL:-3, avance:-2, nul:0, retard:2.5, retardL:3}}, avant:{calme:{favori:1.5, egal:1, outsider:0}, encourager:{favori:0.5, egal:1.5, outsider:2.5}, exiger:{favori:2.5, egal:1.5, outsider:0.5}, secouer:{favori:-1.5, egal:0, outsider:1.5}},
+    caractere:1.5, jeunes:1, vexe:3.5, bruit:1, moral:2},
+  entrainement:0.08,   // v190 : forme du jour ± 2 % selon la présence aux deux séances de la semaine
   moral:{effet:0.03, victoire:5, nul:1, defaite:-4, note:2, banc:-1, retour:0.15, centre:55},
 };
 /* v188 : rôles par poste (liste courte ; le premier est celui par défaut). [id, nom, description, effets, attributs du rôle]

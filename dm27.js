@@ -1,5 +1,5 @@
-// mon-ecran-version: f7af97a5
-/* DM27 (v184) — le monde et la saison, sans affichage : window.DM.
+// mon-ecran-version: d9e8b856
+/* DM27 (v184, v190 : coupes, absences, entraînement, temps de jeu, mutations, rapport sur l'adversaire) — le monde et la saison, sans affichage : window.DM.
    Clubs et équipes du District du Tarn et de la R3 (DMD), joueurs inventés, calendrier aller-retour du dimanche, classements,
    semaine (le match de ton équipe au moteur détaillé, les autres au moteur rapide), blessures, cartons et suspensions purgées
    avec les matchs de l'équipe, président (objectif, confiance, limogeage), jeunes du club, finances simples, fin de saison
@@ -33,7 +33,9 @@ function creerJoueur(M, r, poste, niveau, age, eqId){
 const statsSaison = () => ({j:0, tit:0, b:0, pd:0, min:0, notes:0, cj:0, cr:0});
 const ageDepart = r => r.pondere([[18, 4], [19, 6], [20, 8], [21, 9], [22, 9], [23, 9], [24, 9], [25, 9], [26, 8], [27, 8], [28, 7], [29, 6], [30, 6], [31, 5], [32, 4], [33, 3], [34, 2], [35, 1.5], [36, 1]]);
 const note = (j, poste) => Math.round(MM().note20(j, poste || j.poste) * 10) / 10;
-const dispo = (M, id) => { const j = M.joueurs[id]; return !!j && !j.bless && !(j.susp && j.susp.n > 0); };
+/* v190 : un joueur absent cette semaine (travail, examens, famille) n'est pas disponible */
+const absent = (M, j) => !!(j && j.abs && j.abs.sem === M.semaine && j.abs.saison === M.saison);
+const dispo = (M, id) => { const j = M.joueurs[id]; return !!j && !j.bless && !(j.susp && j.susp.n > 0) && !absent(M, j); };
 
 /* ---------- monde ---------- */
 function nouveauMonde(graine){
@@ -44,7 +46,7 @@ function nouveauMonde(graine){
   for (const [cid, num, div, poule] of D().EQUIPES) creerEquipe(M, r, cid, num, div, poule);
   for (const c of Object.values(M.clubs)) c.rep = repClub(M, c);
   M.calendrier = calendrierSaison(M, r);
-  remettreClassements(M);
+  remettreClassements(M); lancerCoupes(M);
   return M;
 }
 function creerClub(id, nom, sigle, ext, r){
@@ -121,9 +123,16 @@ function verifierCompo(M, eqId){
   tireursAuto(M, e); return change;
 }
 function equipeMatch(M, eqId, avecJeunes){
-  const e = M.equipes[eqId]; verifierCompo(M, eqId);
-  return {id:e.id, nom:nomEquipe(M, e), form:e.form, T:{...e.T}, tit:e.tit.slice(), banc:e.banc.slice(), tireurs:{...e.tireurs}, cap:e.cap, manuel:false,
-    roles:(e.roles || []).slice(), ci:JSON.parse(JSON.stringify(e.ci || {}))};   // v188 : rôles par place du système, consignes individuelles par joueur
+  const e = M.equipes[eqId]; verifierCompo(M, eqId); const humain = !!(M.manager && eqId === M.manager.equipe);
+  return {id:e.id, nom:nomEquipe(M, e), form:e.form, T:{...e.T}, tit:e.tit.slice(), banc:e.banc.slice(), tireurs:{...e.tireurs}, cap:e.cap, manuel:false, humain,
+    roles:humain || (e.roles && e.roles.length) ? (e.roles || []).slice() : rolesIA(M, e), ci:JSON.parse(JSON.stringify(e.ci || {}))};   // v188 : rôles par place, consignes individuelles
+}
+/* v190 : l'ordinateur donne à chacun le rôle qui lui va le mieux (seulement s'il est nettement meilleur que le rôle par défaut) */
+function rolesIA(M, e){
+  const F = D().FORMATIONS[e.form] || [], R = D().ROLES || {}, fit = (j, r) => r[4].reduce((s, k) => s + MM().at(j, k), 0) / r[4].length;
+  return F.map((f, s) => { const j = M.joueurs[e.tit[s]], L = R[f[0]] || []; if (!j || L.length < 2) return undefined;
+    const d = fit(j, L[0]); let best = L[0], bv = d; for (const r of L.slice(1)){ const v = fit(j, r); if (v > bv){ bv = v; best = r; } }
+    return bv > d + 1 ? best[0] : undefined; });
 }
 
 /* ---------- calendrier : dimanches de septembre à mai, trêve des fêtes ---------- */
@@ -139,15 +148,172 @@ function dimanches(an){
     if (!treve) S.push(d.getTime()); d = new Date(d.getTime() + 7 * 864e5); }
   return S;
 }
+/* v190 : semaines réservées aux coupes (Coupe de France en automne, les autres coupes ensuite), les journées se répartissent sur les autres */
+const SEM_CDF = [1, 3, 5, 7, 9, 11], SEM_COUPES = [14, 17, 20, 23, 26, 29];
 function calendrierSaison(M, r){
-  const W = dimanches(M.saison).map(date => ({date, matchs:[]}));
+  const W = dimanches(M.saison).map(date => ({date, matchs:[]})), maxJ = Math.max(...Object.values(M.poules).map(ids => (ids.length + ids.length % 2 - 1) * 2));
+  let coupe = [...SEM_CDF, ...SEM_COUPES].filter(i => i < W.length - 1);
+  while (W.length - coupe.length < maxJ && coupe.length) coupe.pop();
+  const C = new Set(coupe), lib = W.map((_, i) => i).filter(i => !C.has(i));
+  for (const i of coupe) W[i].coupe = SEM_CDF.includes(i) ? 'cdf' : 'coupes';
   for (const [cle, ids] of Object.entries(M.poules)){
     const ordre = ids.slice().sort(() => r() - 0.5), tours = bergerTours(ordre), n = tours.length;
-    /* répartir les journées sur les semaines (les semaines libres servent aux coupes, plus tard) */
-    tours.forEach((m, t) => { const w = Math.min(W.length - 1, Math.round(t * (W.length - 1) / Math.max(1, n - 1) * (n > 20 ? 1 : 0.92)));
+    tours.forEach((m, t) => { const w = lib[Math.min(lib.length - 1, Math.round(t * (lib.length - 1) / Math.max(1, n - 1) * (n > 20 ? 1 : 0.92)))];
       for (const [a, b] of m) W[w].matchs.push({id:`${M.saison}-${cle}-${t + 1}-${a}`, poule:cle, journee:t + 1, dom:a, ext:b, res:null}); });
   }
   return W;
+}
+
+/* ---------- v190 : coupes (élimination directe, l'équipe de la plus petite division reçoit, tirs au but sans prolongation) ---------- */
+const COUPES = [
+  {id:'cdf', nom:'Coupe de France', sem:SEM_CDF, qui:(M, e) => e.num === 1},
+  {id:'occ', nom:'Coupe d\'Occitanie', sem:SEM_COUPES, qui:(M, e) => e.num === 1 && (e.div === 'R3' || e.div === 'D1')},
+  {id:'tarn', nom:'Coupe du Tarn', sem:SEM_COUPES, qui:(M, e) => e.num === 1 && ['D2', 'D3', 'D4'].includes(e.div) && !M.clubs[e.club].ext},
+  {id:'res', nom:'Challenge des réserves', sem:SEM_COUPES, qui:(M, e) => e.num > 1 && !M.clubs[e.club].ext},
+];
+function lancerCoupes(M){
+  M.coupes = {};
+  for (const C of COUPES){
+    const ids = Object.values(M.equipes).filter(e => !e.hors && C.qui(M, e)).map(e => e.id), sems = C.sem.filter(i => M.calendrier[i] && M.calendrier[i].coupe);
+    if (ids.length < 2 || !sems.length) continue;
+    const cible = C.id === 'cdf' ? Math.max(1, Math.round(ids.length / 20)) : 1;   // Coupe de France : les qualifiés passent au 7e tour (fédéral, hors du jeu)
+    const R = Math.min(sems.length, Math.max(1, Math.ceil(Math.log2(ids.length / cible))));
+    M.coupes[C.id] = {id:C.id, nom:C.nom, sem:sems.slice(sems.length - R), tour:0, restants:ids, cible, tours:[], fini:false, vainqueurs:null};
+    tirage(M, C.id);
+  }
+}
+const nieme = n => n === 1 ? '1er' : n + 'e';
+const libTour = (co, t) => { const reste = co.sem.length - t; return co.id === 'cdf' ? `${nieme(t + (co.sem.length < 6 ? 6 - co.sem.length : 0))} tour` : reste === 0 ? 'Finale' : reste === 1 ? 'Demi-finales' : reste === 2 ? 'Quarts de finale' : reste === 3 ? 'Huitièmes de finale' : `${nieme(t)} tour`; };
+function tirage(M, cid){
+  const co = M.coupes[cid], t = co.tour, w = co.sem[t], W = M.calendrier[w]; if (!W) return;
+  const r = hasard(melange(M.graine, 'tirage', cid, M.saison, t)), n = co.restants.length, P = co.cible * 2 ** (co.sem.length - t - 1), nbM = Math.max(1, Math.min(Math.floor(n / 2), n - P));
+  /* exemptés : les équipes des plus hautes divisions (puis au hasard) */
+  const L = co.restants.slice().sort(() => r() - 0.5).sort((a, b) => ordreDiv(M.equipes[a].div) - ordreDiv(M.equipes[b].div));
+  const exempts = L.slice(0, n - 2 * nbM), jouent = L.slice(n - 2 * nbM).sort(() => r() - 0.5), ms = [];
+  for (let i = 0; i + 1 < jouent.length; i += 2){ let a = jouent[i], b = jouent[i + 1]; const da = ordreDiv(M.equipes[a].div), db = ordreDiv(M.equipes[b].div); if (db > da) [a, b] = [b, a];
+    const m = {id:`${M.saison}-${cid}-${t + 1}-${a}`, coupe:cid, tour:t + 1, lib:libTour(co, t + 1), poule:null, dom:a, ext:b, res:null}; W.matchs.push(m); ms.push(m.id); }
+  co.tours.push({sem:w, lib:libTour(co, t + 1), matchs:ms, exempts});
+  const id = equipeJoueur(M); if (!id || !co.restants.includes(id)) return;
+  const m = W.matchs.find(x => x.coupe === cid && (x.dom === id || x.ext === id));
+  message(M, `${co.nom} : tirage du ${libTour(co, t + 1).toLowerCase()}`, m ? `${nomEquipe(M, M.equipes[m.dom])} reçoit ${nomEquipe(M, M.equipes[m.ext])} le ${new Date(W.date).toLocaleDateString('fr-FR', {day:'numeric', month:'long', timeZone:'UTC'})}. Pas de prolongation : tirs au but en cas d'égalité.` : `${nomEquipe(M, M.equipes[id])} est exempté de ce tour.`, 'coupe');
+}
+const qualifie = m => !m.res ? null : m.res.score[0] > m.res.score[1] ? m.dom : m.res.score[0] < m.res.score[1] ? m.ext : m.res.tab ? (m.res.tab.gagnant === 0 ? m.dom : m.ext) : m.dom;
+/* après les matchs de la semaine : qualifiés, tour suivant ou palmarès */
+function avancerCoupes(M, S){
+  if (!M.coupes) return;
+  for (const co of Object.values(M.coupes)){
+    if (co.fini) continue; const T = co.tours[co.tour]; if (!T || M.calendrier[T.sem] !== S) continue;
+    const ms = S.matchs.filter(m => m.coupe === co.id && m.tour === co.tour + 1);
+    co.restants = [...T.exempts, ...ms.map(qualifie).filter(Boolean)]; co.tour++;
+    if (co.tour >= co.sem.length || co.restants.length <= co.cible){
+      co.fini = true; co.vainqueurs = co.restants.slice(); const noms = co.vainqueurs.map(id => nomEquipe(M, M.equipes[id])).join(', ');
+      M.palmares.push({saison:M.saison, coupe:co.id, nom:noms, champion:co.vainqueurs[0]});
+      const id = equipeJoueur(M);
+      if (id && co.vainqueurs.includes(id)){ M.manager.confiance = Math.min(100, M.manager.confiance + (co.id === 'cdf' ? 10 : 12));
+        message(M, co.id === 'cdf' ? 'Qualifiés pour le 7e tour de la Coupe de France !' : `${co.nom} : on la gagne !`, co.id === 'cdf' ? `${nomEquipe(M, M.equipes[id])} sort des tours régionaux et rejoindra les clubs nationaux. Toute la commune en parle.` : `Le trophée rejoint la vitrine du club. Le président est aux anges.`, 'coupe'); }
+      else if (id && co.id !== 'cdf') message(M, `${co.nom} : ${noms}`, `${noms} remporte la ${co.nom}.`, 'coupe');
+    } else tirage(M, co.id);
+  }
+}
+
+/* ---------- v190 : vie du groupe : absences de la semaine, entraînement, temps de jeu ---------- */
+const TRAVAIL_WE = {Infirmier:0.12, Boulanger:0.14, Cuisinier:0.14, Pompier:0.12, Agriculteur:0.08, 'Agent de production':0.08, 'Intérimaire':0.08, Livreur:0.07, Commercial:0.05, 'Kiné':0.04, Chauffeur:0.06, Cariste:0.05};
+const ETUDES = new Set(['Étudiant', 'Lycéen', 'Apprenti']);
+function absences(M){
+  const S = semaine(M); if (!S) return; const r = hasard(melange(M.graine, 'abs', M.saison, M.semaine)), mois = new Date(S.date).getUTCMonth(), exams = mois === 11 || mois === 0 || mois === 4;
+  const id = equipeJoueur(M), L = [];
+  for (const e of Object.values(M.equipes)) for (const jid of e.effectif){ const j = M.joueurs[jid]; if (!j || j.bless) continue; const x = r();
+    let raison = null; const pt = TRAVAIL_WE[j.metier] || 0, pe = ETUDES.has(j.metier) && exams ? 0.1 : 0;
+    if (x < pt) raison = 'travaille ce week-end'; else if (x < pt + pe) raison = 'examens'; else if (x < pt + pe + 0.02) raison = r() < 0.5 ? 'raisons familiales' : 'déplacement personnel';
+    if (raison){ j.abs = {sem:M.semaine, saison:M.saison, r:raison}; if (e.id === id) L.push(`${nomJ(j)} (${raison})`); } }
+  if (id && L.length && S.matchs.some(m => m.dom === id || m.ext === id)) message(M, `Absences : ${L.length} joueur${L.length > 1 ? 's' : ''}`, `Pour dimanche, il manquera : ${L.join(', ')}.`, 'groupe');
+  if (id) verifierCompo(M, id);
+}
+/* entraînement de la semaine (ton équipe) : deux séances, la présence dépend de la motivation et du travail ; elle pèse sur la forme et la progression */
+function entrainement(M){
+  const id = equipeJoueur(M); if (!id) return; const r = hasard(melange(M.graine, 'entr', M.saison, M.semaine));
+  for (const jid of M.equipes[id].effectif){ const j = M.joueurs[jid]; if (!j || j.bless){ continue; }
+    const p = borne(0.66 + 0.025 * (MM().at(j, 'det') - 10) - (TRAVAIL_WE[j.metier] ? 0.1 : 0) - (absent(M, j) ? 0.3 : 0), 0.2, 0.96);
+    const n = (r() < p ? 1 : 0) + (r() < p ? 1 : 0); j.entrS = n; j.entr = Math.round(((j.entr ?? 0.75) * 0.6 + n / 2 * 0.4) * 100) / 100; }
+}
+/* temps de jeu : un bon joueur qui ne joue pas réclame, puis s'en va */
+function tempsDeJeu(M, res){
+  const id = equipeJoueur(M), e = M.equipes[id]; if (!e) return; const notes = e.effectif.map(x => note(M.joueurs[x])).sort((a, b) => b - a), med = notes[Math.floor(notes.length / 2)] || 0;
+  for (const jid of e.effectif.slice()){ const j = M.joueurs[jid]; if (!j || j.jeune) continue; const p = res.perf[jid];
+    if (p && p.min >= 25){ j.attente = 0; delete j.reclame; continue; } if (!dispo(M, jid) || j.poste === 'G') continue; j.attente = (j.attente || 0) + 1;   // un gardien remplaçant ne réclame pas
+    if (note(j) < med) continue;
+    if (j.attente === 4){ j.reclame = true; message(M, `${nomJ(j)} veut jouer`, `${nomJ(j)} n'a presque pas joué depuis quatre matchs. Il attend du temps de jeu, sinon il regardera ailleurs.`, 'groupe'); }
+    if (j.attente >= 7 && j.reclame && e.effectif.length > 16){ const dest = partir(M, j, e); message(M, `Départ : ${nomJ(j)}`, `Sans temps de jeu, ${nomJ(j)} a demandé sa licence pour ${dest}.`, 'groupe'); }
+  }
+}
+/* un joueur quitte une équipe pour une autre (même division ou en dessous, autre club) */
+function partir(M, j, e){
+  const r = hasard(melange(M.graine, 'part', j.id, M.saison, M.semaine)), i = ordreDiv(e.div);
+  const L = Object.values(M.equipes).filter(o => o.club !== e.club && !o.hors && ordreDiv(o.div) >= i && ordreDiv(o.div) <= i + 1 && o.effectif.length < 22);
+  retirer(M, j.id, e); const o = L.length ? r.choix(L) : null; if (!o){ delete M.joueurs[j.id]; return 'un autre district'; }
+  o.effectif.push(j.id); j.eq = o.id; j.attente = 0; j.num = 0; numeroter(M, o); return nomEquipe(M, o);
+}
+function retirer(M, jid, e){ e.effectif = e.effectif.filter(x => x !== jid); e.tit = e.tit.map(x => x === jid ? null : x); e.banc = e.banc.filter(x => x !== jid); verifierCompo(M, e.id); }
+
+/* ---------- v190 : mutations (recrutement) : période normale avant la 1re journée, hors période jusqu'à fin janvier ; 6 mutés par saison dont 2 hors période ---------- */
+const MUT = {max:6, hors:2, effectifMax:25, effectifMin:14};
+function periodeMutations(M){ const S = semaine(M); if (!S) return 'fermee'; if (M.semaine === 0) return 'normale'; const d = new Date(S.date); return d.getUTCMonth() >= 7 || d.getUTCMonth() === 0 ? 'hors' : 'fermee'; }
+function compteurMutes(M){ const c = M.manager; if (!c.mutes || c.mutes.saison !== M.saison) c.mutes = {saison:M.saison, n:0, hors:0}; return c.mutes; }
+function interet(M, j, e){
+  const moi = M.equipes[equipeJoueur(M)], d = ordreDiv(e.div) - ordreDiv(moi.div), F = D().FORMATIONS[moi.form];
+  let p = d > 0 ? 0.55 + 0.1 * Math.min(2, d - 1) : d === 0 ? 0.32 : 0.08;
+  const places = moi.tit.map((id, s) => [F[s][0], id]).filter(([poste]) => poste === j.poste || MM().niveauA(j, poste) >= note(j) - 0.5);
+  if (places.some(([poste, id]) => !id || MM().niveauA(j, poste) > MM().niveauA(M.joueurs[id], poste) + 0.3)) p += 0.15;   // il sera titulaire
+  p += (M.clubs[moi.club].rep - M.clubs[e.club].rep) / 120 - (j.age >= 31 ? 0.1 : 0) + (j.age <= 22 ? 0.05 : 0) - ((j.moral ?? 50) > 65 ? 0.05 : 0);
+  return borne(p, 0.03, 0.9);
+}
+const fraisMutation = (M, j) => Math.round((D().ECO.licence[M.equipes[equipeJoueur(M)].div] || 100) * 1.6 / 10) * 10;
+function candidats(M, poste){
+  const id = equipeJoueur(M), moi = M.equipes[id], i = ordreDiv(moi.div), notes = moi.effectif.map(x => note(M.joueurs[x])).sort((a, b) => b - a), seuil = (notes[13] ?? notes[notes.length - 1] ?? 0) - 0.4, L = [];
+  for (const e of Object.values(M.equipes)){ if (e.club === moi.club || e.hors || ordreDiv(e.div) < i - 1) continue;
+    for (const jid of e.effectif){ const j = M.joueurs[jid]; if (!j || j.jeune || j.bless || (poste && j.poste !== poste)) continue; const n = note(j); if (n < seuil) continue; L.push({j, e, n}); } }
+  return L.map(x => ({...x, p:interet(M, x.j, x.e)})).sort((a, b) => (b.n + 5 * b.p) - (a.n + 5 * a.p)).slice(0, 30).map(x => ({...x, frais:fraisMutation(M, x.j), refuse:x.j.refus && x.j.refus.saison === M.saison && x.j.refus.sem === M.semaine}));
+}
+function recruter(M, jid){
+  const per = periodeMutations(M), mu = compteurMutes(M), moi = M.equipes[equipeJoueur(M)], j = M.joueurs[jid], e = j && M.equipes[j.eq];
+  if (!j || !e) return {ok:false, msg:'Joueur introuvable'};
+  if (per === 'fermee') return {ok:false, msg:'Les mutations sont fermées jusqu\'à l\'été'};
+  if (mu.n >= MUT.max) return {ok:false, msg:`Déjà ${MUT.max} mutés cette saison`};
+  if (per === 'hors' && mu.hors >= MUT.hors) return {ok:false, msg:`Déjà ${MUT.hors} mutés hors période`};
+  if (moi.effectif.length >= MUT.effectifMax) return {ok:false, msg:`Effectif complet (${MUT.effectifMax}) : libère d'abord un joueur`};
+  if (j.refus && j.refus.saison === M.saison && j.refus.sem === M.semaine) return {ok:false, msg:'Il a déjà dit non cette semaine'};
+  const r = hasard(melange(M.graine, 'mut', jid, M.saison, M.semaine)), F = M.clubs[moi.club].fin, frais = fraisMutation(M, j);
+  if (!(r() < interet(M, j, e))){ j.refus = {saison:M.saison, sem:M.semaine}; return {ok:false, msg:`${nomJ(j)} préfère rester à ${nomEquipe(M, e)}`}; }
+  retirer(M, jid, e); if (e.effectif.length < 15) completerEffectif(M, r, e, false);
+  moi.effectif.push(jid); j.eq = moi.id; j.num = 0; j.mute = M.saison; j.attente = 0; j.moral = 60; numeroter(M, moi);
+  mu.n++; if (per === 'hors') mu.hors++;
+  if (F){ F.dep['Mutations'] = (F.dep['Mutations'] || 0) + frais; F.solde -= frais; }
+  message(M, `Arrivée : ${nomJ(j)}`, `${nomJ(j)} (${j.poste}, ${j.age} ans) quitte ${nomEquipe(M, e)} et signe chez nous. Frais de mutation : ${frais} €.`, 'groupe');
+  return {ok:true, msg:`${nomJ(j)} signe chez nous !`};
+}
+function liberer(M, jid){
+  const moi = M.equipes[equipeJoueur(M)], j = M.joueurs[jid]; if (!j || !moi.effectif.includes(jid)) return {ok:false, msg:'Joueur introuvable'};
+  if (j.jeune) return {ok:false, msg:'C\'est un jeune du club'}; if (moi.effectif.length <= MUT.effectifMin) return {ok:false, msg:`Il faut garder au moins ${MUT.effectifMin} joueurs`};
+  const dest = partir(M, j, moi); return {ok:true, msg:`${nomJ(j)} part à ${dest}`};
+}
+
+/* ---------- v190 : rapport de l'adjoint sur l'adversaire ---------- */
+function rapport(M, m){
+  const id = equipeJoueur(M), adv = m.dom === id ? m.ext : m.dom, e = M.equipes[adv], em = equipeMatch(M, adv), moi = equipeMatch(M, id), C = D().CONSIGNES;
+  const lib = (k) => { const c = C[k]; const v = e.T[k] || c.v[0][0]; return (c.v.find(x => x[0] === v) || c.v[0])[1]; };
+  const F = D().FORMATIONS[e.form], dang = em.tit.map((jid, s) => [jid, F[s][0]]).filter(([jid, p]) => jid && D().POSTES[p].ligne !== 'D' && p !== 'G')
+    .map(([jid, p]) => [jid, MM().note20(M.joueurs[jid], p)]).sort((a, b) => b[1] - a[1]).slice(0, 2).map(x => x[0]);
+  const nA = MM().niveauEquipe(M, em), nM = MM().niveauEquipe(M, moi), absents = e.effectif.filter(x => !dispo(M, x)).length, conseils = [];
+  if (e.T.bloc === 'haut') conseils.push('Ils défendent haut : des ballons dans leur dos peuvent faire mal (attaquant de profondeur, passes directes).');
+  if (e.T.bloc === 'bas') conseils.push('Ils attendent bas : il faudra de la patience et des frappes de loin, ou des centres.');
+  if (e.T.horsjeu === 'oui') conseils.push('Ils jouent le piège du hors-jeu : attention aux appels trop tôt.');
+  if (e.T.pressing === 'fort') conseils.push('Ils pressent fort : ils fatigueront en fin de match, garde des changements.');
+  if (e.T.mentalite === 'offensive') conseils.push('Ils attaquent beaucoup : il y aura de l\'espace en contre.');
+  if (nA > nM + 0.8) conseils.push('Ils sont plus forts sur le papier : un bloc bas et une mentalité prudente limiteraient la casse.');
+  else if (nM > nA + 0.8) conseils.push('On est favoris : on peut prendre le jeu à notre compte.');
+  if (dang[0]) conseils.push(`Leur joueur clé : ${nomJ(M.joueurs[dang[0]])}. Tu peux le faire marquer individuellement (Tactique › rôle d'un défenseur).`);
+  return {adv, form:e.form, consignes:['mentalite', 'bloc', 'pressing', 'passes', 'largeur', 'horsjeu'].map(k => [C[k].nom, lib(k)]), cpa:['corners', 'coupsFrancs', 'marquageCPA'].map(k => [C[k].nom, lib(k)]),
+    danger:dang, niveau:[nM, nA], forme:e.forme.slice(), absents, conseils, rang:m.poule ? rangDe(M, adv) : null};
 }
 
 /* ---------- classements ---------- */
@@ -176,7 +342,7 @@ function choisirClub(M, eqId, nom){
   const e = M.equipes[eqId], c = M.clubs[e.club];
   M.manager = {nom:nom || 'Coach', equipe:eqId, club:c.id, confiance:60, depuis:M.saison, limoge:false, carriere:[], objectif:null};
   initClubJoueur(M, hasard(melange(M.graine, 'club')));
-  objectifSaison(M);
+  objectifSaison(M); absences(M);
   message(M, `Bienvenue à ${c.nom}`, `Le bureau t'a confié ${e.num > 1 ? `l'équipe ${e.num} du club` : 'l\'équipe première'}, en ${D().DIVISIONS.find(d => d.id === e.div).nom}${e.poule === 'U' ? '' : ` (poule ${e.poule})`}. Objectif du président : ${libObjectif(M.manager.objectif)}.`, 'club');
   return M;
 }
@@ -231,7 +397,7 @@ function appliquerMatch(M, m, res){
   for (const b of res.blessures || []){ const j = M.joueurs[b.id]; if (j && !j.bless){ j.bless = {nom:b.nom, jours:b.jours}; } }
   /* forme récente des équipes */
   ids.forEach((eid, k) => { const e = M.equipes[eid], f = res.score[k], c = res.score[1 - k]; e.forme.push(f > c ? 'V' : f === c ? 'N' : 'D'); if (e.forme.length > 5) e.forme.shift(); });
-  if (ids.includes(equipeJoueur(M))) apresMatchJoueur(M, m, res);
+  if (ids.includes(equipeJoueur(M))){ apresMatchJoueur(M, m, res); tempsDeJeu(M, res); }
 }
 function suspendre(M, j, n, raison){ j.susp = {n:(j.susp ? j.susp.n : 0) + n, r:raison};
   if (M.manager && M.equipes[M.manager.equipe].effectif.includes(j.id)) message(M, `Suspension : ${nomJ(j)}`, `${nomJ(j)} est suspendu ${n} match${n > 1 ? 's' : ''} (${raison}).`, 'disc'); }
@@ -239,8 +405,14 @@ function apresMatchJoueur(M, m, res){
   const id = equipeJoueur(M), k = m.dom === id ? 0 : 1, adv = M.equipes[k ? m.dom : m.ext], f = res.score[k], c = res.score[1 - k];
   /* confiance du président : écart entre le résultat et ce qu'on attendait, d'après les niveaux */
   const nE = MM().niveauEquipe(M, equipeMatch(M, id)), nA = MM().niveauEquipe(M, equipeMatch(M, adv.id)), att = borne(0.5 + (nE - nA) * 0.09 + (k === 0 ? 0.05 : -0.05), 0.1, 0.9);
-  const pts = f > c ? 1 : f === c ? 0.4 : 0, delta = (pts - att) * 9;
+  const qual = m.coupe ? qualifie(m) === id : null, pts = m.coupe ? (qual ? 1 : 0) : f > c ? 1 : f === c ? 0.4 : 0, delta = (pts - att) * (m.coupe ? 5 : 9);
   M.manager.confiance = Math.round(borne(M.manager.confiance + delta, 0, 100));
+  /* v190 : coupe : exploit contre plus fort, élimination contre plus petit ; on ne garde le ralenti des buts que pour les 5 derniers matchs */
+  if (m.coupe){ const dv = ordreDiv(adv.div) - ordreDiv(M.equipes[id].div), co = M.coupes && M.coupes[m.coupe];
+    if (qual && dv < 0) message(M, `Exploit en ${co ? co.nom : 'coupe'} !`, `${nomEquipe(M, M.equipes[id])} élimine ${nomEquipe(M, adv)}, qui joue ${-dv} division${dv < -1 ? 's' : ''} au-dessus. Le village est en fête.`, 'coupe');
+    else if (!qual && dv > 0) message(M, `Élimination en ${co ? co.nom : 'coupe'}`, `Sortis par ${nomEquipe(M, adv)}, une division en dessous : le président fait la grimace.`, 'coupe');
+    else if (!qual) message(M, `Fin de parcours en ${co ? co.nom : 'coupe'}`, `${nomEquipe(M, adv)} nous élimine (${m.lib}).`, 'coupe'); }
+  { let n = 0; for (let w = M.semaine; w >= 0; w--) for (const x of (M.calendrier[w] || {matchs:[]}).matchs) if (x.res && x.res.clips && (x.dom === id || x.ext === id) && x !== m && ++n >= 5) delete x.res.clips; }
   /* v188 : moral du groupe (résultat, note du match, causerie ; ceux qui n'ont pas joué perdent un peu) */
   const MO = D().EQ.moral, eq = M.equipes[id];
   for (const jid of eq.effectif){ const j = M.joueurs[jid]; if (!j) continue; const p = res.perf[jid];
@@ -259,12 +431,20 @@ function finances(M, m, k){
 function terminerSemaine(M, X){
   const S = semaine(M); if (!S) return null;
   const mj = matchDuJoueur(M);
-  for (const m of S.matchs){ if (m.res) continue; const res = mj && m.id === mj.id && X ? MM().resume(X) : simulerMatch(M, m); appliquerMatch(M, m, res); }
+  if (!M.coupes && M.semaine === 0) lancerCoupes(M);   // v190 : coupes (une partie d'avant la v190 les aura à la saison suivante)
+  if (M.manager && M.entrSem !== M.saison * 100 + M.semaine){ M.entrSem = M.saison * 100 + M.semaine; entrainement(M); }
+  for (const m of S.matchs){ if (m.res) continue; const moi = mj && m.id === mj.id && X;
+    if (moi && m.coupe && X.score[0] === X.score[1]) MM().tirsAuBut(X);
+    const res = moi ? MM().resume(X) : simulerMatch(M, m);
+    if (m.coupe && res.score[0] === res.score[1] && !res.tab) res.tab = MM().tirsAuButRapide(M, equipeMatch(M, m.dom), equipeMatch(M, m.ext), grainePour(M, m));
+    appliquerMatch(M, m, res); }
+  avancerCoupes(M, S);
   retourJeunes(M);
   semaineVie(M);
   M.semaine++;
   if (M.manager && !M.manager.limoge) verifierLimogeage(M);
   if (!semaine(M)) finDeSaison(M);
+  absences(M);
   return S;
 }
 function semaineVie(M){
@@ -273,7 +453,7 @@ function semaineVie(M){
     if (j.bless){ j.bless.jours -= 7; if (j.bless.jours <= 0){ j.bless = null; j.energie = 80; if (M.manager && j.eq === M.manager.equipe) message(M, `Retour : ${nomJ(j)}`, `${nomJ(j)} est rétabli.`, 'bless'); } }
     j.energie = Math.min(100, (j.energie ?? 100) + 30 + MM().at(j, 'end') * 0.8);
     if (j.moral != null){ const MO = D().EQ.moral; j.moral = Math.round(j.moral + (MO.centre - j.moral) * MO.retour); }   // v188 : le moral revient doucement vers la normale
-    progresser(j, r, 1 / 40);
+    progresser(j, r, 1 / 40 * (j.entr != null ? 0.6 + 0.8 * j.entr : 1));   // v190 : l'entraînement fait progresser
   }
   /* fin de semaine du club : licences et subvention au bon moment */
   if (M.manager){ const c = M.clubs[M.manager.club], F = c.fin, e = M.equipes[M.manager.equipe], E = D().ECO;
@@ -350,7 +530,7 @@ function finDeSaison(M){
   /* équipes et joueurs : âge, retraites, effectifs complétés */
   ete(M, r);
   M.saison++; M.semaine = 0;
-  M.calendrier = calendrierSaison(M, r); remettreClassements(M);
+  M.calendrier = calendrierSaison(M, r); remettreClassements(M); lancerCoupes(M);
   for (const c of Object.values(M.clubs)) c.rep = repClub(M, c);
   if (M.manager && !M.manager.limoge){ objectifSaison(M); const e = M.equipes[idJ];
     bilan.push(`Saison ${M.saison}-${M.saison + 1} : ${D().DIVISIONS.find(d => d.id === e.div).nom}, poule ${e.poule}. Objectif : ${libObjectif(M.manager.objectif)}.`); }
@@ -458,7 +638,7 @@ function charger(txt){
   return M;
 }
 
-root.DM = {VERSION, nouveauMonde, choisirClub, clubsDeDepart, clubsLibres, reprendre, compoAuto, verifierCompo, equipeMatch, nomEquipe, note, dispo, nomJ, classement, pouleDe, rangDe,
+root.DM = {COUPES, lancerCoupes, absent, rapport, candidats, recruter, liberer, periodeMutations, compteurMutes, MUT, qualifie, libTour, TRAVAIL_WE, nouveauMonde, choisirClub, clubsDeDepart, clubsLibres, reprendre, compoAuto, verifierCompo, equipeMatch, nomEquipe, note, dispo, nomJ, classement, pouleDe, rangDe,
   semaine, matchDuJoueur, preparerMatch, simulerMatch, terminerSemaine, appliquerMatch, equipeJoueur, libObjectif, jeunes, convoquerJeune, integrerJeune, renvoyerJeune, retourJeunes,
   serialiser, charger, ordreDiv, message, finDeSaison, AGE_SENIOR, tireursAuto, numeroter};
 })(typeof window !== 'undefined' ? window : globalThis);

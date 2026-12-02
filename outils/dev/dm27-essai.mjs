@@ -1,4 +1,4 @@
-// mon-ecran-version: 20eabdab
+// mon-ecran-version: 6e6910f4
 // DM27 : banc d'essai du moteur. Usage : node outils/dev/dm27-essai.mjs [matchs par division] [saisons] [options]
 // options : --sans-divisions, --rapide (cale le moteur rapide sur le moteur détaillé et affiche les paramètres), --systemes (matrice des systèmes),
 //           --consignes (effet des consignes), --graine=N
@@ -24,7 +24,7 @@ const t0 = Date.now(), ok = (v, a, b) => v >= a && v <= b ? 'OK ' : '!! ';
 const moy = L => L.reduce((a, b) => a + b, 0) / (L.length || 1), pc = (n, t) => (100 * n / (t || 1)).toFixed(0) + ' %';
 
 const M = DM.nouveauMonde(graine);
-const tous = M.calendrier.flatMap(W => W.matchs);
+const tous = M.calendrier.flatMap(W => W.matchs).filter(m => m.poule)   // v190 : sans les matchs de coupe;
 const echantillon = [];
 console.log(`DM27 — banc d'essai (graine ${graine})`);
 for (const DV of opt('sans-divisions') ? [] : DMD.DIVISIONS){   // --sans-divisions : seulement les essais demandés
@@ -156,7 +156,8 @@ if (nbS > 0){
     while (W.saison === sais){ DM.terminerSemaine(W); semaines++; if (semaines > 60 * nbS) break; }
     const champ = W.palmares.filter(p => p.saison === sais), h = W.histo.find(x => x.saison === sais);
     const tot = {}; for (const e of Object.values(W.equipes)) tot[e.div] = (tot[e.div] || 0) + 1;
-    console.log(`\nSaison ${sais}-${sais + 1} : ${champ.map(p => p.poule + ' ' + p.nom).join(' · ')}`);
+    console.log(`\nSaison ${sais}-${sais + 1} : ${champ.filter(p => p.poule).map(p => p.poule + ' ' + p.nom).join(' · ')}`);
+    console.log(`  coupes (v190) : ${champ.filter(p => p.coupe).map(p => p.coupe + ' ' + p.nom).join(' · ') || 'aucune'}`);
     console.log(`  équipes par division ensuite : ${JSON.stringify(tot)} · joueurs : ${Object.keys(W.joueurs).length}`);
     if (h) console.log(`  équipe gérée : ${h.rang}e sur ${h.n} (objectif ${h.objectif} ${h.ok ? 'atteint' : 'manqué'}) · confiance ${W.manager.confiance}${W.manager.limoge ? ' · limogé' : ''}`);
     if (W.manager.limoge){ DM.reprendre(W, DM.clubsLibres(W)[0]); }
