@@ -1,4 +1,4 @@
-// mon-ecran-version: 6526b131
+// mon-ecran-version: 219e3e42
 /* QM27 (v88, lot 5) — le domaine du club : bâtiments sorciers (niveaux 1 à 5 et améliorations au choix aux niveaux 3 et 5),
    stade en quatre tribunes, Bazar (produits et prix), sponsor maillot et panneaux à négocier, supporters, emprunt à la Banque des Gobelins,
    salle des trophées et palmarès, petits événements. Sans affichage : expose window.QMB (bonus lus par le moteur) et complète window.QMC.
@@ -197,16 +197,17 @@ function palmaresAncien(M){
 function titres(M, c){
   const L = palmaresAncien(M).filter(x => x.club === c.id).map(x => ({saison:x.saison, titre:`Champion · ${Q().ligueDe(M, x.ligue).court}`, ancien:true, cle:x.ligue}));
   for (const h of M.histo) for (const [lg, id] of Object.entries(h.champions || {})) if (id === c.id) L.push({saison:h.saison, titre:`Champion · ${Q().ligueDe(M, lg).court}`, ancien:false, cle:lg});
-  for (const h of M.europeHist || []) if (h.v === c.id) L.push({saison:`${h.saison}-${String(h.saison + 1).slice(2)}`, titre:root.QME ? root.QME.NOM : 'Coupe', ancien:false, cle:'eu'});   // v111
+  for (const h of M.europeHist || []) if (h.v === c.id) L.push({saison:`${h.saison}-${String(h.saison + 1).slice(2)}`, titre:root.QME ? root.QME.NOM : 'Coupe', ancien:false, cle:root.QMW && root.QMW.continentDeClub ? root.QMW.continentDeClub(c.id) : 'eu'});   // v111 ; v198 : 'am', 'af' ou 'ao' hors d'Europe
   for (const h of M.mondialHist || []) if (h.v === c.id) L.push({saison:`${h.saison}-${String(h.saison + 1).slice(2)}`, titre:'Mondial des clubs', ancien:false, cle:'mc'});   // v195
   if (M.monde) for (const h of M.monde.hist){ const s = `${h.s}-${String(h.s + 1).slice(2)}`; for (const [lg, id] of Object.entries(h.c)) if (id === c.id && !L.some(x => x.saison === s && x.cle === lg)) L.push({saison:s, titre:`Champion · ${Q().ligueDe(M, lg).court}`, ancien:false, cle:lg}); }   // v194 : titres gagnés quand on entraînait ailleurs
   return L.sort((x, y) => x.saison < y.saison ? 1 : -1);
 }
 /* v173 : un trophée par ligne (même compétition), ses saisons à côté : la plus prestigieuse d'abord, puis le titre le plus récent */
+const rangCoupe = k => k === 'mc' ? 2 : ['eu', 'am', 'af', 'ao'].includes(k) ? 1 : 0;   // v198 : Mondial des clubs, puis coupe continentale, puis championnats
 function titresGroupes(M, c){
   const g = new Map();
   for (const x of titres(M, c)){ const k = x.cle + '|' + x.titre; if (!g.has(k)) g.set(k, {cle:x.cle, titre:x.titre, saisons:[], anciens:0}); const y = g.get(k); y.saisons.push(x.saison); if (x.ancien) y.anciens++; }
-  return [...g.values()].map(y => ({...y, ancien:y.anciens === y.saisons.length})).sort((a, b) => (b.cle === 'eu') - (a.cle === 'eu') || b.saisons.length - a.saisons.length || (a.saisons[0] < b.saisons[0] ? 1 : -1));
+  return [...g.values()].map(y => ({...y, ancien:y.anciens === y.saisons.length})).sort((a, b) => rangCoupe(b.cle) - rangCoupe(a.cle) || b.saisons.length - a.saisons.length || (a.saisons[0] < b.saisons[0] ? 1 : -1));
 }
 const visites = (M, c) => { const V = EQ.visites; return niv(c, 'trophees') * (V.base + V.titre * titres(M, c).length) * (a(c, 'fantome') ? V.fantome : 1) * (a(c, 'musee') ? V.musee : 1); };   // v165
 

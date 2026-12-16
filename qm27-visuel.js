@@ -1,4 +1,4 @@
-// mon-ecran-version: c1f02359
+// mon-ecran-version: a12d5a76
 /* QM27 (v87) — graphismes dessinés par le code, sans image : blasons des clubs, maillots, avatars, radar du profil.
    Tout est déterministe : un club ou une personne a toujours le même dessin (graine = identifiant).
    window.QMV = {blason, maillot, avatar, radar, couleursNation, emblemeDe}. Aucune dépendance (QMD seulement pour les prénoms). */
@@ -89,6 +89,12 @@ const PARTITIONS = {
 const IMAGES = 'images/qm27/';
 /* v106 : les clubs qui ont un blason illustré (v110 : les 84, dont les 20 de réserve) ; sinon le blason dessiné */
 const BLASONS_ILLUSTRES = new Set(['aarhus', 'aberdeen', 'aberystwyth', 'akureyri', 'amsterdam', 'antwerpen', 'arezzo', 'barcelona', 'bari', 'bath', 'benevento', 'bergamo', 'bergen', 'berlin', 'besancon', 'bologna', 'bordeaux', 'brest', 'brno', 'bruxelles', 'canterbury', 'carcassonne', 'cardiff', 'conwy', 'cork', 'dublin', 'edinburgh', 'firenze', 'galway', 'gdansk', 'genova', 'glastonbury', 'goteborg', 'grenoble', 'hamburg', 'helsinki', 'inverness', 'kobenhavn', 'koln', 'krakow', 'lille', 'liverpool', 'london', 'luxembourg', 'lyon', 'madrid', 'malmo', 'marseille', 'milano', 'montpellier', 'munchen', 'nantes', 'napoli', 'norwich', 'odense', 'oslo', 'oxford', 'palermo', 'paris', 'perugia', 'poitiers', 'praha', 'reims', 'rennes', 'reykjavik', 'roma', 'rotterdam', 'salzburg', 'sevilla', 'stirling', 'stockholm', 'strasbourg', 'swansea', 'tampere', 'toledo', 'torino', 'toulouse', 'trieste', 'tromso', 'trondheim', 'turku', 'uppsala', 'utrecht', 'venezia', 'verona', 'warszawa', 'whitby', 'wien', 'york']);
+/* v198 : clubs du monde (planches blasons-monde-01 à 05 : les Amériques, sauf les quatre derniers clubs de la liste) */
+for (const id of `newyork salem neworleans seattle montreal quebec toronto vancouver habana santiagocuba santodomingo santiagodom
+  kingston montegobay portofspain sanfernando mexico oaxaca merida guadalajara guatemala xela antigua sanjose
+  cartago limon copan yoro sansalvador izalco panama colon bogota medellin cali barranquilla
+  caracas maracaibo barquisimeto meridave quito guayaquil manta cusco nazca iquitos lapaz potosi
+  saopaulo rio manaus florianopolis buenosaires mendoza rosario bariloche santiago valparaiso castro montevideo`.split(/\s+/)) BLASONS_ILLUSTRES.add(id);
 const aImage = id => BLASONS_ILLUSTRES.has(id);
 function blason(c, cls){
   if (c && aImage(c.id)) return `<img class="blz img ${cls || ''}" src="${IMAGES}blasons/${c.id}.webp" alt="" aria-hidden="true" decoding="async" draggable="false">`;
@@ -370,8 +376,12 @@ const BAT_IMG = {bureau:'lieux/direction', tribunes:'batiments/tribunes', boutiq
 function batiment(type, c1, c2){ return BAT_IMG[type] ? `<image href="${IMAGES}${BAT_IMG[type]}.webp" x="-2" y="-4" width="68" height="68" preserveAspectRatio="xMidYMax meet"/>` : batimentDessin(type, c1, c2); }
 function batimentDessin(type, c1, c2){ return (BAT_ICONES[type] || BAT_ICONES.bureau)(c1 || '#5a6a80', c2 || '#e6e9ee'); }
 /* v111 : trophées illustrés (images/qm27/trophees/) ; cle = ligue (bi, la, sc, ce ; fr et it : la coupe latine), eu, ln */
-const COUPE = {bi:'bi', la:'la', fr:'la', it:'la', sc:'sc', ce:'ce', eu:'eu', ln:'ln', sx:'ln', cm:'ln', mc:'eu',   // v194 : en attendant les 12 trophées du monde, la coupe du même rang
-  ja:'bi', qu:'la', ed:'sc', lu:'ce', dj:'la', an:'bi', mo:'sc', im:'ce', lo:'sc', na:'la', si:'ce', bu:'bi'};
+const COUPE = {bi:'bi', la:'la', fr:'la', it:'la', sc:'sc', ce:'ce', eu:'eu', ln:'ln', sx:'ln', cm:'cm', mc:'mc',
+  ja:'ja', qu:'qu', ed:'ed', lu:'lu', dj:'dj', an:'an', mo:'mo', im:'im', lo:'lo', na:'na', si:'si', bu:'bu',   // v198 : les 12 championnats du monde
+  am:'am', af:'af', ao:'ao', nam:'nam', naf:'naf', nao:'nao'};   // v198 : coupes des clubs (am, af, ao) et des sélections (n…) des autres continents
+/* v198 : la coupe continentale d'un club ('eu', 'am', 'af', 'ao') ; sans club, celle du continent où l'on entraîne */
+const contCoupe = id => { const W = root.QMW; return !W || !W.actif ? 'eu' : id && W.continentDeClub ? W.continentDeClub(id) : W.actif(); };
+const coupeNations = () => { const c = contCoupe(); return c === 'eu' ? 'ln' : 'n' + c; };
 const coupeImg = (cle, cls) => COUPE[cle] ? `<img class="${cls || 'tro'} img" src="${IMAGES}trophees/coupe-${COUPE[cle]}.webp" alt="" aria-hidden="true" loading="lazy" decoding="async">` : '';
 const coupeSrc = cle => COUPE[cle] ? `${IMAGES}trophees/coupe-${COUPE[cle]}.webp` : '';
 /* v115 : Série 5 — postes, séances et ateliers d'entraînement, logos des sponsors (images/qm27/postes, entrainement, sponsors) */
@@ -380,7 +390,7 @@ const entrImg = (id, cls) => `<img class="${cls || 'eimg'}" src="${IMAGES}entrai
 function logoSponsor(nom, cls){ const i = (root.QMD.SPONSORS || []).indexOf(nom); return i < 0 ? '' : `<img class="${cls || 'logo-sp'}" src="${IMAGES}sponsors/${String(i + 1).padStart(2, '0')}.webp" alt="" aria-hidden="true" loading="lazy" decoding="async">`; }
 /* récompense d'un palmarès : [saison, code, ligue, quand] (pour « meilleur à son poste », quand = le poste) */
 function prixImg(x, cls){
-  const k = x[1], f = k === 'ch' ? 'coupe-' + (COUPE[x[2]] || 'la') : k === 'ld' ? 'coupe-eu' : k === 'ln' || k === 'sx' || k === 'cm' ? 'coupe-ln' : k === 'mc' ? 'coupe-eu' : k === 'pa' ? 'prix-pa' + (x[3] || 'P') : 'prix-' + k;
+  const k = x[1], f = k === 'ch' ? 'coupe-' + (COUPE[x[2]] || 'la') : k === 'ld' ? 'coupe-' + contCoupe(x[4]) : k === 'ln' ? 'coupe-' + coupeNations() : k === 'sx' ? 'coupe-ln' : k === 'cm' || k === 'mc' ? 'coupe-' + k : k === 'pa' ? 'prix-pa' + (x[3] || 'P') : 'prix-' + k;
   return `<img class="${cls || 'pr-ico'}" src="${IMAGES}trophees/${f}.webp" alt="" aria-hidden="true" loading="lazy" decoding="async" onerror="this.remove()">`;
 }
 /* v111 : produits du Bazar dessinés en rouge, bleu et jaune purs (images/qm27/bazar/), recolorés aux couleurs du club dans un canvas */
@@ -447,5 +457,5 @@ function trophee(k, titre){
     <rect x="18" y="22" width="4" height="10" fill="${or}"/><path d="M12 32h16l2 6H10z" fill="${melange(or, '#000000', 0.2)}"/><rect x="9" y="38" width="22" height="7" rx="1" fill="#4a3a2a"/><path d="M14 9c0 4 1 7 4 8" stroke="#fff" stroke-width="1.2" opacity=".55" fill="none"/></svg>`;
 }
 
-root.QMV = {coupeSrc, posteImg, entrImg, logoSponsor, BAT_IMG, coupeImg, prixImg, produitImg, colorierProduits, IMAGES, VISAGES, visageDe, attribuerVisages, blasonDessin, batimentDessin, embleme, EMBL, blason, maillot, avatar, radar, couleursNation, emblemeDe, feminin, EMB, EMBLEMES, lisible, melange, batiment, trophee};
+root.QMV = {contCoupe, coupeSrc, posteImg, entrImg, logoSponsor, BAT_IMG, coupeImg, prixImg, produitImg, colorierProduits, IMAGES, VISAGES, visageDe, attribuerVisages, blasonDessin, batimentDessin, embleme, EMBL, blason, maillot, avatar, radar, couleursNation, emblemeDe, feminin, EMB, EMBLEMES, lisible, melange, batiment, trophee};
 })(typeof window !== 'undefined' ? window : globalThis);

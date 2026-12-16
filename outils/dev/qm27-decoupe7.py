@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-# mon-ecran-version: 41d48601
+# mon-ecran-version: e161de9a
 """QM27 (v197) — visuels du 16/12/2026 : plats d'Europe, emblèmes des nations du monde, portraits d'Afrique et d'Asie, produits des Caves.
 - plats-193.png (4 × 3) → buvette/l_<club>.webp (112 px) ; emblemes-monde-1.png à -4.png (4 × 4) → emblemes/<CODE>.webp (128 px) ;
 - visages-afrique-1..3.png et visages-asie-1..3.png (5 × 4) → visages/<n|a><groupe>-<i>.webp (160 px) : n = Afrique et Caraïbes, a = Asie de
   l'Est et du Sud-Est ; planche 1 : 10 f1 puis 10 f2 ; planche 2 : 10 h1 puis 10 h2 ; planche 3 : 10 h3, 5 hs, 5 fs ;
+- v198 : trophees-monde-1.png (4 × 3) et -2.png (4 × 2) → trophees/coupe-<clé>.webp (192 px) ;
 - caves-objets.png (5 × 2, ordre de QMK.ORDRE) → caves/<produit>.webp (128 px).
 Fonctions reprises de qm27-decoupe6.py (decouper) et qm27-decoupe2.py (personnages, portrait). Une planche absente est sautée.
 Usage : python3 outils/dev/qm27-decoupe7.py <dossier des planches> [dossier images, défaut images/qm27]"""
@@ -13,25 +14,25 @@ from PIL import Image
 from scipy import ndimage as nd
 A = sys.argv[1]; O = sys.argv[2] if len(sys.argv) > 2 else 'images/qm27'
 
-def decouper(fichier, cols, rows, sorties, seuil=26, marge=0.04):
+def decouper(fichier, cols, rows, sorties, seuil=26, marge=0.04, pose=False, ajoure=(), poussiere=25):   # pose : objet posé en bas de son carré (socles des coupes alignés) ; ajoure : cases aux petits creux fins à rendre transparents (cordes, fougère), pas pour un sujet blanc
     a = np.asarray(Image.open(os.path.join(A, fichier)).convert('RGB')).astype(np.int16); H, W = a.shape[:2]
     ref = np.median(np.concatenate([a[0], a[-1], a[:, 0], a[:, -1]]), 0)
     dist = np.sqrt(((a - ref) ** 2).sum(-1)); fg = dist > seuil
     lab, N = nd.label(fg); t = nd.sum(fg, lab, range(1, N + 1)); cent = nd.center_of_mass(fg, lab, range(1, N + 1)); cases = {}
     for k in range(N):
-        if t[k] < 25: continue
+        if t[k] < poussiere: continue
         cy, cx = cent[k]; cases.setdefault((min(rows - 1, int(cy // (H / rows))), min(cols - 1, int(cx // (W / cols)))), []).append(k + 1)
     for i, (chemin, cote) in enumerate(sorties):
         if not chemin: continue
         m0 = np.isin(lab, cases.get(divmod(i, cols), [])); m = nd.binary_fill_holes(m0); tr, nt = nd.label(m & ~m0)
         for h in range(1, nt + 1):
             z = tr == h
-            if np.median(dist[z]) < 9: m[z] = False
+            if np.median(dist[z]) < (18 if i in ajoure else 9): m[z] = False
         ys, xs = np.nonzero(m); assert len(ys), f'{fichier} : case {i} vide'
         y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
         al = np.where(m, 255.0, 0.0); bord = m & nd.binary_dilation(~m, iterations=2); al[bord] = np.clip((dist[bord] - 8) / 40, 0, 1) * 255
         img = Image.fromarray(np.dstack([a.astype(np.uint8), al.astype(np.uint8)])[y0:y1, x0:x1], 'RGBA'); c = max(img.size); pad = int(c * marge)
-        sq = Image.new('RGBA', (c + 2 * pad, c + 2 * pad), (0, 0, 0, 0)); sq.paste(img, ((sq.width - img.width) // 2, (sq.height - img.height) // 2), img)
+        sq = Image.new('RGBA', (c + 2 * pad, c + 2 * pad), (0, 0, 0, 0)); sq.paste(img, ((sq.width - img.width) // 2, sq.height - pad - img.height if pose else (sq.height - img.height) // 2), img)
         os.makedirs(os.path.dirname(os.path.join(O, chemin)), exist_ok=True)
         sq.resize((cote, cote), Image.LANCZOS).save(os.path.join(O, chemin), 'WEBP', quality=88, method=6)
     print(fichier, 'ok')
@@ -83,9 +84,12 @@ def la(f): return os.path.exists(os.path.join(A, f))
 PLATS = ['cardiff', 'edinburgh', 'liverpool', 'london', 'dublin', 'madrid', 'odense', 'turku', 'warszawa', 'amsterdam', 'rotterdam', 'praha']
 if la('plats-193.png'): decouper('plats-193.png', 4, 3, [(f'buvette/l_{k}.webp', 112) for k in PLATS], marge=0.02)
 EMB = {1:'USA CAN CUB DOM JAM TRI MEX GUA CRC HON SLV PAN COL VEN ECU PER', 2:'BOL BRA ARG CHI URU PAR MAR ALG TUN EGY NGA GHA SEN CIV MLI CMR',
-       3:'COD GAB CGO ANG RSA KEN ETH TAN ZIM ZAM CHN JPN KOR MGL VIE THA'}
+       3:'COD GAB CGO ANG RSA KEN ETH TAN ZIM ZAM CHN JPN KOR MGL VIE THA', 4:'INA MAS PHI SGP IND IRN UAE KSA QAT AUS NZL FIJ PNG NCL TAH'}
 for n, L in EMB.items():
-    if la(f'emblemes-monde-{n}.png'): decouper(f'emblemes-monde-{n}.png', 4, 4, [(f'emblemes/{k}.webp', 128) for k in L.split()], marge=0.02)
+    if la(f'emblemes-monde-{n}.png'): decouper(f'emblemes-monde-{n}.png', 4, 4, [(f'emblemes/{k}.webp', 128) for k in L.split()], marge=0.02, ajoure=[10] if n == 4 else [])
+# v198 : trophées du monde. Planche 1 : les 12 championnats ; planche 2 : coupes des clubs (am, af, ao), coupes des sélections (nam, naf, nao), Coupe du monde, Mondial des clubs
+if la('trophees-monde-1.png'): decouper('trophees-monde-1.png', 4, 3, [(f'trophees/coupe-{k}.webp', 192) for k in 'ja qu ed lu dj an mo im lo na si bu'.split()], pose=True, poussiere=120)
+if la('trophees-monde-2.png'): decouper('trophees-monde-2.png', 4, 2, [(f'trophees/coupe-{k}.webp', 192) for k in 'am af ao nam naf nao cm mc'.split()], pose=True, ajoure=[4], poussiere=120)
 CAVES = ['humeur', 'teinture', 'parole', 'fortune', 'soin', 'chants', 'feu', 'meteo', 'malefice', 'espion']
 if la('caves-objets.png'):   # rogné à 936 px : la séparation des rangées tombe à 468, au-dessus des étincelles de la fusée
     Image.open(os.path.join(A, 'caves-objets.png')).convert('RGB').crop((0, 0, 1536, 936)).save(os.path.join(A, 'caves-objets-r.png'))

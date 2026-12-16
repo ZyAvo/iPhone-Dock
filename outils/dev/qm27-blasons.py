@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-# mon-ecran-version: 03d58bd0
+# mon-ecran-version: cd53edc6
 """QM27 (v108, Série 4 en v110) — redécoupe les blasons des clubs à partir des planches ChatGPT d'origine (blasons-1.png à blasons-4.png, 4 × 3,
 dans l'ordre de QMD.CLUBS), sans les rogner : chaque blason est repéré en entier (composantes connexes sur le fond clair),
 quelle que soit sa place dans la case, puis détouré (fond transparent, bord adouci) et centré dans un carré de 192 px.
+v198 : aussi les planches des clubs du monde (blasons-monde-01.png…). À lancer à la racine du dépôt.
 Usage : python3 outils/dev/qm27-blasons.py <dossier des planches> [dossier de sortie, défaut images/qm27/blasons]"""
-import sys, os
+import sys, os, re
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
@@ -23,6 +24,8 @@ PLANCHES = [
     ['bath', 'york', 'liverpool', 'london', 'edinburgh', 'cardiff', None, 'barcelona', 'toledo', 'malmo', 'koln', 'krakow'],
     ['bruxelles', 'luxembourg'],   # v197 : None = case écartée (Toulouse : une oie au lieu de la reine aux pieds d'oie)
 ]
+# v198 : clubs du monde (blasons-monde-01.png à -16.png, 12 par planche, dans l'ordre de CLUBS de qm27-monde.js) ; la liste est lue dans ce fichier
+MONDE = re.findall(r"^  \['([a-z]+)', ", open('qm27-monde.js', encoding='utf8').read().split('const CLUBS = [')[1].split('\n];')[0], re.M)
 COTE, MARGE = 192, 0.04
 
 def blasons(path, n):
@@ -66,10 +69,10 @@ def ecrire(a, dist, m, nom):
     os.makedirs(O, exist_ok=True)
     carre.resize((COTE, COTE), Image.LANCZOS).save(os.path.join(O, nom + '.webp'), 'WEBP', quality=86, method=6)
 
-for i, noms in enumerate(PLANCHES):
-    p = os.path.join(A, f'blasons-{i + 1}.png')
+for f, noms in [(f'blasons-{i + 1}.png', L) for i, L in enumerate(PLANCHES)] + [(f'blasons-monde-{i // 12 + 1:02d}.png', MONDE[i:i + 12]) for i in range(0, len(MONDE), 12)]:
+    p = os.path.join(A, f)
     if not os.path.exists(p): continue   # on peut ne passer que certaines planches
     a, dist, L = blasons(p, len(noms))
     for nom, m in zip(noms, L):
         if nom: ecrire(a, dist, m, nom)
-    print('blasons', i + 1, 'ok')
+    print(f, 'ok')
