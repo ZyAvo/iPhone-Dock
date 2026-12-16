@@ -1,4 +1,4 @@
-// mon-ecran-version: 2b32fd29
+// mon-ecran-version: b9fa9928
 /* QM27 (v86, v89, v164) — le match en direct : terrain vu du dessus, radio, adjoint, temps forts, sons, temps mort, fin du match.
    Chargé après qm27-ui.js, dont il reçoit la boîte à outils (window.QMU) ; ses fonctions sont publiées dans window.QMF (v164 : découpage de qm27-ui.js). */
 (() => {
@@ -189,7 +189,7 @@ function evHTML(ev){
   if (!ev.txt) return '';
   const coul = ev.e >= 0 ? QU.X.e[ev.e].couleurs[0] : '';
   const cls = ['ev', ev.but ? 'but' : '', ev.cle ? 'cle' : '', /^vif|fin_perdu/.test(ev.k) ? 'vif' : '', ev.carton ? 'crt-' + ev.carton : ''].join(' ');
-  return `<div class="${cls}" style="${coul ? '--ce:' + coul : ''}"><span class="m">${Math.floor(ev.t / 60)}'</span><span class="x">${esc(ev.txt)}</span></div>`;
+  return `<div class="${cls}" style="${coul ? '--ce:' + coul : ''}"><span class="m">${Math.floor(ev.t / 60)}'</span><span class="x">${esc(ev.txt)}${ev.syn ? ` <span class="syn-p">✦ ${esc(ev.syn)}</span>` : ''}</span></div>`;
 }
 function avantMatchHTML(){
   const moi = QU.X.joueur, e = QU.X.e[moi], T = e.tactique;
@@ -217,6 +217,12 @@ function prevoirLive(k, avant){
   const jour = QU.X.jour, fj = QU.X.fj, To = QU.X.e[1 - k].tactique, cache = avant && QU.X.attendue; QU.X.jour = [1, 1]; QU.X.fj = null; QU.X.levC = null;   // v155 : formes du jour cachées à l'adjoint if (cache) X.e[1 - k].tactique = QM.completerTactique({...X.attendue});
   try { const ctx = {X:QU.X, k}, P = TT().prevoir(ctx, QM.completerTactique({...QU.X.e[k].tactique})); return QU.X.sixn ? P : plansPrev(ctx, P, avant ? 'planAvant' : null); } finally { QU.X.jour = jour; QU.X.fj = fj; QU.X.levC = null; if (cache) QU.X.e[1 - k].tactique = To; }
 }
+/* v196 : les duos en synergie vus pendant le match (une ligne dans le bilan) */
+const SYN_ACT = {passe:['but', 'buts'], eclair:['but', 'buts'], relance:['but', 'buts'], mur:['arrêt', 'arrêts'], lecture:['arrêt', 'arrêts'], enclume:['cognard', 'cognards'], feinte:['cognard', 'cognards'], peine:['cognard', 'cognards'], intouchable:['ballon gardé', 'ballons gardés'], protegee:['cognard détourné', 'cognards détournés']};
+function duosHTML(k){
+  const N = (QU.X.synN || [])[k] || {}, L = window.QMD.SYNERGIES.filter(s => N[s.id]).map(s => `<span class="syn-p">✦ ${esc(s.nom)} : ${N[s.id]} ${SYN_ACT[s.id][N[s.id] > 1 ? 1 : 0]}</span>`);
+  return L.length ? `<p class="petit" style="margin:12px 0 0">Tes duos en action<br>${L.join(' ')}</p>` : '';
+}
 function apresMatchHTML(){
   const moi = QU.X.joueur, S = QU.X.stats, N = QM.notesMatch(QU.X), r = QU.X.score[moi] - QU.X.score[1 - moi];
   const titre = r > 0 ? 'Victoire !' : r < 0 ? 'Défaite' : 'Match nul';
@@ -227,6 +233,7 @@ function apresMatchHTML(){
     <p style="margin:0 0 4px">Vif d'or attrapé par <b>${esc(vifNom)}</b> (${esc(QU.X.e[QU.X.vif].nom)}) à la ${Math.round(QU.X.t / 60)}e minute.</p>
     ${homme ? `<p class="sous" style="margin:0 0 10px">Homme du match : ${esc(nomJ(QU.M.joueurs[homme[0]]))} (${homme[1]})</p>` : ''}
     <div class="stat">${[['buts', 'Buts'], ['xb', 'Buts attendus'], ['tirs', 'Tirs'], ['arrets', 'Arrêts'], ['cog', 'Cognards réussis'], ['fautes', 'Fautes'], ['cj', 'Cartons jaunes'], ['cr', 'Exclusions'], ['pen', 'Penalties obtenus']].map(([k, n]) => `<span>${k === 'xb' ? virg(S[0].xb) : S[0][k] || 0}</span><span>${n}</span><span>${k === 'xb' ? virg(S[1].xb) : S[1][k] || 0}</span>`).join('')}</div>
+    ${duosHTML(moi)}
     <button class="btn plein" style="margin-top:14px" data-act="finMatch">Continuer</button></div>
   ${analyseHTML()}
   ${presseHTML()}
@@ -308,7 +315,7 @@ function finDuMatch(){
   QU.M.dernierMatch = {dom:m.dom, ext:m.ext, score:m.res.score, sixn:m.ligue === 'sixn', resume:`${r > 0 ? 'Victoire' : r < 0 ? 'Défaite' : 'Nul'} · ${m.res.duree} min · vif d'or ${esc(QU.X.e[QU.X.vif].sigle)}`, id:m.id};
   QU.X = null; U.live = null; U.vue = 'accueil';
   sauver(); rendre(); scrollTo(0, 0);
-  toast(fin.semaineFinie ? 'Journée terminée · résultats dans le calendrier' : m.ligue === 'eu' ? 'Match européen terminé · place au championnat' : 'Match de sélection terminé · place au match du club');
+  toast(fin.semaineFinie ? 'Journée terminée · résultats dans le calendrier' : m.ligue === 'eu' ? 'Match de coupe terminé · place au championnat' : 'Match de sélection terminé · place au match du club');
 }
 
 

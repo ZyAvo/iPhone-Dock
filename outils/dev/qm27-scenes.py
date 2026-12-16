@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# mon-ecran-version: 69715179
+# mon-ecran-version: 8b91177b
 """QM27 (v116) — lieux illustrés façon FM98 : découpe le fond et les objets animés d'un lieu.
 - <lieu>-fond.png (portrait 1024 × 1536) → images/qm27/scenes/<lieu>-fond.webp ;
 - <lieu>-objets.png (planche, fond uni clair, grille cols × rangs) → images/qm27/scenes/<lieu>-<nom>.webp, recadrés au plus juste
@@ -314,6 +314,11 @@ RETOUCHES['chateau'] = {'zones':{'infirmerie':[62, 635, 292, 960], 'salle':[725,
                                  'escalier':[330, 0, 700, 960], 'banniere':[440, 170, 590, 612]},
                         'pieces':[('infirmerie', 'B'), ('salle', 'C'), ('soussol', 'D'), ('escalier', 'E')],
                         'gris':[('banniere', 'A', 95, [], {'aire':400}), ('banniere', 'E', 95, [], {'aire':400})]}   # blanc chaud ici : seuil de saturation simple
+
+# v197 : les Caves : A (repos), B chaudron vert et fumant, C porte entrouverte sur la lueur violette, D le bookmaker tend un ticket,
+# E œil orange (soupçon), F œil rouge grand ouvert (alerte), G bourse et coffre ouverts
+RETOUCHES['caves'] = {'zones':{'chaudron':[0, 590, 350, 975], 'porte':[335, 415, 715, 1090], 'bookmaker':[685, 505, 890, 810], 'oeil':[290, 50, 765, 440], 'bourse':[290, 1105, 745, 1350]},
+                      'pieces':[('chaudron', 'B'), ('porte', 'C'), ('bookmaker', 'D'), ('oeil', 'E'), ('oeil', 'F'), ('bourse', 'G')]}
 
 RETOUCHES['boutique'] = {'zones':{'ardoise':[285, 728, 745, 1325]}, 'pieces':[('ardoise', 'B')],   # v128 : la couche « articles » recoloriée est retirée (« couches_v124 » n'est plus lu)
                          'couches_v124':[('articles', [0, 110, 1004, 1040],

@@ -1,4 +1,4 @@
-// mon-ecran-version: 35f08871
+// mon-ecran-version: 825a377b
 /* QM27 (v85, lot 3) — stade et installations, centre de formation, réputation des clubs, carrière du manager
    (offres d'autres clubs, démission, licenciement, sans club) et double poste de sélectionneur pour le Tournoi des Six Emblèmes.
    Sans affichage : complète window.QMC (qm27-club.js) et s'insère dans ses rendez-vous de la semaine et de la saison. */
@@ -115,9 +115,11 @@ function reputations(M){
          durablement par un manager change de statut et le garde, un géant qui s'effondre plusieurs saisons perd le sien. */
       if (c.socle == null) c.socle = c.rep;
       const x = c.rep + borne((e - (k + 1)) * 0.5, -4, 6) + (k === 0 ? 2 : 0);   // une belle surprise rapporte jusqu'à +6
-      c.rep = Math.round(borne(x + (c.socle - x) * 0.15, 30, 95));
+      /* v195 : hors d'Europe, le club que l'on entraîne grandit plus facilement : rappel de 8 % au lieu de 15 %, socle qui suit dès 3 points d'avance (22 %) */
+      const es = root.QMW && root.QMW.enEssor && root.QMW.enEssor(M, c) && x > c.socle, lib = es ? 3 : 8;
+      c.rep = Math.round(borne(x + (c.socle - x) * (es ? 0.08 : 0.15), 30, 95));
       const ecart = c.rep - c.socle;
-      if (Math.abs(ecart) > 8) c.socle = Math.round((c.socle + (ecart - Math.sign(ecart) * 8) * 0.1) * 10) / 10;
+      if (Math.abs(ecart) > lib) c.socle = Math.round((c.socle + (ecart - Math.sign(ecart) * lib) * (es ? 0.22 : 0.1)) * 10) / 10;
       if (M.manager && M.manager.club === c.id && c.rep !== avant) Q().message(M, 'Réputation du club', `${c.nom} passe de ${avant} à ${c.rep} : ${c.rep > avant ? 'le club attire davantage (affluence, sponsors, joueurs)' : 'le club attire un peu moins'}.`, 'pres');
     });
   }

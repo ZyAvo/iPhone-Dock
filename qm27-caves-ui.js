@@ -1,7 +1,7 @@
-// mon-ecran-version: 71e7335a
+// mon-ecran-version: 147273f2
 /* QM27 (v187) — écran des Caves (sous le hall) : bourse du manager, œil du ministère, apothicaire, cabinet des sorts, bookmaker.
-   Chargé après qm27-ecrans.js ; la logique est dans qm27-caves.js (window.QMK). En attendant la scène illustrée (scenes/caves-*),
-   l'écran est fait de cartes ; dès que le fond existe, sceneDispo('caves') le pose au-dessus. */
+   Chargé après qm27-ecrans.js ; la logique est dans qm27-caves.js (window.QMK). La scène illustrée (v197, SCENES.caves de
+   qm27-ecrans.js) est posée au-dessus des cartes ; toucher un objet descend à sa carte (cavVoir). */
 (() => {
 'use strict';
 const Z = window.QMU, K_ = window.QMK; if (!Z || !K_) return;
@@ -29,7 +29,7 @@ function oeilHTML(k){
 }
 function objetLigne(cle){
   const M_ = M(), o = K_.OBJETS[cle], d = K_.dispo(M_, cle), actif = K_.actifs(M_).some(e => e.k === cle) || (o.parole && K_.parole(M_));
-  return `<div class="el cv-obj${o.illegal ? ' interdit' : ''}"><div class="t"><b>${esc(o.nom)}${o.illegal ? ' <span class="cv-tag">interdit</span>' : ''}</b><span>${esc(o.d)}</span>
+  return `<div class="el cv-obj${o.illegal ? ' interdit' : ''}"><img class="cv-ico" src="images/qm27/caves/${cle}.webp" width="48" height="48" alt="" loading="lazy" decoding="async"><div class="t"><b>${esc(o.nom)}${o.illegal ? ' <span class="cv-tag">interdit</span>' : ''}</b><span>${esc(o.d)}</span>
     <span class="cv-etat">${actif ? '✔ Actif' : d.ok ? '' : esc(d.msg)}</span></div>
     <button class="btn ${o.illegal ? 'sec' : ''} mini" data-act="cavAch" data-k="${cle}" ${d.ok ? '' : 'disabled'}>${eur(o.prix)}</button></div>`;
 }
@@ -39,7 +39,7 @@ function rayonHTML(t, tr){
   if (t === 'potion'){ const apo = B.a(c, 'apothicaire'), dispo = (M_.tic || 0) - (c.dom ? c.dom.potion ?? -99 : -99) >= 4;
     plus = `<div class="el"><div class="t"><b>Potion de forme</b><span>${apo ? `Offerte par l'apothicaire attitré, une par mois : ${dispo ? 'disponible (fiche du joueur)' : 'en préparation'}.` : 'Il faut l\'apothicaire attitré (infirmerie niveau 5).'}</span></div>${apo && dispo ? '<button class="btn sec mini" data-act="vue" data-v="effectif">Effectif</button>' : ''}</div>`; }
   const esp = t === 'sort' && K_.actifs(M_).find(e => e.k === 'espion' && e.T);
-  return `<div class="carte cv-rayon"><h2>${NOM_T[t]}</h2><div class="liste">${plus}${L.map(objetLigne).join('')}</div>
+  return `<div class="carte cv-rayon cv-${t}"><h2>${NOM_T[t]}</h2><div class="liste">${plus}${L.map(objetLigne).join('')}</div>
     ${esp ? espionHTML(esp.T) : ''}
     ${tr ? '' : `<p class="petit mut" style="margin:8px 0 0">${t === 'potion' ? 'Les potions dopantes' : 'Les sorts interdits'} ne se vendent qu'avec l'option « Paris et pots-de-vin ».</p>`}</div>`;
 }
@@ -56,9 +56,9 @@ const sel = () => U.cavSel || (U.cavSel = []);
 const mise = () => U.cavMise || 5000;
 function bookmakerHTML(k){
   const M_ = M(), C = K_.carnet(M_), id = M_.manager.club, l = moi().ligue, S = sel();
-  const parComp = {}; for (const x of C){ const g = x.m.ligue === 'eu' ? 'eu' : x.m.ligue; (parComp[g] = parComp[g] || []).push(x); }
+  const parComp = {}; for (const x of C){ const g = x.m.comp === 'mc' ? 'mc' : x.m.ligue; (parComp[g] = parComp[g] || []).push(x); }
   const ordre = Object.keys(parComp).sort((a, b) => (b === l) - (a === l) || (b === 'eu') - (a === 'eu'));
-  const nomComp = g => g === 'eu' ? (window.QME ? window.QME.NOM : 'Europe') : M_.ligues[g] ? M_.ligues[g].nom : g;
+  const nomComp = g => g === 'mc' ? 'Mondial des clubs' : g === 'eu' ? (window.QME ? window.QME.NOM : 'Europe') : M_.ligues[g] ? M_.ligues[g].nom : g;
   const ligne = x => { const m = x.m, mien = m.dom === id || m.ext === id;
     return `<div class="cv-m${mien ? ' moi' : ''}"><div class="cv-eq">${blason(m.dom, 'p')}<span>${esc(club(m.dom).nom)}</span><i>–</i><span>${esc(club(m.ext).nom)}</span>${blason(m.ext, 'p')}</div>
       <div class="cv-c">${K_.CHOIX.map((ch, i) => `<button class="${S.some(s => String(s.m) === String(m.id) && s.ch === ch) ? 'on' : ''}" data-act="cavSel" data-m="${m.id}" data-c="${ch}" aria-label="${esc(K_.libChoix(M_, m, ch))} : cote ${K_.fmtC(x.c[i])}"><small>${ch}</small>${K_.fmtC(x.c[i])}</button>`).join('')}</div></div>`; };
@@ -88,7 +88,7 @@ function vueCaves(){
   <div class="cv-g">
     ${bourseHTML(k)}
     ${tr ? oeilHTML(k) : ''}
-    ${tr ? bookmakerHTML(k) : `<div class="carte"><h2>Le bookmaker</h2><p style="margin:0 0 8px">Le guichet est fermé. Les paris, les pots-de-vin et les produits interdits s'activent dans Règles et réglages (option « Paris et pots-de-vin »), au risque d'une enquête du ministère.</p><button class="btn sec" data-act="vue" data-v="aide">Règles et réglages</button></div>`}
+    ${tr ? bookmakerHTML(k) : `<div class="carte cv-book"><h2>Le bookmaker</h2><p style="margin:0 0 8px">Le guichet est fermé. Les paris, les pots-de-vin et les produits interdits s'activent dans Règles et réglages (option « Paris et pots-de-vin »), au risque d'une enquête du ministère.</p><button class="btn sec" data-act="vue" data-v="aide">Règles et réglages</button></div>`}
     ${rayonHTML('potion', tr)}
     ${rayonHTML('sort', tr)}
   </div>
@@ -99,6 +99,8 @@ VUES.soussol = vueCaves;
 /* ---------- Actions ---------- */
 const fini = r => { toast(r.msg); if (r.ok) sauver(); rendre(); };
 Object.assign(ACT, {
+  cavVoir:d => { const el = VUE.querySelector('.' + d.c); if (!el) return toast('L\'œil dort : le ministère n\'a rien à te reprocher.');   // v197 : de l'objet de la scène à sa carte
+    el.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block:'start'}); },
   cavMise:d => { U.cavMise = +d.m; rendre(); },
   cavSel:d => { const S = sel(), i = S.findIndex(s => String(s.m) === String(d.m));
     if (i >= 0 && S[i].ch === d.c) S.splice(i, 1); else if (i >= 0) S[i].ch = d.c; else S.push({m:d.m, ch:d.c}); rendre(); },

@@ -1,4 +1,4 @@
-// mon-ecran-version: d5461710
+// mon-ecran-version: 7176063b
 /* QM27 (v104) — la Ligue des Anneaux, coupe d'Europe des clubs, et les prix européens.
    16 clubs : 5 par championnat, 6 pour celui du tenant du titre (ses 6 premiers s'il en fait partie, sinon ses 5 premiers et lui).
    v106 : 4 championnats, 4 places chacun ; le tenant qui finit plus bas que 4e prend la 4e place de sa ligue.
@@ -11,7 +11,8 @@
 'use strict';
 const D = root.QMD, QMC = root.QMC;
 const Q = () => root.QM, R = () => root.QMR;
-const NOM = 'Ligue des Anneaux', COURT = 'Anneaux', TAILLE = 16, GROUPES = 'ABCD';
+const C_ = () => root.QMW && root.QMW.continent ? root.QMW.continent(root.QMW.actif()) : {coupe:'Ligue des Anneaux', court:'Anneaux', nom:'Europe'};   // v194 : la coupe du continent où l'on entraîne
+const TAILLE = 16, GROUPES = 'ABCD';
 const J_GROUPES = [3, 5, 7, 9, 11, 13], J_QUARTS = [16, 18], J_DEMIS = [27, 28];
 const PRIMES = {participation:120000, victoire:20000, nul:6000, quarts:60000, demis:100000, finale:150000, titre:250000};
 const TOURS = {g:'Phase de groupes', qf:'Quarts de finale', sf:'Demi-finales', f:'Finale'};
@@ -84,8 +85,8 @@ function creer(M){
   for (const id of ids) QMC.compter(M.clubs[id], 'rec', 'europe', PRIMES.participation);
   const u = moi(M);
   if (u && ids.includes(u)){ const g = Object.entries(G).find(([, L]) => L.includes(u));
-    msg(M, `${NOM} : tu es qualifié`, `Groupe ${g[0]} avec ${g[1].filter(x => x !== u).map(x => nomC(M, x)).join(', ')}. Matchs le mercredi, entre deux journées de championnat : pense à faire tourner l'effectif. Prime de participation : ${QMC.euros(PRIMES.participation)}.`); }
-  else if (u) msg(M, `${NOM} ${lab(M.saison)}`, `Le tirage est fait : ${Object.entries(G).map(([k, L]) => `groupe ${k} : ${L.map(x => nomC(M, x)).join(', ')}`).join(' · ')}. Ton club n'est pas qualifié cette saison.`);
+    msg(M, `${C_().coupe} : tu es qualifié`, `Groupe ${g[0]} avec ${g[1].filter(x => x !== u).map(x => nomC(M, x)).join(', ')}. Matchs le mercredi, entre deux journées de championnat : pense à faire tourner l'effectif. Prime de participation : ${QMC.euros(PRIMES.participation)}.`); }
+  else if (u) msg(M, `${C_().coupe} ${lab(M.saison)}`, `Le tirage est fait : ${Object.entries(G).map(([k, L]) => `groupe ${k} : ${L.map(x => nomC(M, x)).join(', ')}`).join(' · ')}. Ton club n'est pas qualifié cette saison.`);
 }
 function match(M, S, tour, dom, ext, extra){
   return {id:`${M.saison}-eu-${tour}-${dom}`, ligue:'eu', tour, dom, ext, res:null, date:S.date - 3 * 864e5, ...(extra || {})};
@@ -128,7 +129,7 @@ const matchsEu = (M, tour) => M.calendrier.flatMap(s => (s.matchs || []).filter(
 function semaine(M, S){
   assurer(M);
   if (!M.europe && !M.europeAnnonce && M.manager){ M.europeAnnonce = 1;   // partie commencée avant v104, en pleine saison
-    msg(M, `Nouveau : la ${NOM}`, `La coupe d'Europe des clubs commence la saison prochaine : 16 clubs (les 5 premiers de chaque championnat, 6 pour celui du tenant du titre), des groupes le mercredi, puis quarts, demies et une finale sur terrain neutre. Finis dans les 5 premiers pour en être.`); }
+    msg(M, `Nouveau : la ${C_().coupe}`, `La coupe d'Europe des clubs commence la saison prochaine : 16 clubs (les 5 premiers de chaque championnat, 6 pour celui du tenant du titre), des groupes le mercredi, puis quarts, demies et une finale sur terrain neutre. Finis dans les 5 premiers pour en être.`); }
   const E = M.europe; if (!E || E.saison !== M.saison || !S || !S.matchs) return;
   const L = S.matchs.filter(m => m.ligue === 'eu' && m.res); if (!L.length) return;
   const u = moi(M), cal = M.calendrier;
@@ -143,7 +144,7 @@ function semaine(M, S){
     E.qualifsQf = paires.flat(); for (const id of E.qualifsQf) QMC.compter(M.clubs[id], 'rec', 'europe', PRIMES.quarts);
     if (u && Object.values(E.groupes).some(g => g.includes(u))){
       const p = paires.find(x => x.includes(u));
-      msg(M, p ? `${NOM} : en quarts de finale !` : `${NOM} : éliminé en poule`, p ? `Adversaire : ${nomC(M, p[0] === u ? p[1] : p[0])}, en janvier (aller-retour). Prime : ${QMC.euros(PRIMES.quarts)}.` : `Ton club termine ${cl[Object.keys(cl).find(k => cl[k].includes(u))].indexOf(u) + 1}e de son groupe. Les quarts : ${paires.map(([a, b]) => nomC(M, a) + ' – ' + nomC(M, b)).join(' · ')}.`);
+      msg(M, p ? `${C_().coupe} : en quarts de finale !` : `${C_().coupe} : éliminé en poule`, p ? `Adversaire : ${nomC(M, p[0] === u ? p[1] : p[0])}, en janvier (aller-retour). Prime : ${QMC.euros(PRIMES.quarts)}.` : `Ton club termine ${cl[Object.keys(cl).find(k => cl[k].includes(u))].indexOf(u) + 1}e de son groupe. Les quarts : ${paires.map(([a, b]) => nomC(M, a) + ' – ' + nomC(M, b)).join(' · ')}.`);
     }
   }
   if (L.some(m => m.tour === 'qf2')){
@@ -154,7 +155,7 @@ function semaine(M, S){
     const [s1, s2] = J_DEMIS.map(j => cal[semaineDe(M, j)]);
     paires.forEach(([a, b]) => { s1.matchs.push(match(M, s1, 'sf1', b, a)); s2.matchs.push(match(M, s2, 'sf2', a, b)); });
     for (const id of W) QMC.compter(M.clubs[id], 'rec', 'europe', PRIMES.demis);
-    if (u && E.qualifsQf.includes(u)) msg(M, W.includes(u) ? `${NOM} : en demi-finale !` : `${NOM} : éliminé en quarts`, `Demi-finales (fin mars, début avril) : ${paires.map(([a, b]) => nomC(M, a) + ' – ' + nomC(M, b)).join(' · ')}.${W.includes(u) ? ` Prime : ${QMC.euros(PRIMES.demis)}.` : ''}`);
+    if (u && E.qualifsQf.includes(u)) msg(M, W.includes(u) ? `${C_().coupe} : en demi-finale !` : `${C_().coupe} : éliminé en quarts`, `Demi-finales (fin mars, début avril) : ${paires.map(([a, b]) => nomC(M, a) + ' – ' + nomC(M, b)).join(' · ')}.${W.includes(u) ? ` Prime : ${QMC.euros(PRIMES.demis)}.` : ''}`);
   }
   if (L.some(m => m.tour === 'sf2')){
     const tous = [...matchsEu(M, 'sf1'), ...matchsEu(M, 'sf2')];
@@ -162,7 +163,7 @@ function semaine(M, S){
     E.tours.f = W;
     const sf = cal.find(s => s.type === 'europe'); if (sf && W.length === 2) sf.matchs.push({...match(M, sf, 'f', W[0], W[1], {neutre:true}), date:sf.date});
     for (const id of W) QMC.compter(M.clubs[id], 'rec', 'europe', PRIMES.finale);
-    if (u && E.tours.sf.flat().includes(u)) msg(M, W.includes(u) ? `${NOM} : en finale !` : `${NOM} : éliminé en demi-finale`, `Finale sur un seul match, en terrain neutre, une semaine après la dernière journée : ${nomC(M, W[0])} – ${nomC(M, W[1])}.${W.includes(u) ? ` Prime : ${QMC.euros(PRIMES.finale)}.` : ''}`);
+    if (u && E.tours.sf.flat().includes(u)) msg(M, W.includes(u) ? `${C_().coupe} : en finale !` : `${C_().coupe} : éliminé en demi-finale`, `Finale sur un seul match, en terrain neutre, une semaine après la dernière journée : ${nomC(M, W[0])} – ${nomC(M, W[1])}.${W.includes(u) ? ` Prime : ${QMC.euros(PRIMES.finale)}.` : ''}`);
   }
   const f = L.find(m => m.tour === 'f');
   if (f){
@@ -173,7 +174,7 @@ function semaine(M, S){
     (M.europeHist || (M.europeHist = [])).push({saison:M.saison, v, f:perd, score:f.res.score.slice()});
     if (M.europeHist.length > 40) M.europeHist.shift();
     primerEurope(M);
-    msg(M, `${NOM} : ${nomC(M, v)} sacré`, `${nomC(M, f.dom)} ${f.res.score[0]}–${f.res.score[1]} ${nomC(M, f.ext)}${v === u ? ' : tu remportes la ' + NOM + ' ! Prime : ' + QMC.euros(PRIMES.titre) + '.' : '.'} Les prix européens (Balai d'or, manager et équipe européenne de l'année) sont dans Classements › Prix.`);
+    msg(M, `${C_().coupe} : ${nomC(M, v)} sacré`, `${nomC(M, f.dom)} ${f.res.score[0]}–${f.res.score[1]} ${nomC(M, f.ext)}${v === u ? ' : tu remportes la ' + C_().coupe + ' ! Prime : ' + QMC.euros(PRIMES.titre) + '.' : '.'} Les prix du continent (Balai d'or, manager et équipe de l'année du continent) sont dans Classements › Prix.`);
   }
 }
 
@@ -213,8 +214,8 @@ function primerEurope(M){
 function garderRangs(M){ M.europeRangs = {saison:M.saison, ligues:Object.fromEntries(Object.values(M.ligues).map(l => [l.id, Q().classement(M, l.id).map(x => x.id)]))}; }
 
 /* ---------- branchements ---------- */
-if (R()){ Object.assign(R().PRIX, {bo:['Balai d\'or', 10], ld:['Vainqueur de la ' + NOM, 4], ee:['Équipe européenne de l\'année', 3], me:['Manager européen de l\'année', 0]}); }
-if (QMC.NOMS_REC) QMC.NOMS_REC.europe = NOM;
+if (R()){ Object.assign(R().PRIX, {bo:['Balai d\'or', 10], ld:['Vainqueur de la ' + C_().coupe, 4], ee:['Équipe européenne de l\'année', 3], me:['Manager européen de l\'année', 0]}); }
+if (QMC.NOMS_REC) QMC.NOMS_REC.europe = C_().coupe;
 const base = {semaine:QMC.semaine, apresSaison:QMC.apresSaison, initMonde:QMC.initMonde, avantSaison:QMC.avantSaison};
 Object.assign(QMC, {
   initMonde(M, r){ base.initMonde(M, r); assurer(M); },
@@ -225,6 +226,10 @@ Object.assign(QMC, {
   apresSaison(M, r){ base.apresSaison(M, r); assurer(M); },
 });
 /* nom de la compétition et du tour d'un match (écrans) */
-function nomTour(m){ if (!m || m.ligue !== 'eu') return ''; const t = m.tour || ''; return t[0] === 'g' ? `groupe ${m.groupe}, journée ${t.slice(1)}` : t === 'f' ? 'finale' : `${t.startsWith('qf') ? 'quart' : 'demie'} ${t.endsWith('1') ? 'aller' : 'retour'}`; }
-root.QME = {NOM, COURT, TAILLE, PRIMES, TOURS, J_GROUPES, J_QUARTS, J_DEMIS, assurer, qualifies, tirage, resultat, trierTable, nomTour, matchsEu, primerEurope, garderRangs};
+/* v195 : le Mondial des clubs se joue avec des matchs « eu » (comp 'mc') */
+const MC_ = () => (root.QMW && root.QMW.MC) || {nom:'Mondial des clubs', court:'Mondial'};
+const nomComp = (m, court) => m && m.comp === 'mc' ? MC_()[court ? 'court' : 'nom'] : C_()[court ? 'court' : 'coupe'];
+const nomSemaine = (S, court) => S && S.comp === 'mc' ? `${MC_()[court ? 'court' : 'nom']} · ${S.etape === 'mc1' ? 'demi-finales' : 'finale'}` : court ? 'Finale · ' + C_().court : `Finale de la ${C_().coupe}`;
+function nomTour(m){ if (!m || m.ligue !== 'eu') return ''; if (m.comp === 'mc') return m.tour === 'mc1' ? 'demi-finale' : 'finale'; const t = m.tour || ''; return t[0] === 'g' ? `groupe ${m.groupe}, journée ${t.slice(1)}` : t === 'f' ? 'finale' : `${t.startsWith('qf') ? 'quart' : 'demie'} ${t.endsWith('1') ? 'aller' : 'retour'}`; }
+root.QME = {get NOM(){ return C_().coupe; }, get COURT(){ return C_().court; }, TAILLE, PRIMES, TOURS, J_GROUPES, J_QUARTS, J_DEMIS, assurer, qualifies, tirage, resultat, trierTable, nomTour, nomComp, nomSemaine, matchsEu, primerEurope, garderRangs};
 })(typeof window !== 'undefined' ? window : globalThis);

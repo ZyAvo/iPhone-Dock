@@ -1,4 +1,4 @@
-// mon-ecran-version: 247d20f6
+// mon-ecran-version: 9ab818ec
 /* QM27 (v83, lot 2 : v84, lot 3 : v85) — écrans : démarrage et emplacements, accueil du club, effectif et fiche joueur, tactique, match en direct,
    calendrier, classements, sauvegardes, aide. Moteur : qm27.js (window.QM) ; données : qm27-donnees.js (window.QMD).
    Sauvegarde : IndexedDB (base « qm27 », une partie par emplacement), sinon localStorage ; résumé des emplacements dans localStorage. */
@@ -75,7 +75,7 @@ const dateEtape = S => S.date - (avantMercredi() ? 3 * 864e5 : 0);
 const libAvancer = () => avantMercredi() ? 'Avancer à mercredi' : M && M.mi ? 'Avancer à samedi' : 'Avancer d\'une semaine';
 const fmtDate = (t, long) => new Date(t).toLocaleDateString('fr-FR', long ? {weekday:'long', day:'numeric', month:'long', year:'numeric', timeZone:'UTC'} : {weekday:'short', day:'numeric', month:'short', timeZone:'UTC'});
 const lab = an => `${an}-${String(an + 1).slice(2)}`;
-const club = id => M.clubs[id] || (M.reserve && M.reserve[id]) || {id, nom:id, ville:'', nat:'ENG', rep:50, couleurs:['#445', '#ddd'], sigle:String(id).slice(0, 3).toUpperCase(), effectif:[], ligue:null};   // v106 : club sorti du jeu
+const club = id => M.clubs[id] || (M.reserve && M.reserve[id]) || (window.QMW && QMW.clubLeger && QMW.clubLeger(M, id)) || {id, nom:id, ville:'', nat:'ENG', rep:50, couleurs:['#445', '#ddd'], sigle:String(id).slice(0, 3).toUpperCase(), effectif:[], ligue:null};   // v106 : club sorti du jeu
 const nat = id => D.NATIONS[id];
 const V = window.QMV;   // v87 : graphismes (qm27-visuel.js)
 /* avatar d'un joueur, d'un membre du staff ou du manager, aux couleurs de son club */
@@ -239,6 +239,7 @@ function rendre(){
   }
 }
 function rendreVue(){
+  if (window.QMU && QMU.avantRendu) QMU.avantRendu(MONDE_NEUF);   // v194 : le continent de la partie affichée
   entete(); barre();
   if (!M || !M.manager) return vueDemarrage();
   const besoinClub = ['buvette', 'entree', 'bureaux', 'grandesalle', 'soussol', 'progression', 'recrutement', 'equipe', 'vestiaire', 'effectif', 'tactique', 'club', 'entrainement', 'mercato', 'finances', 'staff', 'stade', 'formation', 'calendrier', 'domaine', 'boutique', 'partenaires', 'trophees', 'direction'];
@@ -272,7 +273,7 @@ function vueDemarrage(){
   const L = emplacements();
   VUE.innerHTML = `
   <div class="logo-qm">${LOGO}<h1>Quidditch Manager 27<small>QM27</small></h1></div>
-  <p class="sous">Prenez les commandes d'un club : composition, consignes, matchs en direct. 64 clubs, 4 championnats, la Ligue des Anneaux et les sélections.</p>
+  <p class="sous">Prenez les commandes d'un club : composition, consignes, matchs en direct. 256 clubs, 16 championnats sur quatre continents, des coupes et 82 sélections.</p>
   <div class="carte"><h2>Parties</h2><div class="liste">
   ${Array.from({length:NB_EMP}, (_, i) => i + 1).map(n => { const e = L[n];
     if (!e) return `<div class="el emp"><span class="blason nat" aria-hidden="true" style="font-size:1.3rem;color:var(--ink-soft)">+</span><div class="t"><b>Emplacement ${n}</b><span>Libre</span></div><button class="btn" data-act="nouvelle" data-n="${n}">Nouvelle carrière</button></div>`;
@@ -285,15 +286,18 @@ function vueDemarrage(){
   rendreNuage();
 }
 function blasonCode(id){ const c = D.CLUBS.find(x => x[0] === id); return V.blason({id, couleurs:[c[6], c[7]]}); }
-let MONDE_NEUF = null;
+var MONDE_NEUF = null;
+const CONT_NEUF = () => U.contNeuf || 'eu', continents = () => (window.QMW && QMW.CONTINENTS && QMW.activer) ? QMW.CONTINENTS : [];
 function vueChoixClub(){
-  if (!MONDE_NEUF) MONDE_NEUF = QM.nouveauMonde((Math.random() * 2 ** 32) >>> 0);
+  if (!MONDE_NEUF) MONDE_NEUF = QM.nouveauMonde((Math.random() * 2 ** 32) >>> 0, {continent:CONT_NEUF()});
+  if (!MONDE_NEUF.ligues[U.ligueChoix]) U.ligueChoix = Object.keys(MONDE_NEUF.ligues)[0];
   const W = MONDE_NEUF, L = W.ligues[U.ligueChoix];
   const clubs = L.clubs.map(id => W.clubs[id]).sort((a, b) => b.rep - a.rep);
   VUE.innerHTML = `
   <div><h1 class="grand">Nouvelle carrière</h1><p class="sous">Emplacement ${U.empNeuf}</p></div>
   <div class="carte"><h2>Ton nom de manager</h2><input class="champ" id="nomMgr" maxlength="30" placeholder="Manager" value="${esc(U.nom)}" autocomplete="nickname"></div>
   <div class="carte"><h2>Choisis ton club</h2>
+    ${continents().length ? `<div class="seg mini m-cont" role="tablist" aria-label="Continent">${continents().map(c => `<button role="tab" data-act="contNeuf" data-c="${c.id}" class="${c.id === CONT_NEUF() ? 'on' : ''}" aria-selected="${c.id === CONT_NEUF()}">${esc(c.nom)}</button>`).join('')}</div>${CONT_NEUF() !== 'eu' && QMW.DEPART ? `<p class="petit mut" style="margin:0 0 8px">Clubs plus modestes qu'en Europe (réputation moyenne ${Math.round(QMW.DEPART[CONT_NEUF()])} contre ${Math.round(QMW.DEPART.eu)}). À toi de faire grandir le continent.</p>` : ''}` : ''}
     <div class="seg" role="tablist">${Object.values(W.ligues).map(l => `<button role="tab" data-act="ligueChoix" data-l="${l.id}" class="${l.id === U.ligueChoix ? 'on' : ''}">${esc(l.court)}</button>`).join('')}</div>
     <div class="liste" style="margin-top:8px">${clubs.map(c => {
       const o = QM.objectif(W, c.id);
@@ -335,27 +339,27 @@ function vueAccueil(){
     if (m){
       const sx = m.ligue === 'sixn', moiId = sx ? mg.selection.nat : mg.club;
       const eu = m.ligue === 'eu', QE = window.QME;   // v104 : Ligue des Anneaux
-      const comp = sx ? `${m.comp && window.QMN ? window.QMN.titreMatch(m) : `${D.TOURNOI.court} · tour ${S.tour}`} · avec ${nat(moiId).nom}` : eu ? `${QE.NOM} · ${QE.nomTour(m)}${m.neutre ? ' · terrain neutre' : ''}` : `${M.ligues[m.ligue].court} · Journée ${S.journee}${S.tour ? ' · ' + D.TOURNOI.court + ', tour ' + S.tour : ''}`;
+      const comp = sx ? `${m.comp && window.QMN ? window.QMN.titreMatch(m) : `${D.TOURNOI.court} · tour ${S.tour}`} · avec ${nat(moiId).nom}` : eu ? `${QE.nomComp(m)} · ${QE.nomTour(m)}${m.neutre ? ' · terrain neutre' : ''}` : `${M.ligues[m.ligue].court} · Journée ${S.journee}${S.tour ? ' · ' + D.TOURNOI.court + ', tour ' + S.tour : ''}`;
       const abs = !sx && S.tour ? QM.convoques(M, mg.club).map(id => M.joueurs[id]) : [], reste = QM.matchsDuJoueur(M).filter(x => !x.res).length;
-      const adv = m.dom === moiId ? m.ext : m.dom, lg = id => sx ? 'sixn' : club(id).ligue, T = {[m.dom]:M.tables[lg(m.dom)][m.dom], [m.ext]:M.tables[lg(m.ext)][m.ext]};
+      const adv = m.dom === moiId ? m.ext : m.dom, lg = id => sx ? 'sixn' : club(id).ligue, ligneT = id => (M.tables[lg(id)] || {})[id] || {j:0, forme:[]}, T = {[m.dom]:ligneT(m.dom), [m.ext]:ligneT(m.ext)};   // v195 : un champion d'un autre continent n'est dans aucun tableau
       const rang = id => QM.classement(M, lg(id)).findIndex(r => r.id === id) + 1, forme = id => (T[id].forme || []).map(f => `<span class="vnd ${f}">${f}</span>`).join('');
       prochain = `<div class="carte${eu ? ' eu' : ''}"><h2>Prochain match <span class="mut">${fmtDate(m.date || S.date)}</span></h2>
         <div class="petit mut" style="text-align:center">${esc(comp)}</div>
         <div class="affiche">
-          <div class="eq">${blason(m.dom, 'g', sx)}<b>${esc(nomEq(m.dom, sx))}</b><span>${T[m.dom].j ? rang(m.dom) + 'e · ' : ''}${forme(m.dom) || 'à domicile'}</span></div>
+          <div class="eq">${blason(m.dom, 'g', sx)}<b>${esc(nomEq(m.dom, sx))}</b><span>${T[m.dom].j ? rang(m.dom) + 'e · ' : ''}${forme(m.dom) || loinDe(m.dom) || (m.neutre ? 'terrain neutre' : 'à domicile')}</span></div>
           <div class="vs">VS</div>
-          <div class="eq">${blason(m.ext, 'g', sx)}<b>${esc(nomEq(m.ext, sx))}</b><span>${T[m.ext].j ? rang(m.ext) + 'e · ' : ''}${forme(m.ext) || 'à l\'extérieur'}</span></div>
+          <div class="eq">${blason(m.ext, 'g', sx)}<b>${esc(nomEq(m.ext, sx))}</b><span>${T[m.ext].j ? rang(m.ext) + 'e · ' : ''}${forme(m.ext) || loinDe(m.ext) || (m.neutre ? 'terrain neutre' : 'à l\'extérieur')}</span></div>
         </div>
         ${abs.length ? `<p class="petit" style="margin:4px 0 8px;text-align:center">✈︎ En sélection, absents : <b>${abs.map(j => esc(j.p[0] + '. ' + j.n)).join(', ')}</b></p>` : ''}
         ${sx && reste > 1 ? '<p class="petit mut" style="margin:4px 0 8px;text-align:center">Puis le match de ton club, le même week-end.</p>' : ''}
         <div class="btns">${sx ? '<button class="btn sec" data-act="vue" data-v="selection">Convocations</button>' : ''}<button class="btn" data-act="preparer">Préparer le match</button></div>
         ${sx ? '' : `<p class="petit mut" style="margin:8px 0 0;text-align:center">Adversaire : ${etoiles(club(adv).rep)}${B.a(c, 'boule') ? ` · météo prévue : ${D.METEOS[QM.meteoPrevue(M, m, S)].ico} ${esc(D.METEOS[QM.meteoPrevue(M, m, S)].nom)}` : ''}</p>`}</div>`;
     } else {
-      const titre = S.type === 'sixn' ? (S.comp && window.QMN ? window.QMN.titreSemaine(S) : `${D.TOURNOI.court} · tour ${S.tour}`) : S.type === 'prepa' ? `Préparation · semaine ${S.semaine}` : S.type === 'europe' && window.QME ? `Finale de la ${window.QME.NOM}` : 'Semaine sans match';
+      const titre = S.type === 'sixn' ? (S.comp && window.QMN ? window.QMN.titreSemaine(S) : `${D.TOURNOI.court} · tour ${S.tour}`) : S.type === 'prepa' ? `Préparation · semaine ${S.semaine}` : S.type === 'europe' && window.QME ? window.QME.nomSemaine(S) : 'Semaine sans match';
       prochain = `<div class="carte"><h2>${titre} <span class="mut">${fmtDate(S.date)}</span></h2>
         ${S.type === 'sixn' ? `<p class="sous" style="margin:0 0 8px">${S.comp ? 'Les championnats font une pause : ' + (S.comp === 'ami' ? 'matchs amicaux, adversaires tirés au sort.' : 'les sélections jouent la ' + esc(D.LDN.nom) + '.') : 'Les ligues font une pause.'} Sélections gérées par les fédérations.</p><div class="liste">${S.matchs.map(x => `<div class="el">${blason(x.dom, 'p', 1)}<div class="t"><b>${esc(nat(x.dom).nom)} – ${esc(nat(x.ext).nom)}</b></div>${blason(x.ext, 'p', 1)}</div>`).join('')}</div>` : ''}
         ${S.type === 'prepa' ? `<p class="sous" style="margin:0 0 4px">Pas de match : on s'entraîne et le mercato d'été est ouvert jusqu'à la première journée.</p>` : ''}
-        ${S.type === 'europe' ? `<p class="sous" style="margin:0 0 8px">Le championnat est fini. En terrain neutre :</p><div class="liste">${S.matchs.map(x => `<div class="el">${blason(x.dom, 'p')}<div class="t"><b>${esc(club(x.dom).nom)} – ${esc(club(x.ext).nom)}</b></div>${blason(x.ext, 'p')}</div>`).join('')}</div>` : ''}
+        ${S.type === 'europe' ? `<p class="sous" style="margin:0 0 8px">${S.comp === 'mc' ? 'Les vainqueurs des quatre coupes continentales, sur terrain neutre :' : 'Le championnat est fini. En terrain neutre :'}</p><div class="liste">${S.matchs.map(x => `<div class="el">${blason(x.dom, 'p')}<div class="t"><b>${esc(club(x.dom).nom)} – ${esc(club(x.ext).nom)}</b></div>${blason(x.ext, 'p')}</div>`).join('')}</div>` : ''}
         <div class="btns" style="margin-top:10px">${C.mercatoOuvert(S) ? '<button class="btn sec" data-act="vue" data-v="mercato">Mercato</button>' : ''}<button class="btn" data-act="continuer">Continuer</button></div></div>`;
     }
   }
@@ -388,7 +392,7 @@ function vueAccueil(){
 /* ---------- v174 : le courrier ----------
    Corps d'un message : texte simple, ou mise en page légère : ligne vide = nouveau paragraphe, « ## » = intertitre, « - » = liste,
    « | a | b | c » = ligne de tableau ; [[FRA]] = drapeau d'une sélection, [[c:id]] = blason d'un club. */
-const jetonMsg = k => k.startsWith('c:') ? (M && M.clubs[k.slice(2)] ? blason(k.slice(2), 'p') : '') : D.NATIONS[k] ? flagSeul(k) : '';
+const jetonMsg = k => k.startsWith('c:') ? (M && club(k.slice(2)).ville ? blason(k.slice(2), 'p') : '') : D.NATIONS[k] ? flagSeul(k) : '';
 const ligneMsg = s => pieces(esc(s.trim())).replace(/\[\[([^\]\s]+)\]\]/g, (t, k) => jetonMsg(k));
 function corpsMsgHTML(corps){
   const out = []; let liste = null, tab = null, para = [];
@@ -409,7 +413,7 @@ const apercuMsg = (corps, n) => { const t = String(corps || '').replace(/\[\[[^\
 /* qui écrit : selon la catégorie du message */
 const EXP_MSG = {pres:['Le président', c => c ? c.nom : ''], staff:['Ton adjoint', () => 'Staff technique'], club:['Le club', c => c ? c.nom : ''], mercato:['Hibou du mercato', () => 'Bureau des transferts'],
   bless:['Le médecin du club', () => 'Infirmerie'], sixn:['La fédération', () => 'Sélections nationales'], carriere:['Ton agent', () => 'Carrière'], presse:['La Gazette du sorcier', () => 'Presse'],
-  formation:['Le pensionnat', () => 'Responsable de la formation'], prix:['Le comité des prix', () => 'Distinctions'], europe:['La Ligue des Anneaux', () => 'Compétition européenne'], bancs:['Les bancs', () => 'Entraîneurs'], caves:['Le bookmaker', () => 'Les Caves'], ministere:['Le ministère', () => 'Département des jeux et sports magiques'], info:['QM27', () => 'Nouvelles du jeu']};
+  formation:['Le pensionnat', () => 'Responsable de la formation'], prix:['Le comité des prix', () => 'Distinctions'], europe:['La fédération', () => 'Coupes et monde'], bancs:['Les bancs', () => 'Entraîneurs'], caves:['Le bookmaker', () => 'Les Caves'], ministere:['Le ministère', () => 'Département des jeux et sports magiques'], info:['QM27', () => 'Nouvelles du jeu']};
 function courrierHTML(m, ico){
   const e = EXP_MSG[m.type] || EXP_MSG.info, c = M && M.manager && M.manager.club ? club(M.manager.club) : null;
   return `<article class="lettre l-${esc(m.type || 'info')}"><header class="l-tete"><span class="l-sceau" aria-hidden="true">${ico || '✉️'}</span><div class="l-exp"><b>${esc(e[0])}</b><span>${esc(e[1](c))}</span>${m.date ? `<time>${fmtDate(m.date, true)}</time>` : ''}</div><button class="fermer l-fermer" data-act="fermer" aria-label="Fermer">✕</button></header>
@@ -808,12 +812,13 @@ function vueTactique(){
 /* v155 : synergies de la composition (actives, à un attribut près) et anti-synergies */
 function synergiesHTML(K){
   if (!QM.synergiesDe || !K) return '';
+  const duoClub = !!(M.manager && M.manager.club);   // v196 : rodage des duos
   const S = QM.synergiesDe(M, K), A = QM.antiSynergiesDe(M, K), nom = id => esc(court(M.joueurs[id] || {p:'', n:'?'}));
-  const lig = x => `<div class="el syn ${x.ok ? 'on' : 'presque'}"><span class="syn-i" aria-hidden="true">${x.ok ? '✦' : '◇'}</span><div class="t"><b>${esc(x.nom)}</b><span style="white-space:normal">${nom(x.a)} et ${nom(x.b)} · ${esc(x.d)}${x.ok ? '' : ` Il manque ${esc((D.ATTRS.find(a => a[0] === x.cond[1]) || [, x.cond[1]])[1].toLowerCase())} ${x.cond[2]} pour ${nom(x.cond[0] === 0 ? x.a : x.b)}.`}</span></div></div>`;
+  const lig = x => `<div class="el syn ${x.ok ? 'on' : 'presque'}"><span class="syn-i" aria-hidden="true">${x.ok ? '✦' : '◇'}</span><div class="t"><b>${esc(x.nom)}</b><span style="white-space:normal">${nom(x.a)} et ${nom(x.b)} · ${esc(x.d)}${x.ok ? '' : ` Il manque ${esc((D.ATTRS.find(a => a[0] === x.cond[1]) || [, x.cond[1]])[1].toLowerCase())} ${x.cond[2]} pour ${nom(x.cond[0] === 0 ? x.a : x.b)}.`}${x.ok && duoClub ? `<br><b class="duo">${x.n >= D.EQ.syn.matchs ? 'Duo rodé' : `Duo : ${x.n}/${D.EQ.syn.matchs} matchs`} · effet × ${String(Math.round(x.k * 10) / 10).replace('.', ',')}</b>` : ''}</span></div></div>`;
   const pistes = D.SYNERGIES.filter(x => !S.some(y => y.id === x.id)).slice(0, 3);
   return `<div class="carte"><h2>Synergies <span class="mut petit">${S.filter(x => x.ok).length} active${S.filter(x => x.ok).length > 1 ? 's' : ''}</span></h2>
     ${S.length || A.length ? `<div class="liste compacte">${S.map(lig).join('')}${A.map(x => `<div class="el syn anti"><span class="syn-i" aria-hidden="true">✕</span><div class="t"><b>${esc(x.nom)}</b><span style="white-space:normal">${esc(x.d)}</span></div></div>`).join('')}</div>` : '<p class="petit mut" style="margin:0">Aucune synergie dans cette composition.</p>'}
-    <p class="petit mut" style="margin:8px 0 0">Une synergie s'allume quand deux rôles précis jouent ensemble (et parfois quand un attribut atteint un seuil). ${pistes.length ? 'À essayer : ' + pistes.map(x => `${esc(x.nom)} (${esc(roleNom(x.r[0][0], x.r[0][1]).toLowerCase())} + ${esc(roleNom(x.r[1][0], x.r[1][1]).toLowerCase())})`).join(', ') + '.' : ''}</p></div>`;
+    <p class="petit mut" style="margin:8px 0 0">Une synergie s'allume quand deux rôles précis jouent ensemble (et parfois quand un attribut atteint un seuil). Plus le duo joue ensemble, plus elle est forte : effet triplé après ${D.EQ.syn.matchs} matchs. ${pistes.length ? 'À essayer : ' + pistes.map(x => `${esc(x.nom)} (${esc(roleNom(x.r[0][0], x.r[0][1]).toLowerCase())} + ${esc(roleNom(x.r[1][0], x.r[1][1]).toLowerCase())})`).join(', ') + '.' : ''}</p></div>`;
 }
 /* v152 : plans de jeu (presets) et maîtrise tactique par option */
 const GG = () => window.QMG && window.QMG.presets ? window.QMG : null;
@@ -973,7 +978,7 @@ function feuilleInter(k, mid){
   const f = m.res.f, ORD = {G:0, P:1, B:2, A:3}, ca = id => (f.ca || []).filter(c => c[0] === id).map(c => `<span class="crt-m ${c[2] === 'j' ? 'j' : 'r'}" title="${c[2] === 'j' ? 'Carton jaune' : 'Exclu'} (${c[3]}e)"></span>`).join('');
   const col = (i, n) => `<div><h4 class="sous-t">${blason(n, 'p', true)} ${esc(nomEq(n, true))}</h4><div class="liste compacte">${f.c[i].slice().sort((a, b) => ORD[a[1]] - ORD[b[1]]).map(([id, p, note, b, v]) => { const j = M.joueurs[id];
     return `<button class="el" data-act="joueur" data-j="${id}">${posteB(p)}<div class="t"><b>${j ? esc(court(j)) : '?'}${b ? ` <span class="mut">⚽ ${b}</span>` : ''}${v ? ' <span title="Vif d\'or">✦</span>' : ''}${ca(id)}</b><span>${j && j.club && M.clubs[j.club] ? esc(M.clubs[j.club].nom) : 'sans club'}</span></div>${note ? `<span class="note ${classeNote(note * 10)}">${String(note).replace('.', ',')}</span>` : ''}</button>`; }).join('')}</div></div>`;
-  feuille(`${teteF(`${esc(nomEq(m.dom, true))} ${m.res.score.join('–')} ${esc(nomEq(m.ext, true))}`, `${esc(m.comp === 'ldn' ? D.LDN.nom : D.AMICAUX.nom)} · ${fmtDate(S.date, true)} · ${m.res.duree} min${m.res.vif >= 0 ? ' · vif d\'or : ' + esc(nomEq(m.res.vif ? m.ext : m.dom, true)) : ''}`)}
+  feuille(`${teteF(`${esc(nomEq(m.dom, true))} ${m.res.score.join('–')} ${esc(nomEq(m.ext, true))}`, `${esc(m.comp === 'ldn' ? D.LDN.nom : m.comp === 'cdm' ? 'Coupe du monde' : D.AMICAUX.nom)} · ${fmtDate(S.date, true)} · ${m.res.duree} min${m.res.vif >= 0 ? ' · vif d\'or : ' + esc(nomEq(m.res.vif ? m.ext : m.dom, true)) : ''}`)}
     <div class="cols feuille-inter">${col(0, m.dom)}${col(1, m.ext)}</div><p class="petit mut">Notes du match sur 10. Touche un joueur pour sa fiche.</p>`);
 }
 /* ---------- Calendrier ---------- */
@@ -995,11 +1000,13 @@ function placeEurope(id){
   return x && x.j ? `groupe ${g} · ${ordF(r)}, ${x.pts} pt${x.pts > 1 ? 's' : ''}` : `groupe ${g}`;
 }
 const rangCourt = id => { const r = rangLigue(id); return r ? `<small class="rg" title="Classement en championnat">${ordF(r)}</small>` : ''; };
+/* v195 : un club d'un autre continent (Mondial des clubs) : son titre à la place du rang */
+const loinDe = id => { const c = M.clubs[id]; return c && c.etr && window.QMW ? 'vainqueur · ' + esc(QMW.continent(QMW.continentDeClub(id)).court) : ''; };
 function afficheMatch(m, s){
   const eu = m.ligue === 'eu', QE = window.QME, moiId = M.manager.club;
   const eq = id => { const c = club(id), r = rangLigue(id), pe = eu ? placeEurope(id) : '', T = (M.tables[c.ligue] || {})[id] || {};
-    return `<div class="eq${id === moiId ? ' moi' : ''}">${blason(id, 'g')}<b>${esc(c.nom)}</b><span>${r ? `${ordF(r)} ${eu ? 'en ' + esc(M.ligues[c.ligue].court) : 'du championnat'} · ${T.pts} pt${T.pts > 1 ? 's' : ''}` : 'pas encore classé'}</span>${formeLigue(id) ? `<span class="forme">${formeLigue(id)}</span>` : ''}${pe ? `<span class="eu-pl">${esc(QE.COURT || QE.NOM)} : <i>${esc(pe)}</i></span>` : ''}</div>`; };
-  const comp = eu && QE ? `${QE.NOM} · ${QE.nomTour(m)}` : `${M.ligues[m.ligue].court} · journée ${s.journee}`;
+    return `<div class="eq${id === moiId ? ' moi' : ''}">${blason(id, 'g')}<b>${esc(c.nom)}</b><span>${r ? `${ordF(r)} ${eu ? 'en ' + esc(M.ligues[c.ligue].court) : 'du championnat'} · ${T.pts} pt${T.pts > 1 ? 's' : ''}` : loinDe(id) || 'pas encore classé'}</span>${formeLigue(id) ? `<span class="forme">${formeLigue(id)}</span>` : ''}${pe ? `<span class="eu-pl">${esc(QE.COURT || QE.NOM)} : <i>${esc(pe)}</i></span>` : ''}</div>`; };
+  const comp = eu && QE ? `${QE.nomComp(m)} · ${QE.nomTour(m)}` : `${M.ligues[m.ligue].court} · journée ${s.journee}`;
   return `<div class="carte affiche-j${eu ? ' eu' : ''}"><div class="petit mut" style="text-align:center">${esc(comp)} · ${fmtDate(m.date || s.date)}${m.res ? ` · <b>${m.res.score.join('–')}</b>` : ''}</div>
     <div class="affiche">${eq(m.dom)}<div class="vs">${m.res ? m.res.score.join('–') : 'VS'}</div>${eq(m.ext)}</div><p class="petit mut" style="margin:4px 0 0;text-align:center">Forme : les 5 derniers matchs de championnat (le plus récent à droite).</p></div>`;
 }
@@ -1008,13 +1015,13 @@ function ficheSemaine(k, mid){
   const nomR = (id, sixn) => sixn ? esc(nomEq(id, sixn)) : `<i class="eqn">${esc(nomEq(id, sixn))} ${rangCourt(id)}</i>`;
   const ligne = (m, sixn) => `<${sixn && m.res && m.res.f ? `button data-act="feuilleInter" data-k="${k}" data-m="${m.id}" title="Feuille de match"` : 'div'} class="el${!sixn && (m.dom === mg.club || m.ext === mg.club) ? ' moi' : ''}">${blason(m.dom, 'p', sixn)}<div class="t"><b${sixn ? '' : ' class="jr"'}>${nomR(m.dom, sixn)} – ${nomR(m.ext, sixn)}</b><span>${m.res ? `${m.res.duree} min${m.res.vif >= 0 ? ' · vif d\'or : ' + esc(nomEq(m.res.vif ? m.ext : m.dom, sixn)) : ''}` : 'à venir'}</span></div><b>${m.res ? m.res.score.join('–') : ''}</b>${blason(m.ext, 'p', sixn)}</${sixn && m.res && m.res.f ? 'button' : 'div'}>`;
   const Ls = s.matchs.filter(m => m.ligue === 'sixn'), Lc = s.matchs.filter(m => m.ligue !== 'sixn' && m.ligue !== 'eu' && (!l || m.ligue === l)), Le = s.matchs.filter(m => m.ligue === 'eu'), QE = window.QME;
-  const titre = s.type === 'sixn' ? (s.comp && window.QMN ? window.QMN.titreSemaine(s) : `${D.TOURNOI.court} · tour ${s.tour}`) : s.type === 'europe' && QE ? `Finale de la ${QE.NOM}` : `Journée ${s.journee}${s.tour ? ' · ' + D.TOURNOI.court + ' (tour ' + s.tour + ')' : ''}`;
+  const titre = s.type === 'sixn' ? (s.comp && window.QMN ? window.QMN.titreSemaine(s) : `${D.TOURNOI.court} · tour ${s.tour}`) : s.type === 'europe' && QE ? QE.nomSemaine(s) : `Journée ${s.journee}${s.tour ? ' · ' + D.TOURNOI.court + ' (tour ' + s.tour + ')' : ''}`;
   const mien = s.matchs.filter(m => m.ligue !== 'sixn' && mg.club && (m.dom === mg.club || m.ext === mg.club)), choisis = mid ? mien.filter(m => String(m.id) === String(mid)) : mien;
   feuille(`${teteF(titre, fmtDate(s.date, true))}
   ${(choisis.length ? choisis : mien).map(m => afficheMatch(m, s)).join('')}
   ${Lc.length ? `${l ? `<h4 class="sous-t">${esc(M.ligues[l].nom)}</h4>` : ''}<div class="liste">${Lc.map(m => ligne(m, false)).join('')}</div>` : ''}
-  ${Ls.length ? `<h4 class="sous-t">${esc(s.comp === 'ldn' ? D.LDN.nom : s.comp === 'ami' ? D.AMICAUX.nom : D.TOURNOI.nom)}</h4><div class="liste">${Ls.map(m => ligne(m, true)).join('')}</div>` : ''}
-  ${Le.length && QE ? `<h4 class="sous-t">${esc(QE.NOM)} · ${fmtDate(Le[0].date || s.date)}</h4><div class="liste">${Le.map(m => ligne(m, false).replace('<span>', `<span>${esc(QE.nomTour(m))} · `)).join('')}</div>` : ''}
+  ${Ls.length ? `<h4 class="sous-t">${esc(s.comp === 'ldn' ? D.LDN.nom : s.comp === 'cdm' ? 'Coupe du monde' : s.comp === 'ami' ? D.AMICAUX.nom : D.TOURNOI.nom)}</h4><div class="liste">${Ls.map(m => ligne(m, true)).join('')}</div>` : ''}
+  ${Le.length && QE ? `<h4 class="sous-t">${esc(QE.nomComp(Le[0]))} · ${fmtDate(Le[0].date || s.date)}</h4><div class="liste">${Le.map(m => ligne(m, false).replace('<span>', `<span>${esc(QE.nomTour(m))} · `)).join('')}</div>` : ''}
   ${Lc.length || Le.length ? '<p class="petit mut" style="margin:8px 0 0">À côté de chaque équipe : sa place dans son championnat.</p>' : ''}`);
 }
 
@@ -1065,7 +1072,7 @@ function vueAide(){
     <p><b>Recrutement.</b> Les attributs des joueurs des autres clubs s'affichent en fourchettes tant que ton recruteur ne les connaît pas bien : suis-les, affronte leur équipe. Les offres partent par hibou et la réponse arrive la semaine suivante (contre-offres dans Mercato › Offres ; un autre club peut doubler). Clauses : pourcentage à la revente, clause libératoire, prime au vif d'or. Prêts jusqu'à la fin de la saison, avec ou sans option d'achat.</p>
     <p><b>Le président.</b> En début de saison, une réunion fixe l'objectif, la philosophie (jeunes, joueurs du pays, spectacle, comptes, vedette), l'enveloppe des transferts et la limite de la masse salariale. Tu peux viser plus haut, déplacer de l'argent entre transferts et salaires et demander un effort : trois propositions refusées et il impose son plan. Il juge chaque résultat selon la force de l'adversaire, et chaque engagement en fin de saison (confiance +5 ou −5).</p>
     <p><b>Entraînement.</b> Club › Zone technique › Entraînement : cinq séances par semaine (physique, vol, balle, tactique, mise en place, récupération), une intensité et un atelier par poste. Ton adjoint prépare tout par défaut (foncier puis pré-saison en août, récupération quand les titulaires sont fatigués) ; tu peux reprendre la main sur une semaine ou fixer ta semaine type. Le travail physique rend bien plus en août. Après le pic d'âge, le physique décline.</p>
-    <p><b>Le calendrier.</b> Préparation et mercato d'été en août, championnat de septembre à avril, trêve des fêtes, mercato d'hiver en janvier. Trois trêves internationales (octobre, novembre, mars) : les championnats s'arrêtent une semaine et les sélections jouent un match amical contre une adversaire tirée au sort. L'été, une saison sur deux, la ${D.LDN.nom} réunit les 19 sélections : groupes, puis quarts, demies et finale ; les autres étés, une trêve en juin. Les clubs ne s'entraînent pas pendant ces semaines. Plus › Calendrier : vue par mois et vue de la saison.</p>
+    <p><b>Le calendrier.</b> Préparation et mercato d'été en août, championnat de septembre à avril, trêve des fêtes, mercato d'hiver en janvier. Trois trêves internationales (octobre, novembre, mars) : les championnats s'arrêtent une semaine et les sélections jouent un match amical contre une adversaire tirée au sort. L'été, une saison sur deux, la ${D.LDN.nom} réunit les ${D.SELECTIONS.length} sélections du continent : groupes, puis quarts, demies et finale ; les autres étés, une trêve en juin ou, tous les quatre ans (2028, 2032…), la Coupe du monde à 16. Les clubs ne s'entraînent pas pendant ces semaines. Plus › Calendrier : vue par mois et vue de la saison.</p>
     <p><b>Ton profil.</b> Plus › Mon profil : apparence, âge, nationalité et huit attributs de manager (tactique, motivation, gestion humaine, jeunes, préparation physique, évaluation des talents, négociation, détermination). Répartis tes points avant ton premier match ; ensuite ils progressent en fin de saison selon ce que tu as fait. Le président te propose un contrat, prolongé si sa confiance tient.</p>
     <p><b>Clubs et records.</b> Plus › Clubs et joueurs : tous les effectifs (notes estimées), missions du recruteur sur un club ou une ligue. Salle des trophées : vitrine, records du club et du championnat (avec quelques records anciens à battre), palmarès.</p>
     <p><b>Mercato.</b> Ouvert pendant la préparation d'août et en janvier. Les agents libres signent à tout moment. Un club demande au moins la valeur du joueur (plus s'il est titulaire), le joueur un salaire selon son niveau, son ambition et la réputation de ton club. Mets des joueurs en vente pour recevoir des offres.</p>
@@ -1212,7 +1219,7 @@ function ficheFiltres(){
       <label><span>Valeur maximum</span>${sel('valMax', [[0, 'Toutes'], ...[250000, 500000, 1000000, 2000000, 5000000].map(v => [v, eurT(v).replace(/ G$/, ' Gallions')])], MERC.valMax)}</label>
       <label><span>Salaire actuel maximum</span>${sel('salMax', [[0, 'Tous'], ...[2000, 5000, 10000, 20000].map(v => [v, eurT(v).replace(/ G$/, ' Gallions') + ' / sem.'])], MERC.salMax)}</label>
       <label><span>Note estimée minimum</span>${sel('noteMin', [[0, 'Toutes'], [40, '40'], [50, '50'], [55, '55'], [60, '60'], [65, '65'], [70, '70']], MERC.noteMin)}</label>
-      <label><span>Nationalité</span>${sel('nat', [['', 'Toutes'], ...D.SELECTIONS.map(n => [n, nat(n).nom]).sort((a, b) => a[1].localeCompare(b[1], 'fr'))], MERC.nat)}</label>
+      <label><span>Nationalité</span>${sel('nat', [['', 'Toutes'], ...[...new Set([...D.SELECTIONS, ...Object.values(M.joueurs).map(j => j.nat)])].map(n => [n, nat(n).nom]).sort((a, b) => a[1].localeCompare(b[1], 'fr'))], MERC.nat)}</label>
       <label><span>Rôle</span>${sel('role', [['', 'Tous'], ...['P', 'B', 'A', 'G'].filter(p => MERC.poste === 'tous' || MERC.poste === p).flatMap(p => D.ROLES[p].map(r => [p + ':' + r[0], r[1] + (MERC.poste === 'tous' ? ' (' + D.POSTES[p].nom.toLowerCase() + ')' : '')]))], MERC.role)}</label>
       <label><span>Badge dans ce rôle</span>${sel('badge', [['', 'Peu importe'], ['bronze', 'Bronze ou mieux'], ['argent', 'Argent ou mieux'], ['or', 'Or']], MERC.badge)}</label>
       <label><span>Caractéristique</span>${sel('attr', [['', 'Aucune'], ...D.ATTRS.map(a => [a[0], a[1]])], MERC.attr)}</label>
@@ -1378,6 +1385,7 @@ function presseHTML(){
 function vueChomage(){
   const mg = M.manager, S = QM.semaine(M), oc = C.offresCarriere(M);
   VUE.innerHTML = `<div><h1 class="grand">Sans club</h1><p class="sous">${esc(mg.nom)} · réputation ${Math.round(mg.rep)} / 100</p></div>
+  ${window.QMU && QMU.mondeCarriere ? QMU.mondeCarriere() : ''}
   <div class="carte"><h2>Offres</h2>${oc.length ? oc.map(o => { const c = club(o.club), o2 = QM.objectif(M, o.club);
     return `<div class="el">${blason(c.id)}<div class="t"><b>${esc(c.nom)}</b><span>${esc(M.ligues[c.ligue].court)} · réputation ${c.rep} · ${esc(o2.txt.toLowerCase())}</span></div></div>
       <div class="btns" style="margin:4px 0 10px"><button class="btn sec" data-act="refuserPoste" data-c="${c.id}">Refuser</button><button class="btn" data-act="accepterPoste" data-c="${c.id}">Accepter</button></div>`; }).join('') : '<p class="mut" style="margin:0">Pas encore d\'offre. Avance le temps : les clubs à la recherche d\'un entraîneur se manifestent.</p>'}</div>
@@ -1390,12 +1398,12 @@ function vueChomage(){
 function reputationHTML(){ const mg = M.manager; return `<div class="carte"><h2>Réputation</h2><div class="jauge"><i style="width:${mg.rep}%"></i></div><p class="petit mut" style="margin:8px 0 0">${Math.round(mg.rep)} / 100 · elle monte avec les résultats au-dessus des attentes, les objectifs atteints et les titres. À partir de ${E.carriere.repSelection}, les fédérations peuvent proposer le poste de sélectionneur.</p></div>`; }
 function carriereCorps(bilan){
   const mg = M.manager, oc = C.offresCarriere(M), U = mg.club ? club(mg.club) : null;
-  return `${oc.length ? `<div class="carte" style="border-color:var(--or)"><h2>Offres de clubs</h2>${oc.map(o => { const c = club(o.club);
+  return `${window.QMU && QMU.mondeCarriere ? QMU.mondeCarriere() : ''}${oc.length ? `<div class="carte" style="border-color:var(--or)"><h2>Offres de clubs</h2>${oc.map(o => { const c = club(o.club);
     return `<div class="el">${blason(c.id)}<div class="t"><b>${esc(c.nom)}</b><span>${esc(M.ligues[c.ligue].court)} · réputation ${c.rep} · ${esc(QM.objectif(M, c.id).txt.toLowerCase())}</span></div></div>
     <p class="petit mut" style="margin:0 0 6px">${esc(o.pourquoi || '')}</p>
     <div class="btns" style="margin-bottom:10px"><button class="btn sec" data-act="refuserPoste" data-c="${c.id}">Refuser</button><button class="btn" data-act="accepterPoste" data-c="${c.id}">Accepter</button></div>`; }).join('')}
     ${U ? '<p class="petit mut" style="margin:0">Accepter fait quitter ton club tout de suite : la partie continue avec le nouveau.</p>' : ''}</div>` : ''}
-  ${mg.offreSel ? `<div class="carte" style="border-color:var(--or)"><h2>Fédération</h2><div class="el">${blason(mg.offreSel.nat, '', 1)}<div class="t"><b>Sélectionneur : ${esc(nat(mg.offreSel.nat).nom)}</b><span>En plus de ton club, pendant le Tournoi des Six Emblèmes</span></div></div>
+  ${mg.offreSel ? `<div class="carte" style="border-color:var(--or)"><h2>Fédération</h2><div class="el">${blason(mg.offreSel.nat, '', 1)}<div class="t"><b>Sélectionneur : ${esc(nat(mg.offreSel.nat).nom)}</b><span>En plus de ton club : trêves internationales et ${esc(D.LDN.nom)}</span></div></div>
     <div class="btns"><button class="btn sec" data-act="refuserSel">Refuser</button><button class="btn" data-act="accepterSel">Accepter</button></div></div>` : ''}
   ${mg.selection ? `<div class="carte"><h2>Sélection</h2><div class="el">${blason(mg.selection.nat, '', 1)}<div class="t"><b>${esc(nat(mg.selection.nat).nom)}</b><span>Depuis ${lab(mg.selection.depuis)} · objectif : top ${mg.selection.objectif}</span></div></div>
     <div class="btns"><button class="btn sec" data-act="quitterSel">Quitter la sélection</button><button class="btn" data-act="vue" data-v="selection">Convocations</button></div></div>` : ''}
@@ -1404,7 +1412,7 @@ function carriereCorps(bilan){
     ${mg.saisons.length ? `<div class="sep"></div><div class="liste">${mg.saisons.slice().reverse().map(x => `<div class="el"><div class="t"><b>${esc(x.saison)}</b><span>${esc(club(x.club).nom)} · ${x.pos}${x.pos === 1 ? 'er' : 'e'}</span></div></div>`).join('')}</div>` : ''}</div>
   ${U ? `<button class="btn sec plein" style="color:var(--mauvais)" data-act="demission">Démissionner de ${esc(U.nom)}</button>` : ''}`;
 }
-const nbOffresCarriere = () => C.offresCarriere(M).length + (M.manager.offreSel ? 1 : 0);
+const nbOffresCarriere = () => C.offresCarriere(M).length + (M.manager.offreSel ? 1 : 0) + (M.manager.offresMonde || []).length;
 function vueCarriere(){ return VUES.profil ? VUES.profil('carriere') : null; }
 function vueSelection(){
   const sel = M.manager.selection, n = sel.nat, T = M.sel.tactique, ctx = ctxCompo(); MEC = null;
@@ -1436,6 +1444,7 @@ const ACT = {
   nouvelle:d => { U.etape = 'club'; U.empNeuf = +d.n; MONDE_NEUF = null; rendre(); scrollTo(0, 0); },
   annulerNeuf:() => { U.etape = null; MONDE_NEUF = null; rendre(); },
   ligueChoix:d => { U.ligueChoix = d.l; rendre(); },
+  contNeuf:d => { if (d.c === CONT_NEUF()) return; U.contNeuf = d.c; MONDE_NEUF = null; rendre(); },   // v194 : commencer sur un autre continent
   voirClub:d => ficheClubNeuf(d.c),
   prendreClub:d => { M = QM.choisirClub(MONDE_NEUF, d.c, (U.nom || '').trim() || 'Manager'); EMP = U.empNeuf; MONDE_NEUF = null; U.etape = null; U.vue = 'accueil'; fermerFeuille(); sauver(); rendre(); scrollTo(0, 0); },
   charger:async d => { try{ await chargerEmp(+d.n); racine(); rendre(); scrollTo(0, 0); }catch(e){ toast(e.message); } },

@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8">
-<meta name="mon-ecran-version" content="c479a286">
+<meta name="mon-ecran-version" content="2f192e62">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>QM27 — galerie des graphismes</title>
 <style>
@@ -14,19 +14,29 @@
   .radar{width:220px}
 </style></head><body>
 <p>Outil de développement : tous les blasons, maillots et des avatars tirés au hasard (graines fixes). Ouvrir depuis la racine du dépôt servie en local.</p>
-<h2>Blasons des 48 clubs (illustration v93, dessin de secours) et maillots</h2><div class="g" id="clubs"></div>
+<p><a href="#monde">Le monde entier (v193) ↓</a></p>
+<h2>Les 64 clubs d'Europe : blason illustré, dessin de secours et maillot</h2><div class="g" id="clubs"></div>
 <h2>Sélections (emblèmes v91 et maillots)</h2><div class="g" id="nat"></div>
 <h2>Avatars</h2><div class="g" id="av"></div>
 <h2>Radar</h2><div id="radar"></div>
-<script src="../../qm27-donnees.js?v=a08ae246"></script><script src="../../qm27-visuel.js?v=475e9f0c"></script>
+<h1 id="monde" style="font-size:19px;margin-top:34px">Le monde entier (v193, données seulement)</h1><div id="mondeL"></div>
+<script src="../../qm27-donnees.js?v=5cac7f7a"></script><script src="../../qm27-monde.js?v=a9b92500"></script><script src="../../qm27-visuel.js?v=c1f02359"></script>
 <script>
 const D = QMD, V = QMV;
-document.getElementById('clubs').innerHTML = D.CLUBS.map(c => { const o = {id:c[0], nom:c[1], couleurs:[c[6], c[7]]};
-  return `<div class="c"><img src="../../images/qm27/blasons/${c[0]}.webp" width="56" height="56" alt="">${V.blasonDessin(o)}${V.maillot(o, 7)}<span>${c[1]}<br>${V.emblemeDe(c[0])}</span></div>`; }).join('');
-document.getElementById('nat').innerHTML = D.SIX_NATIONS.map(n => `<div class="c">${V.embleme(n).replace('class="emb ', 'width="56" height="56" class="emb ')}${V.maillot({id:n, couleurs:V.couleursNation(n), motif:'uni'}, 10)}<span>${D.NATIONS[n].nom}</span></div>`).join('');
+/* v193 : la page est dans outils/dev/ : les images du jeu se lisent deux dossiers plus haut */
+const poser = (id, h) => { document.getElementById(id).innerHTML = h.replace(/(["'])images\/qm27\//g, '$1../../images/qm27/'); };
+poser('clubs', D.CLUBS.filter(c => c[4] !== 'reserve').map(c => { const o = {id:c[0], nom:c[1], couleurs:[c[6], c[7]]};
+  return `<div class="c">${V.blason(o).includes('<img') ? `<img src="../../images/qm27/blasons/${c[0]}.webp" width="56" height="56" alt="">` : '<span>blason à faire</span>'}${V.blasonDessin(o)}${V.maillot(o, 7)}<span>${c[1]}<br>${V.emblemeDe(c[0])}</span></div>`; }).join(''));
+poser('nat', D.SIX_NATIONS.map(n => `<div class="c">${V.embleme(n).replace('class="emb ', 'width="56" height="56" class="emb ')}${V.maillot({id:n, couleurs:V.couleursNation(n), motif:'uni'}, 10)}<span>${D.NATIONS[n].nom}</span></div>`).join(''));
 const nats = Object.keys(D.NOMS); let html = '';
 for (let i = 0; i < 48; i++){ const nat = nats[i % nats.length], N = D.NOMS[nat], p = N.p[(i * 7) % N.p.length], n = N.n[(i * 5) % N.n.length], age = 17 + (i * 3) % 20;
   const c = D.CLUBS[i]; html += `<div class="c">${V.avatar({id:'j' + i, p, n, nat, age}, '', {couleurs:[c[6], c[7]]})}<span>${p} ${n}<br>${age} ans</span></div>`; }
-document.getElementById('av').innerHTML = html;
-document.getElementById('radar').innerHTML = V.radar([['Vitesse', 14], ['Vol', 12], ['Attaque', 16], ['Duel', 8], ['Mental', 11], ['Caractère', 13]], '#3a7bd5');
+poser('av', html);
+poser('radar', V.radar([['Vitesse', 14], ['Vol', 12], ['Attaque', 16], ['Duel', 8], ['Mental', 11], ['Caractère', 13]], '#3a7bd5'));
+/* v193 : les 192 clubs du monde, par championnat */
+const W = QMW;
+poser('mondeL', W.CONTINENTS.filter(k => k.id !== 'eu').map(k => k.ligues.map(l => { const L = W.LIGUES.find(x => x.id === l);
+  return `<h2>${L.noms.fr[0]} · ${k.nom}</h2><div class="g">${W.CLUBS.filter(c => c[4] === l).map(c => { const o = {id:c[0], nom:c[1], couleurs:[c[6], c[7]]}, n = W.NATIONS[c[3]];
+    return `<div class="c">${V.blasonDessin(o)}${V.maillot(o, 7)}<span><b>${W.NOMS_CLUBS[c[0]][1]}</b><br>${n.drapeau} ${n.court} · rép. ${c[5]}<br>${W.PLATS_LOCAUX[c[0]]}</span></div>`; }).join('')}</div>`; }).join('')).join(''));
+if (location.hash === '#monde') document.getElementById('monde').scrollIntoView();
 </script></body></html>

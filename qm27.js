@@ -1,4 +1,4 @@
-// mon-ecran-version: ff262721
+// mon-ecran-version: ba95b94b
 /* QM27 (v83, lot 2 : v84, lot 3 : v85) — moteur du jeu, sans affichage : window.QM.
    Monde (ligues, clubs, joueurs), calendrier de la saison, simulation des matchs pas à pas (15 s de jeu par pas),
    classements, fin de saison, sauvegarde. Le même code tourne dans la page et dans outils/dev/qm27-essai.mjs.
@@ -77,13 +77,17 @@ const AGE_JEUNE = r => r.pondere([[17, 3], [18, 4], [19, 4], [20, 3], [21, 2]]);
 const RETRAITE = {31:0.03, 32:0.07, 33:0.15, 34:0.3, 35:0.5, 36:0.8};   // probabilité par été ; 37 ans et plus : toujours
 const EFFECTIF = ['P', 'P', 'P', 'B', 'B', 'A', 'G', 'P', 'P', 'P', 'B', 'B', 'A', 'G', 'P', 'B'];   // 16 joueurs : 7 titulaires + 9
 
-function nouveauMonde(graine){
-  graine = (graine >>> 0) || (Date.now() >>> 0);
-  const r = hasard(graine);
-  const M = {v:VERSION, graine, saison:2026, semaine:0, joueurs:{}, clubs:{}, ligues:{}, calendrier:[], sixn:{tab:{}, matchs:[]},
+/* v194 : opt (facultatif) = {continent, et pour un manager qui change de continent : saison, monde, prochainId, europeHist, ldnHist, europeRangs} */
+function nouveauMonde(graine, opt){
+  graine = (graine >>> 0) || (Date.now() >>> 0); opt = opt || {};
+  const cont = opt.continent || 'eu'; if (root.QMW && root.QMW.activer) root.QMW.activer(cont);
+  const r = opt.saison ? hasard(melange(graine, 'depart', cont, opt.saison)) : hasard(graine);
+  const M = {v:VERSION, avisV193:1, avisV194:1, graine, saison:2026, semaine:0, joueurs:{}, clubs:{}, ligues:{}, calendrier:[], sixn:{tab:{}, matchs:[]},
              manager:null, boite:[], histo:[], prochainId:1, dernierMatch:null, emplacement:null};
+  if (cont !== 'eu') M.continent = cont;
+  for (const k of ['saison', 'monde', 'prochainId', 'europeHist', 'ldnHist', 'europeRangs']) if (opt[k]) M[k] = opt[k];
   for (const L of D.LIGUES) M.ligues[L.id] = {id:L.id, nom:L.nom, court:L.court, clubs:[]};
-  for (const def of D.CLUBS) if (M.ligues[def[4]]) creerClub(M, r, def);   // v106 : les clubs de réserve (future D2) restent hors du jeu
+  for (const def of D.CLUBS) if (M.ligues[def[4]]) creerClub(M, r, M.monde && M.monde.rep[def[0]] != null ? [...def.slice(0, 5), M.monde.rep[def[0]], ...def.slice(6)] : def);   // v106 : les clubs de réserve (future D2) restent hors du jeu
   M.calendrier = calendrierSaison(M, r);
   remettreClassements(M);
   nommer(M);   // v114 : avant initMonde, qui peut citer les clubs
@@ -141,6 +145,8 @@ function compoAuto(M, clubId){
   const club = M.clubs[clubId], pris = new Set();
   let ids = club.effectif.filter(id => dispo(M, id));
   if (ids.length < 9) ids = club.effectif.filter(id => M.joueurs[id] && !M.joueurs[id].bless && !M.joueurs[id].susp);   // v91 : trop d'internationaux absents, on rappelle du monde
+  if (ids.length < 7){   // v195 : hécatombe (blessés et suspendus) : les suspendus puis les blessés les plus légers complètent les sept, sinon le match ne peut pas se jouer
+    const j = id => M.joueurs[id], reste = club.effectif.filter(id => j(id) && !ids.includes(id)).sort((x, y) => (j(x).bless ? j(x).bless.jours + 1 : 0) - (j(y).bless ? j(y).bless.jours + 1 : 0)); ids = [...ids, ...reste.slice(0, 7 - ids.length)]; }
   const pick = (poste, n) => {
     const L = ids.filter(id => !pris.has(id)).map(id => { const j = M.joueurs[id]; return [id, note20(j, poste) - Math.max(0, j.fat - 30) / 14 + (j.poste === poste ? 0.4 : 0)]; })   // v96 : l'ordinateur fait tourner les joueurs fatigués
       .sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]);
@@ -168,12 +174,22 @@ function execRole(j, poste, role){ if (!j) return 1; if (j.poste !== poste) retu
 const qualiteRole = (j, poste, role) => borne(0.5 + (scoreRole(j, poste, role) - refRole(poste, role)) / 8, 0, 1.6) * execRole(j, poste, role);   // 0,5 pour un joueur typique du poste
 function badge(j, poste, role){ poste = poste || (j && j.poste); if (!j || j.poste !== poste) return null; if (execRole(j, poste, role) < 0.97) return null; const s = scoreRole(j, poste, role) - refRole(poste, role); return D.BADGES.find(b => s >= b[2]) || null; }   // écart à la valeur typique du rôle, pour un rôle qui lui va (au moins son niveau au poste, à 0,6 point près)
 function roleAuto(j, poste){ return (D.ROLES[poste] || []).map(x => [x[0], qualiteRole(j, poste, x[0])]).sort((a, b) => b[1] - a[1])[0][0]; }
+/* v196 : un duo en synergie se rode : matchs joués ensemble avec le club du manager (M.duos['a|b']) ; l'effet monte de × 1 à × EQ.syn.max en EQ.syn.matchs matchs.
+   Les duos de l'ordinateur n'ont pas d'entrée : effet × 1, comme avant. */
+const duoN = (M, a, b) => (M.duos && M.duos[a + '|' + b]) || 0;
+const duoK = (M, a, b) => 1 + (EQ.syn.max - 1) * Math.min(1, duoN(M, a, b) / EQ.syn.matchs);
+function roderDuos(M, L){ const c = clubJoueur(M); if (!c || !L || !L.length) return; const T = M.duos || (M.duos = {});
+  for (const x of L) T[x] = Math.min(EQ.syn.matchs, (T[x] || 0) + 1);
+  const K = Object.keys(T); if (K.length > 40) for (const x of K) if (x.split('|').some(id => !M.joueurs[id] || M.joueurs[id].club !== c)) delete T[x]; }   // les duos séparés s'oublient
+/* v196 : synergie en action (pour le direct et le bilan) ; ne tire rien au hasard */
+function synAct(X, eq, id, joueur){ const C = X.synC && X.synC[eq], S = C && C.S.find(x => x.id === id); if (!S || (S.avant && X.vifVu) || (joueur && joueur !== S.a && joueur !== S.b)) return null;
+  const N = X.synN || (X.synN = [{}, {}]); N[eq][id] = (N[eq][id] || 0) + 1; return {syn:S.nom}; }
 /* synergies d'une équipe (composition + rôles) : [{…synergie, a, b, ok}] ; ok = condition remplie */
 function synergiesDe(M, e){
   const L = [], R = e.roles || {}, qui = (p, r) => (e[p] || []).find(id => R[id] === r);
   for (const S of D.SYNERGIES){ const a = qui(S.r[0][0], S.r[0][1]), b = qui(S.r[1][0], S.r[1][1]); if (!a || !b || a === b) continue;
     let ok = true; if (S.cond){ const j = M.joueurs[S.cond[0] === 0 ? a : b]; ok = !!j && valA(j, S.cond[1]) >= S.cond[2]; }
-    L.push({...S, a, b, ok}); }
+    L.push({...S, a, b, ok, n:duoN(M, a, b), k:duoK(M, a, b)}); }
   return L;
 }
 /* v164 : nombre de synergies actives (mêmes règles que synergiesDe, sans rien recopier : appelé des centaines de fois par optimiserRoles) */
@@ -290,6 +306,8 @@ function calendrierSaison(M, r){
   if (N && N.aLdn(an)){ plus(1); for (const x of N.semainesLdn(M, an)){ S.push({date:d.getTime(), type:'sixn', comp:'ldn', etape:x.etape, matchs:x.matchs}); plus(1); } }
   else { plus(3); treve(4); }
   S.push({date:d.getTime(), type:'bilan', matchs:[]});
+  if (root.QMW && root.QMW.poserCdm) root.QMW.poserCdm(M, S, 0);   // v194 : la Coupe du monde prend la place de la trêve de juin, tous les quatre ans
+  if (root.QMW && root.QMW.poserSemainesMc) root.QMW.poserSemainesMc(M, S, 0);   // v195 : le Mondial des clubs, la semaine après la finale continentale
   return S;
 }
 
@@ -303,6 +321,7 @@ function remettreClassements(M){
 }
 function compter(M, m){
   const T = M.tables[m.ligue]; if (!T){ if (root.QME) root.QME.resultat(M, m); return; }   // v104 : Ligue des Anneaux
+  if (m.ligue === 'sixn') for (const n of [m.dom, m.ext]) if (!T[n]) T[n] = ligneVide(n);   // v194 : sélections des autres continents (Coupe du monde)
   const a = T[m.dom], b = T[m.ext], [sa, sb] = m.res.score;
   for (const [x, s1, s2, cote] of [[a, sa, sb, 0], [b, sb, sa, 1]]){
     x.j++; x.pm += s1; x.pe += s2; if (m.res.vif === cote) x.vifs++;
@@ -324,6 +343,7 @@ function equipeClub(M, clubId){
 }
 function selection(M, nat){
   const L = Object.values(M.joueurs).filter(j => j.nat === nat && !j.bless && j.club && !j.acad), pris = new Set();   // v85 : ni agents libres ni jeunes du centre
+  if (root.QMW && root.QMW.renforts) L.push(...root.QMW.renforts(M, nat).filter(j => !j.bless));   // v194 : nations sans effectif dans cette partie
   const pick = (poste, n) => { const s = L.filter(j => !pris.has(j.id)).sort((a, b) => note20(b, poste) - note20(a, poste)).slice(0, n).map(j => j.id); s.forEach(x => pris.add(x)); return s; };
   const e = {id:nat, nom:D.NATIONS[nat].nom, sigle:D.NATIONS[nat].court, couleurs:['#33415c', '#e0e1dd'], tactique:TACTIQUE_DEFAUT(), balai:D.BALAIS[4],
              A:pick('A', 1), G:pick('G', 1), B:pick('B', 2), P:pick('P', 3), rep:70};
@@ -359,6 +379,7 @@ function creerMatch(M, e0, e1, graine, opts = {}){
     X.fj[id] = borne(1 + rX.gauss() * (SP.regMin + (18 - rg) / 14 * (SP.regMax - SP.regMin)), 0.8, 1.2); }
   X.ada = X.e.map(e => { const L = titulaires(e).map(id => M.joueurs[id]).filter(Boolean); const a = L.length ? L.reduce((t, j) => t + ((j.cache && j.cache.ada) || 11), 0) / L.length : 11; return borne(1 + (11 - a) * 0.04, 0.7, 1.3); });
   { const g = (e1.rep || 60) - (e0.rep || 60); if (Math.abs(g) >= SP.outsider){ const o = g > 0 ? 0 : 1; X.moral[o] = borne(X.moral[o] + 0.4, -3, 3); X.jour[1 - o] *= 0.985; } }
+  if (clubJoueur(M)) for (const e of X.e) if (e.id === clubJoueur(M)) X.duos = synergiesDe(M, e).filter(x => x.ok).map(x => x.a + '|' + x.b);   // v196 : duos alignés au coup d'envoi
   X.fat0 = {...X.fat};   // v96 : fatigue au coup d'envoi (la charge se calcule sur l'effort du match)
   X.arb = arbitrePour(graine); X.cartons = []; X.exclus = [[], []];   // v158 : arbitre du match, cartons, joueurs exclus de chaque équipe
   dire(X, 'debut', -1, {}, true);
@@ -462,7 +483,7 @@ function leviers(X, eq){
   if (!X.synC) X.synC = [null, null];
   const sig = [...e.P, ...e.B, ...e.A, ...e.G].map(id => id + ':' + role(X, eq, id)).join();
   if (!X.synC[eq] || X.synC[eq].sig !== sig) X.synC[eq] = {sig, S:synergiesDe(X.M, e).filter(x => x.ok), A:antiSynergiesDe(X.M, e)};
-  for (const S of X.synC[eq].S){ if (S.avant && vu) continue; for (const l in S.lev) L[l] = (L[l] || 0) + S.lev[l]; }
+  for (const S of X.synC[eq].S){ if (S.avant && vu) continue; for (const l in S.lev) L[l] = (L[l] || 0) + S.lev[l] * (S.k || 1); }   // v196 : duo rodé
   if (X.synC[eq].A.some(a => a.id === 'briseurs')) L.bouclier = (L.bouclier || 0) * 0.5;
   c[eq] = {tic, vu, md, fj:X.fj, L}; if (eq === 0) X.maC = null; return L;
 }
@@ -510,7 +531,7 @@ function pas(X){
   X.stats[a].poss = (X.stats[a].poss || 0) + 1;   // v97 : possession (pas joués avec le souafle)
   const e = X.e;
   X.t += EQ.pas; X.pas++;
-  X.contreNow = X.contre && X.contre[a] ? a : -1; X.contre = [0, 0]; X.cfNow = X.cf === a ? a : -1; X.cf = -1;   // v158 : coup franc   // v153 : contre-attaque après une récupération ou un arrêt
+  X.contreNow = X.contre && X.contre[a] ? a : -1; X.contreDe = X.contre ? X.contre[a] : 0; X.contre = [0, 0]; X.cfNow = X.cf === a ? a : -1; X.cf = -1;   // v158 : coup franc   // v153 : contre-attaque après une récupération ou un arrêt
   for (const k of [0, 1]){ if (X.sonne[k] > 0) X.sonne[k]--; if (X.gSonne[k] > 0) X.gSonne[k]--; }
   /* fatigue de tous les joueurs sur le terrain */
   for (const k of [0, 1]){ const T = e[k].tactique; const mult = multFatigue(T);
@@ -525,11 +546,11 @@ function pas(X){
     const victime = cible === 'attrapeur' ? e[a].A[0] : cible === 'gardien' ? e[a].G[0] : r.choix(e[a].P);
     if (cible === 'attrapeur'){   // v153 : l'ange gardien et l'agilité de l'attrapeur
       const sa = J(X, victime), prot = Math.min(0.85, EQ.lev.ange * (leviers(X, a).ange || 0) + (sa ? Math.max(0, at(sa, 'agi') - typique('A', 'agi')) * 0.02 : 0));
-      if (r() < prot){ dire(X, 'cognard_devie', a, {j:nomJ(sa)}, false); return finPas(X); }
-      X.sonne[a] = 12 + (X.synC && X.synC[d] && X.synC[d].S.some(x => x.id === 'peine') ? 4 : 0); dire(X, 'cognard_att', d, {j:nomJ(J(X, bat))}, false); }
+      if (r() < prot){ dire(X, 'cognard_devie', a, {j:nomJ(sa)}, false, synAct(X, a, 'protegee')); return finPas(X); }
+      X.sonne[a] = 12 + (X.synC && X.synC[d] && X.synC[d].S.some(x => x.id === 'peine') ? 4 : 0); dire(X, 'cognard_att', d, {j:nomJ(J(X, bat))}, false, synAct(X, d, 'peine', bat)); }
     else if (cible === 'gardien'){ X.gSonne[a] = X.synC && X.synC[a] && X.synC[a].S.some(x => x.id === 'mur') ? 4 : 8; dire(X, 'cognard_gar', d, {j:nomJ(J(X, bat))}, false); X.poss = d; X.contre[d] = 1; }
     else { const v = J(X, victime), garde = v ? borne(0.025 * (at(v, 'equ') + at(v, 'cou') - 16.2) + (role(X, a, victime) === 'pivot' ? 0.12 : 0) - 0.02 * (at(J(X, bat), 'pre') - typique('B', 'pre')), 0, 0.5) : 0;   // v160 : la Précision du batteur   // v153 : Équilibre sur balai, pivot
-      if (r() < garde) dire(X, 'cognard_tenu', a, {j:nomJ(v)}, false); else { dire(X, 'cognard', d, {j:nomJ(J(X, bat))}, false); X.poss = d; X.contre[d] = 1; } }
+      if (r() < garde) dire(X, 'cognard_tenu', a, {j:nomJ(v)}, false, synAct(X, a, 'intouchable', victime)); else { dire(X, 'cognard', d, {j:nomJ(J(X, bat))}, false, synAct(X, d, 'feinte', bat) || (role(X, d, bat) === 'briseur' ? synAct(X, d, 'enclume', bat) : null)); X.poss = d; X.contre[d] = 1; } }
     /* blessure possible de la cible */
     const vj = J(X, victime);
     if (vj && r() < EQ.blessure * (vj.cache.frag / 10) * (1 + 0.3 * (Td.agressivite - 2)) * (met === 'orage' ? 1.3 : 1) * (1.4 - at(vj, 'res') / 25) * Math.max(0.5, 1 + 0.5 * lv(leviers(X, d), 'marteau')) * (aManie(J(X, bat), 'cogneur') ? 1.3 : 1) * (cible === 'attrapeur' && role(X, a, victime) === 'leurre' ? 1.3 : 1) * (1 + (vj.charge || 0) / 110)){ ajout(X.perf[bat], 'bc', 1); X.stats[d].bc = (X.stats[d].bc || 0) + 1; blesser(X, a, victime); }   // v102 : blessures causées
@@ -561,21 +582,24 @@ function pas(X){
     if (r() < pBut) marquer(X, a, ti, false);
     else {
       const gk = e[d].G[0];
-      if (r() < 0.78){ X.stats[d].arrets++; if (gk) X.perf[gk].arr++; if (T - G > 1.5 || r() < 0.25) dire(X, 'arret', a, {j:nomJ(J(X, ti)), g:nomJ(J(X, gk))}, false); }
+      if (r() < 0.78){ X.stats[d].arrets++; if (gk) X.perf[gk].arr++; const sy = synAct(X, d, 'mur') || synAct(X, d, 'lecture'); if (T - G > 1.5 || r() < 0.25) dire(X, 'arret', a, {j:nomJ(J(X, ti)), g:nomJ(J(X, gk))}, false, sy); }
       else { X.perf[ti].rate++; if (r() < 0.15) dire(X, 'rate', a, {j:nomJ(J(X, ti))}, false); }
       const gkj = J(X, gk); X.poss = r() < (aManie(gkj, 'relance') ? 0.8 : 0.7) + (gkj && gkj.g ? (ga(gkj, 'rel') - 12) * 0.01 : 0) ? d : a;   // v153 : Relance
-      if (X.poss === d) X.contre[d] = 1;
+      if (X.poss === d) X.contre[d] = 2;   // v196 : 2 = après un arrêt
     }
   } else {
     if (r() < P.tourne){ X.poss = d; X.contre[d] = 1; }
   }
   return finPas(X);
 }
+const relais = (X, eq) => { const S = X.synC && X.synC[eq] && X.synC[eq].S.find(x => x.id === 'relance'); return S ? S.b : null; };   // v196 : l'ailier de la relance longue
 function marquer(X, eq, ti, penalty){
   X.score[eq] += EQ.points.but; X.stats[eq].buts++; X.perf[ti].b++; if (X.contreNow === eq) X.stats[eq].bc = (X.stats[eq].bc || 0) + 1;   // v157 : buts sur contre-attaque
   const gk = X.e[1 - eq].G[0]; if (gk) X.perf[gk].enc++;
   X.moral[eq] = borne(X.moral[eq] + 0.4, -3, 3); X.moral[1 - eq] = borne(X.moral[1 - eq] - (X.e[1 - eq].cap ? 0.25 : 0.4) * borne(1 - 0.04 * (moyAttr(X, 1 - eq, 'PBAG', 'det') - 9.7), 0.6, 1.3), -3, 3);   // v153 : Détermination
-  dire(X, penalty ? 'penalty_but' : 'but', eq, {j:nomJ(J(X, ti)), g:nomJ(J(X, gk))}, false, {but:1});
+  const ct = X.contreNow === eq ? X.contreDe : 0;   // v196 : 1 = ballon récupéré, 2 = après un arrêt
+  const sy = penalty ? null : (ct === 2 && synAct(X, eq, 'relance', ti === relais(X, eq) ? ti : '-')) || (ct === 1 && synAct(X, eq, 'eclair')) || (role(X, eq, ti) === 'finisseur' ? synAct(X, eq, 'passe', ti) : null);
+  dire(X, penalty ? 'penalty_but' : 'but', eq, {j:nomJ(J(X, ti)), g:nomJ(J(X, gk))}, false, {but:1, ...sy});
   X.poss = 1 - eq;
 }
 function tirerBlessure(r){ const b = r.pondere(D.BLESSURES.map(x => [x, x[3]])); return {nom:b[0], jours:r.ent(b[1], b[2])}; }
@@ -684,17 +708,17 @@ function convoquer(M){
   for (const j of Object.values(M.joueurs)) if (j.inter) delete j.inter;
   const S = semaine(M); if (!S || !S.matchs.some(m => m.ligue === 'sixn')) return;   // v161 : toutes les semaines de sélection (trêves amicales comprises), pas seulement quand les clubs jouent
   const moi = natJoueur(M);
-  for (const n of D.SELECTIONS.filter(x => S.matchs.some(m => m.ligue === 'sixn' && (m.dom === x || m.ext === x)))){
+  for (const n of new Set(S.matchs.filter(m => m.ligue === 'sixn').flatMap(m => [m.dom, m.ext]))){
     const e = n === moi && C() ? C().convocation(M).compo : selection(M, n);
     for (const id of [...titulaires(e), ...(e.banc || [])]) if (M.joueurs[id]) M.joueurs[id].inter = n;
   }
   /* v161 : le joueur est prévenu des convocations de ses joueurs (une fois par semaine de sélection) */
   const c = clubJoueur(M) && M.clubs[clubJoueur(M)], L = c ? c.effectif.map(id => M.joueurs[id]).filter(j => j && j.inter) : [];
   if (c && L.length && M.convMsg !== S.date){ M.convMsg = S.date;
-    const nm = n => (D.NATIONS[n] || {nom:n}).nom, nb = n => S.matchs.filter(m => m.ligue === 'sixn' && (m.dom === n || m.ext === n)).length, cp = (S.matchs.find(m => m.ligue === 'sixn') || {}).comp === 'ldn' ? 'la Ligue des nations' : 'les matchs amicaux de la trêve';
+    const nm = n => (D.NATIONS[n] || {nom:n}).nom, nb = n => S.matchs.filter(m => m.ligue === 'sixn' && (m.dom === n || m.ext === n)).length, cp = (S.matchs.find(m => m.ligue === 'sixn') || {}).comp, cpN = {ldn:'la ' + D.LDN.nom, cdm:'la Coupe du monde'}[cp] || 'les matchs amicaux de la trêve';
     /* v174 : courrier mis en page (une liste par pays) */
     const P = [...new Set(L.map(j => j.inter))].sort((a, b) => nm(a).localeCompare(nm(b), 'fr'));
-    message(M, `${L.length} joueur${L.length > 1 ? 's' : ''} en sélection`, `Convoqués pour ${cp}. Ils rentrent la semaine prochaine${S.matchs.some(m => m.ligue !== 'sixn') ? ' et manquent les matchs de club de cette semaine' : ''}.\n${P.map(n => `\n## [[${n}]] ${nm(n)} · ${nb(n)} match${nb(n) > 1 ? 's' : ''}\n${L.filter(j => j.inter === n).map(j => `- ${nomJ(j)}`).join('\n')}`).join('\n')}`, 'sixn'); }
+    message(M, `${L.length} joueur${L.length > 1 ? 's' : ''} en sélection`, `Convoqués pour ${cpN}. Ils rentrent la semaine prochaine${S.matchs.some(m => m.ligue !== 'sixn') ? ' et manquent les matchs de club de cette semaine' : ''}.\n${P.map(n => `\n## [[${n}]] ${nm(n)} · ${nb(n)} match${nb(n) > 1 ? 's' : ''}\n${L.filter(j => j.inter === n).map(j => `- ${nomJ(j)}`).join('\n')}`).join('\n')}`, 'sixn'); }
 }
 const convoques = (M, clubId) => (M.clubs[clubId] ? M.clubs[clubId].effectif : []).filter(id => M.joueurs[id] && M.joueurs[id].inter);
 function grainePour(M, m){ return melange(M.graine, m.id); }
@@ -772,6 +796,7 @@ function appliquerMatch(M, m, X){
   const camp = campPour(M, m), duJoueur = !!camp && (m.dom === camp || m.ext === camp);
   m.res = duJoueur ? r : {score:r.score, vif:r.vif, duree:r.duree};   // autres matchs : le score suffit (sauvegarde plus légère)
   compter(M, m);
+  if (duJoueur && m.ligue !== 'sixn') roderDuos(M, X.duos);   // v196
   if (root.QMG && root.QMG.noterTactique) root.QMG.noterTactique(M, m, X);   // v152 : tactiques jouées (jeu habituel de chaque club)
   const notes = r.notes;
   const club = m.ligue !== 'sixn', enLigue = club && !!M.ligues[m.ligue];   // v104 : la Ligue des Anneaux est un match de club, hors des stats du championnat
@@ -787,7 +812,7 @@ function appliquerMatch(M, m, X){
       else if (!club){ j.sel = (j.sel || 0) + 1; j.selS = j.selS && j.selS[0] === M.saison ? [M.saison, j.selS[1] + 1] : [M.saison, 1];   // v103 : sélections (carrière, saison)
         const p = X.perf[id]; j.selB = (j.selB || 0) + p.b; j.selV = (j.selV || 0) + p.vif;   // v106 : stats des matchs de sélection (carrière, puis saison dans j.nS)
         if (!j.nS || j.nS.s !== M.saison) j.nS = {s:M.saison, m:0, b:0, v:0, cog:0, arr:0, notes:0, ldn:0};
-        const x = j.nS; x.m++; x.b += p.b; x.v += p.vif; x.cog += p.cog; x.arr += p.arr; if (n){ x.notes = Math.round((x.notes + n) * 10) / 10; x.nn = (x.nn || 0) + 1; } if (m.comp === 'ldn') x.ldn++; }
+        const x = j.nS; x.m++; x.b += p.b; x.v += p.vif; x.cog += p.cog; x.arr += p.arr; if (n){ x.notes = Math.round((x.notes + n) * 10) / 10; x.nn = (x.nn || 0) + 1; } if (m.comp === 'ldn') x.ldn++; if (m.comp === 'cdm') x.cdm = (x.cdm || 0) + 1; }
       const effort = Math.max(0, (X.fat[id] ?? 0) - ((X.fat0 || {})[id] ?? 0));
       j.charge = Math.round(borne((j.charge || 0) + effort * chargeFacteur(j), 0, 100) * 10) / 10; j.jouS = 1;   // v96 : fatigue cumulée
       j.fat = Math.round(Math.min(100, X.fat[id] ?? j.fat)); j.joue = 1;
@@ -879,7 +904,8 @@ function terminerSemaine(M, X){
       message(M, `${D.TOURNOI.nom}, tour ${S.tour}`, L, 'sixn');
     }
   }
-  if (C() && !(S.type === 'sixn' && S.comp)) C().semaine(M, S);   // v84 : entraînement, finances, mercato, contrats ; v106 : pas pendant une trêve internationale
+  if (S.comp === 'mc'){ if (root.QMW && root.QMW.semaineMc) root.QMW.semaineMc(M, S); }   // v195 : mercredi et samedi d'une semaine sans championnat : ni paie ni entraînement en plus
+  else if (C() && !(S.type === 'sixn' && S.comp)) C().semaine(M, S);   // v84 : entraînement, finances, mercato, contrats ; v106 : pas pendant une trêve internationale
   if (root.QMN) root.QMN.apresSemaine(M, S);          // v106 : amicaux, Ligue des nations (tableau final)
   const prochaine = M.calendrier[M.semaine + 1];
   const jours = prochaine ? Math.round((prochaine.date - S.date) / 864e5) : 7;
@@ -937,7 +963,7 @@ function finDeSaison(M){
   const lab = `${M.saison}-${String(M.saison + 1).slice(2)}`;
   const champs = {}; for (const L of Object.values(M.ligues)) champs[L.id] = classement(M, L.id)[0].id;
   const ancien = M.calendrier.some(s => s.tour), sixn = ancien ? classement(M, 'sixn')[0].id : null, ldn = M.ldn && M.ldn.saison === M.saison ? M.ldn.vainqueur : null;
-  const h = {saison:lab, champions:champs, sixn, ldn};   // v106 : vainqueur de la Ligue des nations (l'été de la saison), Six Emblèmes pour une saison d'avant
+  const h = {saison:lab, champions:champs, sixn, ldn}; if (M.cdm && M.cdm.saison === M.saison && M.cdm.vainqueur) h.cdm = M.cdm.vainqueur; if (M.continent) h.cont = M.continent;   // v106 : vainqueur de la Ligue des nations (l'été de la saison), Six Emblèmes pour une saison d'avant
   if (clubJoueur(M)){
     const C = classement(M, M.clubs[M.manager.club].ligue), pos = C.findIndex(x => x.id === M.manager.club) + 1, o = M.manager.objectif;
     h.manager = {club:M.manager.club, pos, objectif:o.vise};
@@ -945,9 +971,10 @@ function finDeSaison(M){
     M.manager.rep = Math.round(borne(M.manager.rep + ecart * 1.2 + (pos === 1 ? 8 : 0), 1, 100) * 10) / 10;
     M.manager.confiance = Math.round(borne(M.manager.confiance + ecart * 4, 0, 100));
     M.manager.saisons.push({saison:lab, club:M.manager.club, pos});
-    message(M, `Bilan de la saison ${lab}`, `${M.clubs[M.manager.club].nom} termine ${pos}${pos === 1 ? 'er' : 'e'} (objectif : ${o.vise === 1 ? 'titre' : 'top ' + o.vise}).\n\n## Champions\n${Object.values(M.ligues).map(L => `- [[c:${champs[L.id]}]] ${M.clubs[champs[L.id]].nom} (${L.court})`).join('\n')}${sixn ? `\n- [[${sixn}]] ${D.NATIONS[sixn].nom} (${D.TOURNOI.court})` : ''}${ldn ? `\n- [[${ldn}]] ${D.NATIONS[ldn].nom} (${D.LDN.nom})` : ''}`, 'pres');   // v174 : en liste
+    message(M, `Bilan de la saison ${lab}`, `${M.clubs[M.manager.club].nom} termine ${pos}${pos === 1 ? 'er' : 'e'} (objectif : ${o.vise === 1 ? 'titre' : 'top ' + o.vise}).\n\n## Champions\n${Object.values(M.ligues).map(L => `- [[c:${champs[L.id]}]] ${M.clubs[champs[L.id]].nom} (${L.court})`).join('\n')}${sixn ? `\n- [[${sixn}]] ${D.NATIONS[sixn].nom} (${D.TOURNOI.court})` : ''}${ldn ? `\n- [[${ldn}]] ${D.NATIONS[ldn].nom} (${D.LDN.nom})` : ''}${h.cdm ? `\n- [[${h.cdm}]] ${D.NATIONS[h.cdm].nom} (Coupe du monde)` : ''}`, 'pres');   // v174 : en liste
   }
   M.histo.push(h);
+  if (root.QMW && root.QMW.bilanMonde) root.QMW.bilanMonde(M);   // v194 : les champions des autres continents
   if (root.QMG && root.QMG.eteBancs) root.QMG.eteBancs(M);   // v159 : bilan des entraîneurs de l'ordinateur, valse des bancs
 }
 /* passage à la saison suivante (appelé par l'écran après le bilan) */
@@ -1006,7 +1033,7 @@ function basculer(M, r){
   }
   for (const c of Object.values(M.clubs)) if (c.ligue === 'fr' || c.ligue === 'it') c.ligue = 'la';
   const nouveaux = [];
-  for (const def of D.CLUBS) if (!M.clubs[def[0]] && !M.reserve[def[0]] && M.ligues[def[4]]) nouveaux.push(creerClub(M, r, def));
+  for (const def of D.CLUBS) if (!M.clubs[def[0]] && !M.reserve[def[0]] && M.ligues[def[4]] && !M.clubs[D.REMPLACE[def[0]]]) nouveaux.push(creerClub(M, r, def));   // v193 : Londres n'arrive pas si Norwich est déjà là
   for (const L of Object.values(M.ligues)) L.clubs = Object.values(M.clubs).filter(c => c.ligue === L.id).map(c => c.id);
   for (const c of nouveaux){ if (C()) C().nouveauClub(M, r, c); for (const id of c.effectif) if (C()) C().nouveauJoueur(M, M.joueurs[id], c); }
   if (M.libres) M.libres.push(...libres);
@@ -1047,6 +1074,7 @@ function charger(txt){
   const M = typeof txt === 'string' ? JSON.parse(txt) : txt;
   if (!M || !M.clubs || !M.joueurs || !M.calendrier || !(M.v >= 1 && M.v <= VERSION)) throw new Error('Fichier QM27 illisible ou d\'une version plus récente');
   for (const j of Object.values(M.joueurs)){ if (typeof j.a === 'string') j.a = deLettres(j.a); if (typeof j.g === 'string') j.g = deLettres(j.g); }
+  if (root.QMW && root.QMW.activer) root.QMW.activer(M.continent || 'eu');   // v194
   const v0 = M.v;
   if (M.v < VERSION && C()) C().migrer(M);           // v84 : une partie du lot 1 reçoit contrats, staff, finances
   for (const c of Object.values(M.clubs)){ completerTactique(c.tactique); if (c.compo && c.compo.pen === undefined) rolesAuto(M, c.compo, true); }   // v89 : dispositions, tireur de penalty
@@ -1055,12 +1083,13 @@ function charger(txt){
   if (v0 < 8) for (const j of Object.values(M.joueurs)){ if (!j.cache) continue; const ca = note20(j, j.poste); j.cache.pot = Math.round(Math.max(ca, Math.min(j.cache.pot, ca + margeMax(j.age))) * 10) / 10; }   // v94
   M.v = VERSION;
   if (M.ligues.fr && M.manager && !M.avisV106){ M.avisV106 = 1; message(M, 'À la fin de cette saison : quatre championnats', `Cette saison se termine comme prévu (Ligue de France, Ligue d'Italie, Tournoi des Six Emblèmes). À l'intersaison, le Quidditch européen passe à quatre championnats de 16 clubs : ${D.LIGUES.map(L => L.nom).join(', ')}. Vingt clubs français et italiens quittent l'élite${M.manager.club && D.RESERVE.includes(M.manager.club) ? ' (ton club reste : un autre club de ton pays sort à sa place)' : ''}, les Six Emblèmes laissent la place aux trêves internationales et à la ${D.LDN.nom}.`, 'club'); }   // v106
+  if (root.QMW && root.QMW.assurer) root.QMW.assurer(M);   // v194 : le reste du monde, la Coupe du monde
   if (!Object.values(M.joueurs).some(j => j.inter)) convoquer(M);   // v91 : convocations de la semaine en cours
-  for (const [id, [vieux, neuf]] of Object.entries(COULEURS_REVUES)){ const c = M.clubs[id] || (M.reserve || {})[id]; if (c && c.couleurs && c.couleurs.join() === vieux.join()) c.couleurs = neuf.slice(); }   // v130
-  return nommer(M);
+  nommer(M);
+  if (M.manager && !M.avisV193){ M.avisV193 = 1; message(M, 'Les clubs font peau neuve', `La fédération a revu les noms et les couleurs des clubs : dans chaque championnat, deux équipes ne portent plus la même couleur principale. Quelques nouveaux noms : ${['madrid', 'odense', 'munchen', 'toulouse', 'wien'].filter(id => M.clubs[id]).map(id => M.clubs[id].nom).join(', ')}. Ta partie garde toutes ses villes ; Londres, Liverpool, Édimbourg, Cardiff et Rotterdam n'arrivent que dans les nouvelles parties.`, 'club'); }
+  if (M.manager && root.QMW && root.QMW.assurer && !M.avisV194){ M.avisV194 = 1; message(M, 'Le monde s\'ouvre', 'Douze championnats, 192 clubs et 63 sélections rejoignent le jeu : Amériques, Afrique et Asie-Océanie. Suis-les dans Classements (choix du continent en haut), avec leurs coupes et leurs sélections. L\'été 2028, puis tous les quatre ans, une Coupe du monde réunit 16 sélections, et chaque printemps les vainqueurs des quatre coupes continentales jouent le Mondial des clubs. L\'Europe reste l\'étalon : ailleurs, les clubs sont plus modestes, mais un continent progresse quand tu y entraînes et que tu y gagnes. Fin mars, des clubs d\'autres continents peuvent te proposer leur banc pour la saison suivante (Mon profil › Carrière). Rien ne change dans ton club.', 'club'); }
+  return M;
 }
-/* v130 : couleurs de club revues ; une partie en cours les reçoit si le club avait encore les anciennes */
-const COULEURS_REVUES = {firenze:[['#4a148c', '#b388ff'], ['#4b2c6f', '#cdbfe0']]};
 
 /* v114 : noms des clubs et des ligues dans la langue choisie (réglage de l'appareil, posé par l'écran : QM.langueNoms). Appliqué à la création
    d'un monde, au chargement d'une partie et après la réorganisation des ligues ; les anciens messages gardent leurs noms d'origine. */
@@ -1068,20 +1097,21 @@ let LANGUE_NOMS = 'local';
 function nommer(M, mode){
   mode = mode || LANGUE_NOMS; if (!M) return M;
   const k = mode === 'en' ? 0 : mode === 'fr' ? 1 : -1;
-  for (const c of [...Object.values(M.clubs || {}), ...Object.values(M.reserve || {})]){
+  for (const c of [...Object.values(M.clubs || {}), ...Object.values(M.reserve || {}), ...(root.QMW && root.QMW.tousLegers ? root.QMW.tousLegers() : [])]){
     const def = D.CLUBS.find(x => x[0] === c.id); if (!def) continue;
     c.nom = k >= 0 && D.NOMS_CLUBS[c.id] ? D.NOMS_CLUBS[c.id][k] : def[1];
     c.ville = k >= 0 && D.VILLES_LANGUES[c.id] && D.VILLES_LANGUES[c.id][k] || def[2];
+    c.couleurs = [def[6], def[7]];   // v193 : les couleurs suivent toujours les données (avant : COULEURS_REVUES, v130)
   }
   const nomL = (L, cible) => { const n = L.noms && L.noms[mode] || L.noms && L.noms.local; if (n){ cible.nom = n[0]; cible.court = n[1]; } };
-  for (const L of D.LIGUES) if (M.ligues && M.ligues[L.id]) nomL(L, M.ligues[L.id]);
+  for (const L of (root.QMW && root.QMW.TOUTES_LIGUES) || D.LIGUES){ nomL(L, L); if (M.ligues && M.ligues[L.id]) nomL(L, M.ligues[L.id]); }
   for (const L of Object.values(D.LIGUES_ANCIENNES)) nomL(L, L);
   return M;
 }
 function langueNoms(mode){ LANGUE_NOMS = ['local', 'en', 'fr'].includes(mode) ? mode : 'local'; nommer({}, LANGUE_NOMS); return LANGUE_NOMS; }
 /* v106 : une ligue du palmarès, même disparue (Ligue de France, Ligue d'Italie) */
-const ligueDe = (M, id) => M.ligues[id] || D.LIGUES_ANCIENNES[id] || {id, nom:String(id), court:String(id), clubs:[]};
-root.QM = {arbitrePour, nommer, langueNoms, AGE_JEUNE, ligueDe, roundRobin, creerClub, basculer, chargeFacteur, plancherFatigue, matchsDuJoueur, convoquer, convoques, finirMatchDuJoueur, natJoueur, VERSION, clubJoueur, campJoueur, tactiqueIA, apresMatchManager, finDeSaison, hasard, melange, note, note20, noteBrute, POIDS_NOTE, POIDS_NOTE_G, partNote, meilleurPoste, at, ga, ATT, IDX, POIDS, rolesAuto, roleAuto, creerJoueur, borne, dispo, nouveauMonde, choisirClub, compoAuto, verifierCompo, titulaires, TACTIQUE_DEFAUT,
+const ligueDe = (M, id) => M.ligues[id] || D.LIGUES_ANCIENNES[id] || (root.QMW && root.QMW.ligue && root.QMW.ligue(id)) || {id, nom:String(id), court:String(id), clubs:[]};
+root.QM = {compoAuto, note20, arbitrePour, nommer, langueNoms, AGE_JEUNE, ligueDe, roundRobin, creerClub, basculer, chargeFacteur, plancherFatigue, matchsDuJoueur, convoquer, convoques, finirMatchDuJoueur, natJoueur, VERSION, clubJoueur, campJoueur, tactiqueIA, apresMatchManager, finDeSaison, hasard, melange, note, note20, noteBrute, POIDS_NOTE, POIDS_NOTE_G, partNote, meilleurPoste, at, ga, ATT, IDX, POIDS, rolesAuto, roleAuto, creerJoueur, borne, dispo, nouveauMonde, choisirClub, compoAuto, verifierCompo, titulaires, TACTIQUE_DEFAUT,
            semaine, matchDuJoueur, preparerMatch, simulerMatch, creerMatch, equipeClub, selection, pas, jusquAuBout, tempsMort, remplacer, resume, notesMatch,
            terminerSemaine, miSemaine, deuxTemps, enMilieu, etape, saisonSuivante, classement, objectif, serialiser, charger, nomJ, message, attente,
            manies, aManie, maniesPour, sansDe, CONTRE, completerTactique,

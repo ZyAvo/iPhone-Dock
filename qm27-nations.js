@@ -1,4 +1,4 @@
-// mon-ecran-version: 0c2a6324
+// mon-ecran-version: 32ea3ecd
 /* QM27 (v106) — les sélections nationales : trêves internationales (matchs amicaux tirés au sort) et Ligue des nations.
    Trêves : trois par saison (octobre, novembre, mars), plus une en juin les étés sans Ligue des nations ; chaque sélection joue
    un amical contre une adversaire tirée au sort (19 sélections : une se repose à tour de rôle).
@@ -107,7 +107,7 @@ function etapeFaite(M, S){
   } else if (S.etape === 'f'){
     const m = S.matchs[0], v = gagnant(m); if (!v) return;
     const f = m.dom === v ? m.ext : m.dom; L.vainqueur = v; L.finaliste = f; L.sortie[v] = 'v'; L.sortie[f] = 'f';
-    (M.ldnHist = M.ldnHist || []).push({saison:L.saison, v, f, score:m.res.score.slice()});
+    (M.ldnHist = M.ldnHist || []).push({saison:L.saison, v, f, score:m.res.score.slice(), sf:Object.keys(L.sortie).filter(n => L.sortie[n] === 'sf')});
     msg(M, `${nom(v)} remporte la ${D.LDN.nom}`, `## Finale\n${ligne(m)}\n\n[[${v}]] ${nom(v)} remporte le trophée${m.res.score[0] === m.res.score[1] ? ' grâce au vif d\'or' : ''}.\n[[${f}]] ${nom(f)} finaliste.`);
     if (R() && R().donner) for (const j of Object.values(M.joueurs)) if (j.nat === v && j.nS && j.nS.s === M.saison && j.nS.ldn) R().donner(M, j, 'ln', 'ldn');
   }

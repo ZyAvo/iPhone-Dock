@@ -1,4 +1,4 @@
-// mon-ecran-version: d7377b86
+// mon-ecran-version: 0b352ca3
 /* QM27 (v102) — statistiques de la saison : onglets « Équipes » et « Joueurs » dans Classements.
    Lit M.statsC (stats d'équipes du championnat, remplies par QM.statsEquipes) et j.saison (stats des joueurs, QM.statsJoueur).
    Chargé après qm27-ecrans.js, dont il reprend la boîte à outils (window.QMU) ; remplace VUES.classements par une version à trois vues. */
@@ -7,6 +7,7 @@
 const Z = window.QMU; if (!Z) return;
 const {D, U, ACT, VUES, esc, club, blason, posteB, LS, flag} = Z;
 const M = () => Z.M;
+const adjC = k => { const W = window.QMW; return W && W.continent ? W.continent(W.actif()).adj[k] : ['européen', 'européenne', 'européens'][k]; };   // v194 : prix du continent
 const CS = Object.assign({vue:'classement', grp:'attaque', tri:null, sens:1, poste:'tous', regul:true, max:40}, LS.lire('qm27:stats', {}));
 const garder = () => LS.ecrire('qm27:stats', {vue:CS.vue, grp:CS.grp, poste:CS.poste, regul:CS.regul});
 const nb = (x, d = 1) => x == null || !isFinite(x) ? '—' : (Math.round(x * 10 ** d) / 10 ** d).toLocaleString('fr-FR');
@@ -61,7 +62,7 @@ const GRP_EQ = [
 ];
 const sj = (j, k) => (j.saison && j.saison[k]) || 0;
 const COL_J = {
-  m:['m', 'MJ', 38, j => sj(j, 'm') + sj(j, 'em'), v => v, 0, 'Matchs joués (championnat et Ligue des Anneaux)'],   // v167 : tous les matchs du club
+  m:['m', 'MJ', 38, j => sj(j, 'm') + sj(j, 'em'), v => v, 0, 'Matchs joués (championnat et coupe continentale)'],   // v167 : tous les matchs du club
   tit:['tit', 'Tit.', 38, j => sj(j, 'tit'), v => v, 0, 'Titularisations'],
   mn:['mn', 'Min.', 46, j => sj(j, 'mn'), v => v, 0, 'Minutes jouées'],
   moy:['moy', 'Note', 44, j => div(sj(j, 'notes'), sj(j, 'm')), v => nb(v), 0, 'Note moyenne'],
@@ -155,11 +156,11 @@ function vuePrix(l){
       ${r.jeune ? ligneJ(r.jeune, 'meilleur jeune') : ''}
       ${r.revelation ? ligneJ(r.revelation, `révélation, +${r.revelation.g} de note`) : ''}</div></div>
     <div class="carte"><h2>Équipe de l'année</h2><div class="liste">${r.equipe.map(f => ligneJ(f)).join('')}</div></div>` : '';
-  const eu = sa && sa.europe, carteEu = eu && QE() ? `<div class="carte"><h2>Prix européens ${lab(an)}</h2><div class="liste">
+  const eu = sa && sa.europe, carteEu = eu && QE() ? `<div class="carte"><h2>Prix ${adjC(2)} ${lab(an)}</h2><div class="liste">
       <div class="el pr-l${eu.vainqueur === M().manager.club ? ' moi' : ''}">${blason(eu.vainqueur, 'p')}<div class="t"><b>${esc(club(eu.vainqueur).nom)}</b><span>vainqueur de la ${esc(QE().NOM)}${eu.finaliste ? ' · finaliste : ' + esc(club(eu.finaliste).nom) : ''}</span></div></div>
       ${ligneJ(eu.balai, 'Balai d\'or', 'or')}
-      ${ligneMgr(eu.manager, 'manager européen de l\'année')}</div></div>
-    <div class="carte"><h2>Équipe européenne de l'année</h2><div class="liste">${eu.equipe.map(f => ligneJ(f)).join('')}</div></div>` : '';
+      ${ligneMgr(eu.manager, `manager ${adjC(0)} de l'année`)}</div></div>
+    <div class="carte"><h2>Équipe ${adjC(1)} de l'année</h2><div class="liste">${eu.equipe.map(f => ligneJ(f)).join('')}</div></div>` : '';
   const cartesMois = mois.map(h => `<details class="carte pr-mois"${h === mois[0] ? ' open' : ''}><summary><h2 style="display:inline">${esc(h.quand[0].toUpperCase() + h.quand.slice(1))}</h2> <span class="mut petit">joueur du mois : ${esc((h.equipe.find(f => f[0] === h.joueur) || [, , , , '', ''])[5])}</span></summary>
       <div class="liste">${h.equipe.map(f => ligneJ(f, f[0] === h.joueur ? 'joueur du mois' : '', f[0] === h.joueur ? 'or' : '')).join('')}
       ${ligneMgr(h.manager, h.manager ? `manager du mois : ${h.manager.pts} pts pris pour ${String(h.manager.exp).replace('.', ',')} attendus` : '')}</div></details>`).join('');
@@ -198,14 +199,14 @@ function duel(M_, a, b, L, titre){
     <small class="mut">${ms.map(m => (m.res ? '' : Z.fmtDate(m.date) + ' · ') + (m.neutre ? 'terrain neutre' : 'à ' + esc(club(m.dom).ville))).join(' · ')}</small></div>`;
 }
 function vueEurope(){
-  const M_ = M(), E = M_.europe, Q_ = QE(); if (!E) return '<div class="carte"><p class="mut" style="margin:0">La Ligue des Anneaux commence la saison prochaine.</p></div>';
-  const L = M_.calendrier.flatMap(s => (s.matchs || []).filter(m => m.ligue === 'eu')), moi = M_.manager.club;
+  const M_ = M(), E = M_.europe, Q_ = QE(); if (!E) return '<div class="carte"><p class="mut" style="margin:0">La coupe continentale commence la saison prochaine.</p></div>';
+  const L = M_.calendrier.flatMap(s => (s.matchs || []).filter(m => m.ligue === 'eu' && m.comp !== 'mc')), moi = M_.manager.club;
   const phase = E.vainqueur ? `Vainqueur : ${esc(club(E.vainqueur).nom)}` : E.tours.f ? 'Finale à venir' : E.tours.sf ? 'Demi-finales' : E.tours.qf ? 'Quarts de finale' : 'Phase de groupes';
   const ko = (cle, nom) => { if (!E.tours[cle]) return ''; const Lt = L.filter(m => String(m.tour).startsWith(cle));   // seulement les matchs de ce tour (deux clubs ont pu se croiser en poule)
     return `<div class="carte"><h2>${nom}</h2>${cle === 'f' ? duel(M_, E.tours.f[0], E.tours.f[1], Lt) : E.tours[cle].map(([a, b]) => duel(M_, a, b, Lt)).join('')}</div>`; };
   const H = (M_.europeHist || []).slice().reverse();
   return `<div class="carte"><h2>${esc(Q_.NOM)} ${lab(E.saison)}</h2><p class="sous" style="margin:0">${phase} · ${E.qual.length} clubs${moi && E.qual.includes(moi) ? ' · ton club est qualifié' : ''}</p></div>
-    ${ko('f', 'Finale')}${ko('sf', 'Demi-finales')}${ko('qf', 'Quarts de finale')}
+    ${E.vainqueur && Z.carteMondial ? Z.carteMondial() : ''}${ko('f', 'Finale')}${ko('sf', 'Demi-finales')}${ko('qf', 'Quarts de finale')}
     <div class="eu-grille">${Object.entries(E.tables).map(([k, T]) => tableGroupe(M_, k, T)).join('')}</div>
     ${H.length ? `<div class="carte"><h2>Palmarès</h2><div class="liste">${H.map(h => `<div class="el">${blason(h.v, 'p')}<div class="t"><b>${esc(club(h.v).nom)}</b><span>${lab(h.saison)} · finale ${h.score.join('–')} contre ${esc(club(h.f).nom)}</span></div></div>`).join('')}</div></div>` : ''}
     <p class="petit mut">16 clubs : les 4 premiers de chaque championnat ; le tenant du titre qui finit plus bas prend la 4e place de sa ligue. Groupes en aller-retour le mercredi (journées 3 à 13), quarts en janvier et demies fin mars en aller-retour (points cumulés, puis buts, puis vifs), finale sur un match en terrain neutre après la dernière journée. Primes : ${Z.eur ? Z.eur(Q_.PRIMES.participation) : Q_.PRIMES.participation} de participation, puis à chaque victoire et à chaque tour.</p>`;
@@ -225,10 +226,10 @@ function vueLdn(){
   const N = QN(), E = N.etat(M()), L = E.ldn, moiN = M().manager.selection ? M().manager.selection.nat : null;
   const H = E.hist.slice().reverse();
   const palm = H.length ? `<div class="carte"><h2>Palmarès</h2><div class="liste">${H.map(h => `<div class="el">${blason(h.v, 'p', 1)}<div class="t"><b>${esc(natNom(h.v))}</b><span>été ${h.saison + 1} · finale ${h.score.join('–')} contre ${esc(natNom(h.f))}</span></div></div>`).join('')}</div></div>` : '';
-  if (!L) return `<div class="carte"><h2>${esc(D.LDN.nom)}</h2><p class="mut" style="margin:0">${E.aLdn ? 'Le tirage des groupes se fait au début de la saison.' : `Pas de ${esc(D.LDN.nom)} cet été : la prochaine se joue l'été ${M().saison + 2} (saison ${lab(M().saison + 1)}). Cet été, une trêve internationale en juin.`}</p></div>${palm}`;
+  if (!L) return `<div class="carte"><h2>${esc(D.LDN.nom)}</h2><p class="mut" style="margin:0">${E.aLdn ? 'Le tirage des groupes se fait au début de la saison.' : `Pas de ${esc(D.LDN.nom)} cet été : la prochaine se joue l'été ${M().saison + 2} (saison ${lab(M().saison + 1)}). ${M().cdm && M().cdm.saison === M().saison ? 'Cet été, place à la Coupe du monde.' : 'Cet été, une trêve internationale en juin.'}`}</p></div>${palm}`;
   const phase = L.vainqueur ? `Vainqueur : ${esc(natNom(L.vainqueur))}` : E.tours.find(([, ms]) => ms.length && ms.some(m => !m.res)) ? N.ETAPES[E.tours.find(([, ms]) => ms.length && ms.some(m => !m.res))[0]] : E.tours.some(([, ms]) => ms.length) ? 'Tableau final' : 'Phase de groupes';
   const ko = E.tours.slice().reverse().filter(([, ms]) => ms.length).map(([e, ms]) => `<div class="carte"><h2>${N.ETAPES[e]}</h2><div class="liste">${ms.map(m => ligneMatchN(m, moiN)).join('')}</div></div>`).join('');
-  return `<div class="carte"><h2>${esc(D.LDN.nom)} · été ${L.saison + 1}</h2><p class="sous" style="margin:0">${phase} · 19 sélections${moiN ? ` · ${esc(natNom(moiN))} : ${esc(N.SORTIE[L.sortie[moiN]] || '')}` : ''}</p></div>
+  return `<div class="carte"><h2>${esc(D.LDN.nom)} · été ${L.saison + 1}</h2><p class="sous" style="margin:0">${phase} · ${D.SELECTIONS.length} sélections${moiN ? ` · ${esc(natNom(moiN))} : ${esc(N.SORTIE[L.sortie[moiN]] || '')}` : ''}</p></div>
     ${ko}<div class="eu-grille">${E.groupes.map(([g, T]) => `<div class="carte eu-g"><h2>Groupe ${g}</h2>${tableNations(T, 2)}</div>`).join('')}</div>${palm}
     <p class="petit mut">L'été, une saison sur deux : 4 groupes tirés dans des chapeaux de force (un match contre chaque adversaire), les deux premiers en quarts, puis demies et finale en terrain neutre. À égalité, la sélection qui a pris le vif d'or passe.</p>`;
 }
@@ -236,7 +237,7 @@ function vueMatchsNations(){
   const moiN = M().manager.selection ? M().manager.selection.nat : null, N = QN();
   const S = M().calendrier.filter(s => s.type === 'sixn' && s.comp);
   return S.map(s => `<div class="carte"><h2>${esc(N.titreSemaine(s))} <span class="mut">${Z.fmtDate(s.date)}</span></h2>${s.matchs.length ? `<div class="liste">${s.matchs.map(m => ligneMatchN(m, moiN)).join('')}</div>` : '<p class="mut" style="margin:0">Affiches selon les résultats.</p>'}</div>`).join('')
-    + `<p class="petit mut">Trêves internationales en octobre, novembre et mars (et en juin les étés sans ${esc(D.LDN.nom)}) : les championnats s'arrêtent une semaine et chaque sélection joue un amical contre une adversaire tirée au sort.</p>`;
+    + `<p class="petit mut">Trêves internationales en octobre, novembre et mars (et en juin les étés sans ${esc(D.LDN.nom)} ni Coupe du monde) : les championnats s'arrêtent une semaine et chaque sélection joue un amical contre une adversaire tirée au sort.</p>`;
 }
 /* colonnes : [clé, titre, largeur, valeur(j), format, bas, info] (même tableau que les stats du championnat) */
 const COL_N = [['m', 'Sél.', 42, j => j.nS.m, v => v, 0, 'Matchs de sélection cette saison'], ['b', 'Buts', 42, j => j.nS.b, v => v, 0, 'Buts'], ['v', 'Vifs', 40, j => j.nS.v, v => v, 0, 'Vifs d\'or attrapés'],
@@ -251,12 +252,12 @@ function vueJoueursNations(){
   const t = rows.length ? tableau(rows, COL_N, tri, CS.natS || 1, 'natT', 'Joueur', (r, i) => `<button class="ts-l${r.o.club && r.o.club === mc ? ' moi' : ''}" role="row" data-act="joueur" data-j="${r.id}"><span class="ts-r">${i + 1}</span><span class="ts-n">${posteB(r.o.poste)}<b>${esc(r.o.p[0])}. ${esc(r.o.n)}</b>${flag(r.o.nat)}</span>`, 60) : '';
   return `<div class="chips petites">${choix.map(([k, n]) => `<button class="chip ${filtre === k ? 'on' : ''}" data-act="natF" data-v="${k}">${k === 'toutes' ? '' : Z.flagSeul(k) + ' '}${esc(n)}</button>`).join('')}</div>
     ${t ? `<div class="carte ts-carte">${t}</div>` : '<div class="carte"><p class="mut" style="margin:0">Aucun match de sélection joué cette saison.</p></div>'}
-    <p class="petit mut">Matchs de sélection de la saison (amicaux et ${esc(D.LDN.nom)}) ; « Carr. » et « Buts c. » : depuis le début de la partie. Tes joueurs sont surlignés.</p>`;
+    <p class="petit mut">Matchs de sélection de la saison (amicaux, ${esc(D.LDN.nom)}, Coupe du monde) ; « Carr. » et « Buts c. » : depuis le début de la partie. Tes joueurs sont surlignés.</p>`;
 }
 function vueNations(){
-  const k = CS.nat || (QN().etat(M()).ldn ? 'ldn' : 'matchs');
-  const onglets = [['ldn', D.LDN.nom], ['matchs', 'Matchs'], ['bilan', 'Bilan'], ['joueurs', 'Joueurs']];
-  const corps = k === 'ldn' ? vueLdn() : k === 'bilan' ? `<div class="carte">${tableNations(Q_().classement(M(), 'sixn'))}</div><p class="petit mut">Tous les matchs de sélection de la saison, amicaux compris.</p>` : k === 'joueurs' ? vueJoueursNations() : vueMatchsNations();
+  const cdm = !!Z.vueCdm, k = CS.nat || (M().cdm && M().cdm.saison === M().saison && cdm ? 'cdm' : QN().etat(M()).ldn ? 'ldn' : 'matchs');
+  const onglets = [...(cdm ? [['cdm', 'Mondial']] : []), ['ldn', D.LDN.nom], ['matchs', 'Matchs'], ['bilan', 'Bilan'], ['joueurs', 'Joueurs']];
+  const corps = k === 'cdm' && cdm ? Z.vueCdm() : k === 'ldn' ? vueLdn() : k === 'bilan' ? `<div class="carte">${tableNations(Q_().classement(M(), 'sixn').filter(r => r.j || D.SELECTIONS.includes(r.id)))}</div><p class="petit mut">Tous les matchs de sélection de la saison, amicaux compris.</p>` : k === 'joueurs' ? vueJoueursNations() : vueMatchsNations();
   return `<div class="seg mini st-vues" role="tablist">${onglets.map(([x, n]) => `<button role="tab" data-act="natVue" data-v="${x}" class="${k === x ? 'on' : ''}" aria-selected="${k === x}">${esc(n)}</button>`).join('')}</div><div class="st-zone">${corps}</div>`;
 }
 const Q_ = () => window.QM;

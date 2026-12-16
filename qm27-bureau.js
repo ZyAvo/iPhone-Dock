@@ -1,4 +1,4 @@
-// mon-ecran-version: 80fc8277
+// mon-ecran-version: e3ab8d1d
 /* QM27 (v91, lot 8) — le bureau du manager, sans affichage. Expose window.QMG et complète window.QMC. Chargé après qm27-vestiaire.js.
    Entraînement programmable : programme de la semaine en 5 séances (lundi-vendredi), intensité, ateliers par poste, modèles,
    préparation physique d'avant-saison ; l'adjoint planifie tout seul si on le laisse faire.
@@ -236,7 +236,7 @@ function coach(M, c){
 /* ---------- v159 : entraîneurs nommés de l'ordinateur, limogeages, départs, mercato des bancs ---------- */
 const BANCS = {libres:12, minJ:8, protection:10, journal:80};
 const entr = M => M.entr || (M.entr = {L:{}, n:0, J:[]});   // L : entraîneurs par id ; J : journal des mouvements
-const NATS_E = () => Object.keys(D.NOMS).filter(k => D.NATIONS[k]);
+const NATS_E = () => D.SELECTIONS.filter(k => D.NOMS[k]);   // v194 : les nations du continent où l'on entraîne
 function creerEntraineur(M, r, nat, rep){
   const N = D.NOMS[nat] || D.NOMS.ENG, E = entr(M), id = 'e' + (++E.n);
   return E.L[id] = {id, nom:`${r.choix(N.p)} ${r.choix(N.n)}`, nat, age:r.ent(36, 58), rep:Math.round(borne(rep, 20, 92)), style:r.pondere(STYLES_TIRAGE), ...traits(r, rep), club:null, depuis:M.saison, arrive:-99, car:[], titres:0, libre:M.saison};

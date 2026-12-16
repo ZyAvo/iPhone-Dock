@@ -1,4 +1,4 @@
-// mon-ecran-version: 475e9f0c
+// mon-ecran-version: c1f02359
 /* QM27 (v87) — graphismes dessinés par le code, sans image : blasons des clubs, maillots, avatars, radar du profil.
    Tout est déterministe : un club ou une personne a toujours le même dessin (graine = identifiant).
    window.QMV = {blason, maillot, avatar, radar, couleursNation, emblemeDe}. Aucune dépendance (QMD seulement pour les prénoms). */
@@ -48,24 +48,25 @@ const EMB = {
   champignon:C => `<path d="M2.8 12.4C3.4 6.8 7.2 3.6 12 3.6s8.6 3.2 9.2 8.8z" fill="${C}"/><path d="M9.4 12.4h5.2l.8 7.2c0 1-1.6 1.6-3.4 1.6s-3.4-.6-3.4-1.6z" fill="${C}" opacity=".8"/><circle cx="8.2" cy="8.4" r="1.4" fill="rgba(255,255,255,.75)"/><circle cx="14" cy="6.6" r="1.1" fill="rgba(255,255,255,.75)"/><circle cx="16.6" cy="9.8" r="1.2" fill="rgba(255,255,255,.75)"/>`,
   balai:C => `<path d="M3.2 3.2l10.6 10.6" stroke="${C}" stroke-width="2.2" stroke-linecap="round"/><path d="M12.4 13.2l2.8-1.6 7.2 7.2c-1.6 1.6-3.8 2.6-6 2.4-.2-1.2-.6-2.2-1.4-3l-1.4 1.6c-.4-1.6-1-3.4-2.2-4.6z" fill="${C}"/><path d="M13.6 14.6l3.6 4.4M15.4 13.4l4 4.6" stroke="rgba(0,0,0,.3)" stroke-width=".8"/>`,
 };
-const EMBLEMES = {bath:'serpent', york:'aile', canterbury:'baguette', glastonbury:'livre', whitby:'chapeau', norwich:'lune', oxford:'boule', inverness:'queue',
+const EMBLEMES = {bath:'serpent', york:'fantome', canterbury:'baguette', glastonbury:'livre', whitby:'chapeau', norwich:'lune', oxford:'boule', inverness:'queue',
   aberdeen:'fiole', stirling:'queue', conwy:'chaudron', swansea:'baguette', aberystwyth:'oeil', galway:'fantome', cork:'aile', dublin:'feuille',
   rennes:'etincelle', paris:'masque', lyon:'chapeau', carcassonne:'chapeau', nantes:'oiseau', strasbourg:'hibou', besancon:'serpent', brest:'masque',
-  toulouse:'champignon', bordeaux:'fantome', marseille:'queue', poitiers:'serpent', lille:'comete', montpellier:'feuille', reims:'licorne', grenoble:'etincelle',
+  toulouse:'oiseau', bordeaux:'fantome', marseille:'queue', poitiers:'serpent', lille:'comete', montpellier:'feuille', reims:'licorne', grenoble:'etincelle',
   benevento:'chapeau', perugia:'aile', venezia:'flamme', milano:'serpent', torino:'etincelle', arezzo:'masque', napoli:'oeil', roma:'boule',
   firenze:'etoile', palermo:'masque', bologna:'champignon', genova:'lanterne', verona:'baguette', trieste:'fantome', bari:'flamme', bergamo:'balai',
-  madrid:'aile', barcelona:'flamme', sevilla:'flamme', toledo:'baguette', stockholm:'chapeau', goteborg:'queue', uppsala:'boule', malmo:'fantome',
-  oslo:'fantome', bergen:'feuille', trondheim:'queue', tromso:'comete', kobenhavn:'serpent', aarhus:'etincelle', odense:'champignon', helsinki:'chaudron',
-  turku:'livre', tampere:'lanterne', reykjavik:'etoile', akureyri:'masque', berlin:'chapeau', munchen:'serpent', hamburg:'lanterne', koln:'champignon',
-  krakow:'flamme', warszawa:'queue', gdansk:'aile', amsterdam:'chaudron', utrecht:'fantome', bruxelles:'baguette', antwerpen:'masque', wien:'oeil',
-  salzburg:'masque', praha:'livre', brno:'flamme', luxembourg:'serpent'};
-const emblemeDe = id => EMBLEMES[id] || choix(rng('emb' + id), Object.keys(EMB));
+  madrid:'chapeau', barcelona:'flamme', sevilla:'flamme', toledo:'baguette', stockholm:'etincelle', goteborg:'queue', uppsala:'boule', malmo:'aile',
+  oslo:'aile', bergen:'feuille', trondheim:'queue', tromso:'comete', kobenhavn:'serpent', aarhus:'etincelle', odense:'etoile', helsinki:'chaudron',
+  turku:'livre', tampere:'flamme', reykjavik:'etoile', akureyri:'masque', berlin:'fantome', munchen:'aile', hamburg:'lanterne', koln:'champignon',
+  krakow:'flamme', warszawa:'serpent', gdansk:'boule', amsterdam:'chaudron', utrecht:'fantome', bruxelles:'baguette', antwerpen:'masque', wien:'baguette',
+  salzburg:'masque', praha:'livre', brno:'flamme', luxembourg:'queue', liverpool:'oiseau', london:'oiseau', edinburgh:'fantome', cardiff:'flamme', rotterdam:'fantome'};
+const emblemeDe = id => EMBLEMES[id] || (root.QMW && root.QMW.EMBLEMES[id]) || choix(rng('emb' + id), Object.keys(EMB));
 
 /* sélections : couleurs du maillot */
 const NATIONS = {ENG:['#f4f4f4', '#c8102e'], SCO:['#1b2a4a', '#ffffff'], WAL:['#c8102e', '#ffffff'], IRL:['#169b62', '#ffffff'], FRA:['#1f3c88', '#ffffff'], ITA:['#2a7de1', '#ffffff'],
   ESP:['#c60b1e', '#ffc400'], DEN:['#c8102e', '#ffffff'], SWE:['#006aa7', '#fecc00'], NOR:['#ba0c2f', '#00205b'], FIN:['#ffffff', '#002f6c'], ISL:['#02529c', '#dc1e35'],
   GER:['#ffffff', '#1a1a1a'], NED:['#ff7f00', '#ffffff'], BEL:['#e30613', '#fdda24'], LUX:['#00a1de', '#ef3340'], POL:['#ffffff', '#dc143c'], AUT:['#ed2939', '#ffffff'], CZE:['#d7141a', '#11457e']};
-const couleursNation = n => NATIONS[n] || ['#33415c', '#e0e1dd'];
+const monde = n => root.QMW && root.QMW.NATIONS && root.QMW.NATIONS[n];   // v194 : les 63 nations hors d'Europe
+const couleursNation = n => NATIONS[n] || (monde(n) && monde(n).couleurs) || ['#33415c', '#e0e1dd'];
 
 /* ---------- blason ---------- */
 const FORMES = {
@@ -87,7 +88,7 @@ const PARTITIONS = {
 /* v93 : illustrations (images/qm27/ : blasons, lieux et bâtiments du domaine, fond de carte) ; les dessins en code restent pour la galerie et en secours */
 const IMAGES = 'images/qm27/';
 /* v106 : les clubs qui ont un blason illustré (v110 : les 84, dont les 20 de réserve) ; sinon le blason dessiné */
-const BLASONS_ILLUSTRES = new Set(['aarhus', 'aberdeen', 'aberystwyth', 'akureyri', 'amsterdam', 'antwerpen', 'arezzo', 'barcelona', 'bari', 'bath', 'benevento', 'bergamo', 'bergen', 'berlin', 'besancon', 'bologna', 'bordeaux', 'brest', 'brno', 'bruxelles', 'canterbury', 'carcassonne', 'conwy', 'cork', 'dublin', 'firenze', 'galway', 'gdansk', 'genova', 'glastonbury', 'goteborg', 'grenoble', 'hamburg', 'helsinki', 'inverness', 'kobenhavn', 'koln', 'krakow', 'lille', 'luxembourg', 'lyon', 'madrid', 'malmo', 'marseille', 'milano', 'montpellier', 'munchen', 'nantes', 'napoli', 'norwich', 'odense', 'oslo', 'oxford', 'palermo', 'paris', 'perugia', 'poitiers', 'praha', 'reims', 'rennes', 'reykjavik', 'roma', 'salzburg', 'sevilla', 'stirling', 'stockholm', 'strasbourg', 'swansea', 'tampere', 'toledo', 'torino', 'toulouse', 'trieste', 'tromso', 'trondheim', 'turku', 'uppsala', 'utrecht', 'venezia', 'verona', 'warszawa', 'whitby', 'wien', 'york']);
+const BLASONS_ILLUSTRES = new Set(['aarhus', 'aberdeen', 'aberystwyth', 'akureyri', 'amsterdam', 'antwerpen', 'arezzo', 'barcelona', 'bari', 'bath', 'benevento', 'bergamo', 'bergen', 'berlin', 'besancon', 'bologna', 'bordeaux', 'brest', 'brno', 'bruxelles', 'canterbury', 'carcassonne', 'cardiff', 'conwy', 'cork', 'dublin', 'edinburgh', 'firenze', 'galway', 'gdansk', 'genova', 'glastonbury', 'goteborg', 'grenoble', 'hamburg', 'helsinki', 'inverness', 'kobenhavn', 'koln', 'krakow', 'lille', 'liverpool', 'london', 'luxembourg', 'lyon', 'madrid', 'malmo', 'marseille', 'milano', 'montpellier', 'munchen', 'nantes', 'napoli', 'norwich', 'odense', 'oslo', 'oxford', 'palermo', 'paris', 'perugia', 'poitiers', 'praha', 'reims', 'rennes', 'reykjavik', 'roma', 'rotterdam', 'salzburg', 'sevilla', 'stirling', 'stockholm', 'strasbourg', 'swansea', 'tampere', 'toledo', 'torino', 'toulouse', 'trieste', 'tromso', 'trondheim', 'turku', 'uppsala', 'utrecht', 'venezia', 'verona', 'warszawa', 'whitby', 'wien', 'york']);
 const aImage = id => BLASONS_ILLUSTRES.has(id);
 function blason(c, cls){
   if (c && aImage(c.id)) return `<img class="blz img ${cls || ''}" src="${IMAGES}blasons/${c.id}.webp" alt="" aria-hidden="true" decoding="async" draggable="false">`;
@@ -149,7 +150,8 @@ function feminin(p){
   const i = N.p.indexOf(p.p); return i >= N.p.length / 2;
 }
 /* v99 : portraits illustrés (images/qm27/visages/) ; le dessin en code reste pour l'apparence personnalisée du manager */
-const VISAGES = {h1:16, h2:16, h3:13, hs:12, f1:25, f2:13, fs:12};
+const VISAGES = {h1:16, h2:16, h3:13, hs:12, f1:25, f2:13, fs:12,
+  nf1:10, nf2:10, nh1:10, nh2:10, nh3:10, nhs:5, nfs:5, af1:10, af2:10, ah1:10, ah2:10, ah3:10, ahs:5, afs:5};   // v197 : n… = Afrique, Caraïbes et Mélanésie ; a… = Asie de l'Est et du Sud-Est
 function groupesVisage(p){
   const f = feminin(p), age = p.age || 30;
   if (!p.poste) return f ? ['fs', 'f2'] : ['hs', 'h3'];   // staff, président, manager : visages d'adultes
@@ -162,9 +164,18 @@ function visageDe(p){
   if (L.mode === 'dessin' || (!L.mode && (L.peau || L.cheveux || L.coupe))) return null;
   return candidatsVisage(p)[0];
 }
-/* chaque visage existe aussi en miroir (suffixe « m ») : deux fois plus de variété */
+/* v194 : les portraits illustrés vont d'abord aux joueurs à qui ils ressemblent. Les nations d'Europe et d'immigration gardent le tirage d'avant ; monde latin,
+   Maghreb et Moyen-Orient : ni blonds ni roux ; Afrique subsaharienne, Caraïbes et Mélanésie, Asie de l'Est et du Sud-Est : leurs propres portraits (v197) */
+const REGION = {}; const region = (k, t) => t.split(' ').forEach(n => { REGION[n] = k; });
+region('mate', 'MEX GUA CRC HON SLV PAN COL VEN ECU PER BOL ARG CHI URU PAR CUB DOM MAR ALG TUN EGY IRN UAE KSA QAT IND TAH');
+region('noire', 'JAM TRI NGA GHA SEN CIV MLI CMR COD GAB CGO ANG KEN ETH TAN ZIM ZAM FIJ PNG NCL');
+region('asie', 'CHN JPN KOR MGL VIE THA INA MAS PHI SGP');
+const CLAIRS = new Set('f1-1 f1-3 f1-6 f1-9 f1-11 f1-13 f1-16 f1-20 f1-22 f1-24 f2-1 f2-3 f2-7 f2-12 fs-0 fs-6 h1-1 h1-3 h1-7 h1-10 h2-1 h2-3 h2-7 h2-11 h3-7 hs-0'.split(' ')), NOIRS = new Set('f1-23 f2-5 fs-11 h1-11 h1-14 h2-12 h3-5 hs-10'.split(' '));
+const PEAUX_R = {noire:[['#93603e', 3], ['#7a4e33', 4], ['#61402b', 3], ['#4d3223', 1]], asie:[['#f3d6b4', 4], ['#e9c297', 4], ['#d9a97a', 2]], mate:[['#efc4a4', 2], ['#dca57f', 4], ['#c4905f', 3]]};
 function candidatsVisage(p){
-  const gs = groupesVisage(p), L = gs.flatMap(g => Array.from({length:VISAGES[g] * 2}, (_, i) => g + '-' + (i % VISAGES[g]) + (i >= VISAGES[g] ? 'm' : '')));
+  const reg = REGION[p.nat];
+  const pre = reg === 'noire' ? 'n' : reg === 'asie' ? 'a' : '', gs = groupesVisage(p).map(g => pre + g); let L = gs.flatMap(g => Array.from({length:VISAGES[g] * 2}, (_, i) => g + '-' + (i % VISAGES[g]) + (i >= VISAGES[g] ? 'm' : '')));
+  if (reg === 'mate') L = L.filter(v => !CLAIRS.has(v.replace(/m$/, '')) && !NOIRS.has(v.replace(/m$/, '')));
   const k = hash('visage' + (p.id || '') + (p.p || '') + (p.n || '')) % L.length;
   return Array.from({length:L.length}, (_, i) => L[(k + i) % L.length]);
 }
@@ -174,16 +185,16 @@ function attribuerVisages(liste){
   for (const p of liste.slice().sort((a, b) => String(a.id).localeCompare(String(b.id)))){
     const L = p.look || {}; if (L.visage || L.mode === 'dessin'){ continue; }
     const v = candidatsVisage(p).find(x => !pris.has(x.replace(/m$/, '')) ) || candidatsVisage(p)[0];
-    pris.add(v.replace(/m$/, '')); res[p.id] = v;
+    if (v !== 'dessin') pris.add(v.replace(/m$/, '')); res[p.id] = v;
   }
   return res;
 }
 function avatar(p, cls, opt){
   opt = opt || {};
   const vis = !opt.dessin && (opt.visage || visageDe(p));
-  if (vis) return `<img class="av ${cls || ''} av-img${vis.endsWith('m') ? ' av-mir' : ''}" src="${IMAGES}visages/${vis.replace(/m$/, '')}.webp" alt="" aria-hidden="true" loading="lazy" decoding="async" draggable="false">`;
+  if (vis && vis !== 'dessin') return `<img class="av ${cls || ''} av-img${vis.endsWith('m') ? ' av-mir' : ''}" src="${IMAGES}visages/${vis.replace(/m$/, '')}.webp" alt="" aria-hidden="true" loading="lazy" decoding="async" draggable="false">`;
   const r = rng('avatar' + (p.id || '') + (p.p || '') + (p.n || '')), f = feminin(p), age = p.age || 30;
-  let peau = pondere(r, PEAUX); const fonce = lum(peau) < 0.3;
+  const regP = REGION[p.nat]; let peau = pondere(r, PEAUX_R[regP] || PEAUX); const fonce = !!PEAUX_R[regP] || lum(peau) < 0.3;
   let ch = fonce ? choix(r, CHEVEUX.slice(0, 3)) : pondere(r, [[CHEVEUX[0], 3], [CHEVEUX[1], 4], [CHEVEUX[2], 4], [CHEVEUX[3], 3], [CHEVEUX[4], 2], [CHEVEUX[5], 1.2], [CHEVEUX[6], 1.2]]);
   if (age >= 34 && r() < (age - 30) / 14) ch = r() < 0.5 ? '#9b9b9b' : '#cfcfcf';
   let coupe = f ? pondere(r, [['long', 3], ['queue', 2.4], ['chignon', 1.6], ['carre', 2], ['boucle', 1.6], ['court', 1]])
@@ -287,9 +298,18 @@ function anneauDe(L){
   const r = 10.3, C = 2 * Math.PI * r, n = L.length, seg = C / n;
   return L.map((c, i) => `<circle cx="12" cy="12" r="${r}" fill="none" stroke="${c}" stroke-width="2.6" stroke-dasharray="${(seg + (n > 1 ? 0.05 : 0)).toFixed(3)} ${(C - seg).toFixed(3)}" stroke-dashoffset="${(-seg * i).toFixed(3)}" transform="rotate(-90 12 12)"/>`).join('');
 }
+/* v194 : nations du monde sans emblème illustré (liste EMBLEMES_ILLUSTRES de qm27-monde.js) : anneau aux couleurs du maillot, symbole au centre */
+const EMB_MONDE = ['aile', 'oiseau', 'flamme', 'etoile', 'comete', 'queue', 'masque', 'feuille', 'lanterne', 'serpent', 'lune', 'boule', 'hibou', 'etincelle'];
+const SYMB_MONDE = [[/aigle|pygargue|garuda|condor|vautour|harpie|faucon|buse|grue|ibis|oiseau|perroquet|ara\b|colibri|quetzal|troupiale|motmot|tocororo|fournier|vanneau|paon|kagou|kiwi|paradis|coq|pie|phénix|huppe|calao|cagou/i, 'oiseau'], [/étoile/i, 'etoile'], [/feuille|érable|fougère|fleur|lotus|cèdre|palm|baobab|tiare/i, 'feuille'],
+  [/serpent|iguane|dragon|naga|crocodile|merlion/i, 'serpent'], [/lion|tigre|jaguar|léopard|guépard|panthère|chat|fennec|loup|renard/i, 'masque'], [/cheval|cerf|huemul|antilope|oryx|gazelle|lama|vigogne|springbok|kangourou|chameau|dromadaire|okapi|éléphant|zèbre/i, 'queue']];
+function emblemeMonde(n){
+  const w = monde(n); if (!w) return null;
+  const s = SYMB_MONDE.find(x => x[0].test(w.embleme)), [a, b] = w.couleurs, c = lum(a) > 0.72 ? (lum(b) > 0.72 ? '#33415c' : b) : a;
+  return EMBL[n] = {anneau:[a, b], nom:w.embleme, monde:1, svg:symb(s ? s[1] : choix(rng('nation' + n), EMB_MONDE), c)};
+}
 function embleme(n, cls){
-  const e = EMBL[n]; if (!e) return '';
-  if (!(cls || '').includes('dessin') && D().NATIONS[n]) return `<img class="emb img ${cls || ''}" src="${IMAGES}emblemes/${n}.webp" width="24" height="24" alt="${D().NATIONS[n] ? D().NATIONS[n].nom : n} (${e.nom})" decoding="async" draggable="false">`;   // v99 : emblème illustré
+  const e = EMBL[n] || emblemeMonde(n); if (!e) return '';
+  if (!(cls || '').includes('dessin') && D().NATIONS[n] && (!e.monde || (root.QMW.EMBLEMES_ILLUSTRES || []).includes(n))) return `<img class="emb img ${cls || ''}" src="${IMAGES}emblemes/${n}.webp" width="24" height="24" alt="${D().NATIONS[n] ? D().NATIONS[n].nom : n} (${e.nom})" decoding="async" draggable="false">`;   // v99 : emblème illustré
   return `<svg class="emb ${cls || ''}" viewBox="0 0 24 24" width="24" height="24" role="img" aria-label="${D().NATIONS[n] ? D().NATIONS[n].nom : n} (${e.nom})">
     <circle cx="12" cy="12" r="9" fill="#fbf8f0"/>${e.bas ? `<path d="M3 12.6a9 9 0 0 0 18 0z" fill="${e.bas}" opacity=".9"/>` : ''}${anneauDe(e.anneau)}
     <circle cx="12" cy="12" r="11.6" fill="none" stroke="rgba(0,0,0,.3)" stroke-width=".7"/><circle cx="12" cy="12" r="9" fill="none" stroke="rgba(0,0,0,.14)" stroke-width=".5"/>${e.svg}</svg>`;
@@ -350,7 +370,8 @@ const BAT_IMG = {bureau:'lieux/direction', tribunes:'batiments/tribunes', boutiq
 function batiment(type, c1, c2){ return BAT_IMG[type] ? `<image href="${IMAGES}${BAT_IMG[type]}.webp" x="-2" y="-4" width="68" height="68" preserveAspectRatio="xMidYMax meet"/>` : batimentDessin(type, c1, c2); }
 function batimentDessin(type, c1, c2){ return (BAT_ICONES[type] || BAT_ICONES.bureau)(c1 || '#5a6a80', c2 || '#e6e9ee'); }
 /* v111 : trophées illustrés (images/qm27/trophees/) ; cle = ligue (bi, la, sc, ce ; fr et it : la coupe latine), eu, ln */
-const COUPE = {bi:'bi', la:'la', fr:'la', it:'la', sc:'sc', ce:'ce', eu:'eu', ln:'ln', sx:'ln'};
+const COUPE = {bi:'bi', la:'la', fr:'la', it:'la', sc:'sc', ce:'ce', eu:'eu', ln:'ln', sx:'ln', cm:'ln', mc:'eu',   // v194 : en attendant les 12 trophées du monde, la coupe du même rang
+  ja:'bi', qu:'la', ed:'sc', lu:'ce', dj:'la', an:'bi', mo:'sc', im:'ce', lo:'sc', na:'la', si:'ce', bu:'bi'};
 const coupeImg = (cle, cls) => COUPE[cle] ? `<img class="${cls || 'tro'} img" src="${IMAGES}trophees/coupe-${COUPE[cle]}.webp" alt="" aria-hidden="true" loading="lazy" decoding="async">` : '';
 const coupeSrc = cle => COUPE[cle] ? `${IMAGES}trophees/coupe-${COUPE[cle]}.webp` : '';
 /* v115 : Série 5 — postes, séances et ateliers d'entraînement, logos des sponsors (images/qm27/postes, entrainement, sponsors) */
@@ -359,7 +380,7 @@ const entrImg = (id, cls) => `<img class="${cls || 'eimg'}" src="${IMAGES}entrai
 function logoSponsor(nom, cls){ const i = (root.QMD.SPONSORS || []).indexOf(nom); return i < 0 ? '' : `<img class="${cls || 'logo-sp'}" src="${IMAGES}sponsors/${String(i + 1).padStart(2, '0')}.webp" alt="" aria-hidden="true" loading="lazy" decoding="async">`; }
 /* récompense d'un palmarès : [saison, code, ligue, quand] (pour « meilleur à son poste », quand = le poste) */
 function prixImg(x, cls){
-  const k = x[1], f = k === 'ch' ? 'coupe-' + (COUPE[x[2]] || 'la') : k === 'ld' ? 'coupe-eu' : k === 'ln' || k === 'sx' ? 'coupe-ln' : k === 'pa' ? 'prix-pa' + (x[3] || 'P') : 'prix-' + k;
+  const k = x[1], f = k === 'ch' ? 'coupe-' + (COUPE[x[2]] || 'la') : k === 'ld' ? 'coupe-eu' : k === 'ln' || k === 'sx' || k === 'cm' ? 'coupe-ln' : k === 'mc' ? 'coupe-eu' : k === 'pa' ? 'prix-pa' + (x[3] || 'P') : 'prix-' + k;
   return `<img class="${cls || 'pr-ico'}" src="${IMAGES}trophees/${f}.webp" alt="" aria-hidden="true" loading="lazy" decoding="async" onerror="this.remove()">`;
 }
 /* v111 : produits du Bazar dessinés en rouge, bleu et jaune purs (images/qm27/bazar/), recolorés aux couleurs du club dans un canvas */

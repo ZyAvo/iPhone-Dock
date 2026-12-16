@@ -1,4 +1,4 @@
-// mon-ecran-version: 60597a0d
+// mon-ecran-version: 6526b131
 /* QM27 (v88, lot 5) — le domaine du club : bâtiments sorciers (niveaux 1 à 5 et améliorations au choix aux niveaux 3 et 5),
    stade en quatre tribunes, Bazar (produits et prix), sponsor maillot et panneaux à négocier, supporters, emprunt à la Banque des Gobelins,
    salle des trophées et palmarès, petits événements. Sans affichage : expose window.QMB (bonus lus par le moteur) et complète window.QMC.
@@ -186,7 +186,7 @@ function rembourser(M){
 /* ---------- Palmarès et salle des trophées ---------- */
 const anciensCache = {};
 function palmaresAncien(M){
-  const k = M.graine + ':' + (M.histo[0] ? M.histo[0].saison : M.saison); if (anciensCache[k]) return anciensCache[k];
+  const k = M.graine + ':' + (M.continent || 'eu') + ':' + (M.histo[0] ? M.histo[0].saison : M.saison); if (anciensCache[k]) return anciensCache[k];
   const debut = M.histo[0] ? +M.histo[0].saison.slice(0, 4) : M.saison, L = [];
   for (const lg of Object.values(M.ligues)){
     const cl = Object.values(M.clubs).filter(c => c.ligue === lg.id);
@@ -197,7 +197,9 @@ function palmaresAncien(M){
 function titres(M, c){
   const L = palmaresAncien(M).filter(x => x.club === c.id).map(x => ({saison:x.saison, titre:`Champion · ${Q().ligueDe(M, x.ligue).court}`, ancien:true, cle:x.ligue}));
   for (const h of M.histo) for (const [lg, id] of Object.entries(h.champions || {})) if (id === c.id) L.push({saison:h.saison, titre:`Champion · ${Q().ligueDe(M, lg).court}`, ancien:false, cle:lg});
-  for (const h of M.europeHist || []) if (h.v === c.id) L.push({saison:`${h.saison}-${String(h.saison + 1).slice(2)}`, titre:'Ligue des Anneaux', ancien:false, cle:'eu'});   // v111
+  for (const h of M.europeHist || []) if (h.v === c.id) L.push({saison:`${h.saison}-${String(h.saison + 1).slice(2)}`, titre:root.QME ? root.QME.NOM : 'Coupe', ancien:false, cle:'eu'});   // v111
+  for (const h of M.mondialHist || []) if (h.v === c.id) L.push({saison:`${h.saison}-${String(h.saison + 1).slice(2)}`, titre:'Mondial des clubs', ancien:false, cle:'mc'});   // v195
+  if (M.monde) for (const h of M.monde.hist){ const s = `${h.s}-${String(h.s + 1).slice(2)}`; for (const [lg, id] of Object.entries(h.c)) if (id === c.id && !L.some(x => x.saison === s && x.cle === lg)) L.push({saison:s, titre:`Champion · ${Q().ligueDe(M, lg).court}`, ancien:false, cle:lg}); }   // v194 : titres gagnés quand on entraînait ailleurs
   return L.sort((x, y) => x.saison < y.saison ? 1 : -1);
 }
 /* v173 : un trophée par ligne (même compétition), ses saisons à côté : la plus prestigieuse d'abord, puis le titre le plus récent */
@@ -338,14 +340,16 @@ const dispoProduit = (c, p) => !p[4] || (p[4].startsWith('niv') ? niv(c, 'buvett
 const carteDispo = c => PRODUITS_BUV.filter(p => dispoProduit(c, p));
 /* le jour où un club vient jouer chez nous, sa spécialité à la carte fait +10 % de restauration (ses supporters en achètent) */
 const bonusVisiteur = (c, visiteur) => carteActive(c).some(p => p[0] === 'l_' + visiteur) ? 1.1 : 1;
+/* v193 : les spécialités des clubs de cette partie (cinq villes ont changé dans les nouvelles parties) */
+const platsDuJeu = M => Object.keys(D.PLATS_LOCAUX).filter(id => M.clubs[id]);
 /* le manager goûte la spécialité de chaque club qu'il affronte (ou qu'il entraîne) */
 function goutePlat(M, m){
   const mg = M.manager; if (!mg || !mg.club || !m || m.ligue === 'sixn') return;
   const autre = m.dom === mg.club ? m.ext : m.ext === mg.club ? m.dom : null, nom = autre && D.PLATS_LOCAUX[autre]; if (!nom) return;
   const mp = mg.plats = mg.plats || {}; if (mp[autre]) return;
   mp[autre] = M.saison; const c = M.clubs[mg.club]; if (c && c.dom) (c.dom.plats = c.dom.plats || {})[autre] = M.saison;
-  const n = Object.keys(mp).length;
-  Q().message(M, `Nouvelle recette : ${nom}`, `Ton intendant a rapporté la recette de ${M.clubs[autre] ? M.clubs[autre].nom : autre}. Tu peux la mettre à la carte de la buvette (Stade › La buvette) ; servie le jour où ce club vient jouer chez toi, elle rapporte 10 % de plus. Carnet de recettes : ${n} sur ${Object.keys(D.PLATS_LOCAUX).length}.`, 'club');
+  const n = platsDuJeu(M).filter(id => mp[id]).length;
+  Q().message(M, `Nouvelle recette : ${nom}`, `Ton intendant a rapporté la recette de ${M.clubs[autre] ? M.clubs[autre].nom : autre}. Tu peux la mettre à la carte de la buvette (Stade › La buvette) ; servie le jour où ce club vient jouer chez toi, elle rapporte 10 % de plus. Carnet de recettes : ${n} sur ${platsDuJeu(M).length}.`, 'club');
 }
 const placesCarte = c => 3 + niv(c, 'buvettes');   // 4 au niveau 1 : la carte de départ y tient toujours
 const ATTRAIT_CARTE = D.CARTE.slice(0, 4).reduce((s, p) => s + p[2], 0);
@@ -394,6 +398,6 @@ Object.assign(QMC, {
 });
 root.QMB = {bonus, ajusterBlessure, multProgression, balaiDe, bonusMatch, bonusAffluence, finances, assurer, coutBat, lancer, amelEnAttente, choisirAmel, changerAmel, chantierAmel, coutChangement, potion,
   signerSponsor, signerPanneau, retirerPanneau, placesPanneaux, reglerProduit, produitsDispo, placesRayon, recettesBazar, recetteProduit, PRIX,
-  carteDispo, placesCarte, carteActive, multCarte, PRODUITS_BUV, dispoProduit, bonusVisiteur, goutePlat, partCarte, recettesBuvette, reglerCarte,
+  platsDuJeu, carteDispo, placesCarte, carteActive, multCarte, PRODUITS_BUV, dispoProduit, bonusVisiteur, goutePlat, partCarte, recettesBuvette, reglerCarte,
   emprunter, rembourser, plafondPret, tauxPret, titres, titresGroupes, visites, rang, BAT, AMEL, a};
 })(typeof window !== 'undefined' ? window : globalThis);

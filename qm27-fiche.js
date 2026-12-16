@@ -1,4 +1,4 @@
-// mon-ecran-version: f53c5a7b
+// mon-ecran-version: 74ec353e
 /* QM27 (v161, v164) — la fiche joueur en page entière : onglets, tuiles, attributs, moral, carrière, flèches et glisser.
    Chargé après qm27-ui.js, dont il reçoit la boîte à outils (window.QMU) ; ses fonctions sont publiées dans window.QMF (v164 : découpage de qm27-ui.js). */
 (() => {
@@ -52,7 +52,7 @@ function lecturePosteRole(j){
 function saisonFJ(j){
   const s = j.saison || {}, [ix, nomS] = STAT_P[j.poste], val = {3:s.b, 4:s.cog, 5:s.v, 6:s.arr}[ix] || 0, nS = j.nS && j.nS.s === QU.M.saison ? j.nS : null;
   const mt = (s.m || 0) + (s.em || 0);   // v167 : championnat et Ligue des Anneaux
-  return `<div class="fj-saison2"><div><b>${mt}</b><span>matchs${s.em ? ` (dont ${s.em} en Ligue des Anneaux)` : s.m ? ` (${s.tit || 0} tit., ${(s.m || 0) - (s.tit || 0)} entrées)` : ''}</span></div><div><b>${s.mn || 0}</b><span>minutes</span></div>
+  return `<div class="fj-saison2"><div><b>${mt}</b><span>matchs${s.em ? ` (dont ${s.em} en ${window.QME ? window.QME.NOM : 'coupe'})` : s.m ? ` (${s.tit || 0} tit., ${(s.m || 0) - (s.tit || 0)} entrées)` : ''}</span></div><div><b>${s.mn || 0}</b><span>minutes</span></div>
     <div><b>${val}</b><span>${nomS}</span></div><div><b>${s.m ? (s.notes / s.m).toFixed(1).replace('.', ',') : '—'}</b><span>note moyenne</span></div>
     <div><b>${s.ja || 0} / ${s.ro || 0}</b><span>cartons J / R</span></div><div><b>${s.mvp || 0}</b><span>joueur du match</span></div></div>
     ${j.sel ? `<p class="petit" style="margin:6px 0 0">${flag(j.nat)} <b>${j.sel} sélection${j.sel > 1 ? 's' : ''}</b>${j.selB ? `, ${j.selB} but${j.selB > 1 ? 's' : ''}` : ''}${nS ? ` · cette saison : ${nS.m} match${nS.m > 1 ? 's' : ''}${nS.b ? `, ${nS.b} but${nS.b > 1 ? 's' : ''}` : ''}` : ''}</p>` : ''}`;
@@ -132,6 +132,8 @@ function listeDepuis(el){
   return null;
 }
 function ficheJoueur(id, garder){
+  { const x = QU.M.joueurs[id]; if (x && x.etr){   // v194 : joueur d'une sélection lointaine (Coupe du monde) : ni club, ni contrat, ni offre possible dans cette partie
+    return feuille(`${QU.teteF(esc(nomJ(x)), `${flag(x.nat)} ${esc(D.POSTES[x.poste].nom)} · ${x.age} ans`, `<span class="av-loin">${avatarDe(x, '', null)}</span>`)}<div class="carte"><div class="ligne" style="justify-content:space-between"><span>Note</span><b>${window.QM.note(x)}</b></div><p class="petit mut" style="margin:8px 0 0">Il joue sur un autre continent : on ne le voit qu'en Coupe du monde ou au Mondial des clubs.</p></div>`); } }
   const j = QU.M.joueurs[id]; if (!j) return;
   if (!FJ || FJ.id !== id) FJ = {id, p:j.poste, role:roleCompo(j), onglet:FJ ? FJ.onglet : 'gen', liste:FJ ? FJ.liste : null};
   const desk = estDesk(), on = FJ.onglet || 'gen', mon = j.club === QU.M.manager.club, cl = j.club ? club(j.club) : null, L = FJ.liste || [], i = L.indexOf(id), mb = meilleurBadge(j);

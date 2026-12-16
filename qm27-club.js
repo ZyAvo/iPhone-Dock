@@ -1,4 +1,4 @@
-// mon-ecran-version: 0e125546
+// mon-ecran-version: 518c1743
 /* QM27 (v84, lot 2 ; v85 : installations) — gestion du club, sans affichage : window.QMC.
    Staff, contrats et salaires, valeur des joueurs, finances de la semaine, entraînement et progression, cohésion, balais,
    mercato (offres du joueur, agents libres, ventes, transferts entre clubs de l'ordinateur), prolongations, blessures (médecin).
@@ -75,14 +75,14 @@ function staffClub(M, r, c){
 }
 function marcheStaff(M, r){
   const L = [];
-  for (const [role] of D.STAFF) for (let k = 0; k < 3; k++) L.push(creerStaff(M, r, role, 7 + r() * 11, r.choix(Object.keys(D.NATIONS))));
+  for (const [role] of D.STAFF) for (let k = 0; k < 3; k++) L.push(creerStaff(M, r, role, 7 + r() * 11, r.choix(r() < 0.1 ? Object.keys(D.NATIONS) : D.SELECTIONS)));
   return L;
 }
 const numLibre = (M, c) => { const pris = new Set(c.effectif.map(id => (M.joueurs[id] || {}).num)); for (let n = 1; n < 100; n++) if (!pris.has(n)) return n; return 99; };
 function contrat(M, r, j, c, ans){ j.contrat = {fin:M.saison + (ans ?? r.ent(0, 3)), sal:arrondi(salaireDemande(j, c) * (0.9 + r() * 0.15), 50)}; }
 function nouveauJoueur(M, j, c){ const r = Q().hasard(Q().melange(M.graine, j.id)); contrat(M, r, j, c, r.ent(1, 3)); }
 function creerLibre(M, r){
-  const poste = r.pondere([['P', 40], ['B', 25], ['A', 15], ['G', 20]]), nat = r.pondere(D.SELECTIONS.map(n => [n, 1 + D.CLUBS.filter(c => c[3] === n && c[4] !== 'reserve').length]));   // v106 : toutes les nations, au prorata des clubs
+  const poste = r.pondere([['P', 40], ['B', 25], ['A', 15], ['G', 20]]), loin = r() < 0.12 ? Object.keys(D.NATIONS).filter(n => !D.SELECTIONS.includes(n)) : [], nat = loin.length ? r.choix(loin) : r.pondere(D.SELECTIONS.map(n => [n, 1 + D.CLUBS.filter(c => c[3] === n && c[4] !== 'reserve').length]));   // v106 : toutes les nations, au prorata des clubs
   const j = Q().creerJoueur(r, nat, poste, EQ.niveauMin - 0.9 + r() * 2.8, r.ent(22, 33), 'j' + (M.prochainId++));
   j.club = null; j.contrat = null; M.joueurs[j.id] = j; M.libres.push(j.id); return j;
 }

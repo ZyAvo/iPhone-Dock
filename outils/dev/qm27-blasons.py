@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# mon-ecran-version: 3ee714d8
+# mon-ecran-version: 03d58bd0
 """QM27 (v108, Série 4 en v110) — redécoupe les blasons des clubs à partir des planches ChatGPT d'origine (blasons-1.png à blasons-4.png, 4 × 3,
 dans l'ordre de QMD.CLUBS), sans les rogner : chaque blason est repéré en entier (composantes connexes sur le fond clair),
 quelle que soit sa place dans la case, puis détouré (fond transparent, bord adouci) et centré dans un carré de 192 px.
@@ -19,6 +19,9 @@ PLANCHES = [
     ['goteborg', 'oslo', 'kobenhavn', 'stockholm', 'trondheim', 'odense', 'aarhus', 'akureyri', 'tromso', 'uppsala', 'bergen', 'tampere'],
     ['helsinki', 'turku', 'reykjavik', 'malmo', 'berlin', 'koln', 'munchen', 'hamburg', 'salzburg', 'wien', 'praha', 'brno'],
     ['krakow', 'warszawa', 'gdansk', 'antwerpen', 'bruxelles', 'amsterdam', 'utrecht', 'luxembourg', 'toledo', 'madrid', 'barcelona', 'sevilla'],
+    # v193 : clubs rebaptisés ou nouvelles villes (prompts dans Drive CLAUDE › QM27-001 › Depot)
+    ['bath', 'york', 'liverpool', 'london', 'edinburgh', 'cardiff', None, 'barcelona', 'toledo', 'malmo', 'koln', 'krakow'],
+    ['bruxelles', 'luxembourg'],   # v197 : None = case écartée (Toulouse : une oie au lieu de la reine aux pieds d'oie)
 ]
 COTE, MARGE = 192, 0.04
 
@@ -28,7 +31,7 @@ def blasons(path, n):
     dist = np.sqrt(((a - ref) ** 2).sum(-1))
     fg = dist > 30
     lab, N = nd.label(fg); tailles = nd.sum(fg, lab, range(1, N + 1)); boites = nd.find_objects(lab)
-    hcase = a.shape[0] / 3   # 3 rangées par planche
+    hcase = a.shape[0] / (3 if n > 8 else 1)   # 3 rangées par planche (v197 : une seule pour la planche 9, deux grands blasons)
     figs = []
     for k in sorted(range(N), key=lambda k: -tailles[k]):
         if len(figs) >= n or tailles[k] < 0.15 * tailles.max() / max(1, round((boites[k][0].stop - boites[k][0].start) / hcase)): break
@@ -67,5 +70,6 @@ for i, noms in enumerate(PLANCHES):
     p = os.path.join(A, f'blasons-{i + 1}.png')
     if not os.path.exists(p): continue   # on peut ne passer que certaines planches
     a, dist, L = blasons(p, len(noms))
-    for nom, m in zip(noms, L): ecrire(a, dist, m, nom)
+    for nom, m in zip(noms, L):
+        if nom: ecrire(a, dist, m, nom)
     print('blasons', i + 1, 'ok')

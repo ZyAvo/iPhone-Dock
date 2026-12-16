@@ -1,4 +1,4 @@
-// mon-ecran-version: 8fd682b8
+// mon-ecran-version: 4140e2a4
 /* QM27 (v187) — les Caves : la bourse du manager, le bookmaker, l'œil du ministère (jauge de soupçon), les potions et les sortilèges.
    Sans affichage : window.QMK. Chargé après qm27-nations.js (enrobe QMC.semaine, QMC.avantSaison, QMB.bonusMatch et QM.meteoPrevue).
    Principe : tout se paie avec la bourse personnelle du manager (une part de son salaire tombe chaque mois), jamais avec le budget du club :
@@ -130,7 +130,7 @@ function journeeCourante(M){ const S = semaineM(M); if (!S) return 99; for (let 
 function marcheChampion(M, ligue){
   const L = M.ligues[ligue]; if (!L) return null;
   const ouvert = journeeCourante(M) <= K.champJournee;
-  const cle = `ch:${ligue}:${M.saison}:${tic(M)}`;
+  const cle = `ch:${M.graine}:${ligue}:${M.saison}:${tic(M)}`;
   if (!cacheSaison[cle]){
     const cache = {}, f = id => cache[id] ?? (cache[id] = force(M, id)), T = M.tables[ligue] || {};
     const reste = []; for (let i = M.semaine; i < M.calendrier.length; i++) for (const m of M.calendrier[i].matchs || []) if (m.ligue === ligue && !m.res) reste.push(m);
@@ -147,7 +147,7 @@ function marcheChampion(M, ligue){
 function marcheAnneaux(M){
   const E = M.europe, QE = root.QME; if (!E || !QE || !E.qual || !E.groupes) return null;
   const joue = Object.values(E.tables || {}).some(T => Object.values(T).some(x => x.j > 0));
-  const cle = `an:${M.saison}:${tic(M)}`;
+  const cle = `an:${M.graine}:${M.continent || 'eu'}:${M.saison}:${tic(M)}`;
   if (!cacheSaison[cle]){
     const cache = {}, f0 = id => cache[id] ?? (cache[id] = force(M, id)), r = rng(M, 'mcA', tic(M)), N = 400, gagne = {};
     let dl = {}; const f = id => dl[id];

@@ -1,4 +1,4 @@
-// mon-ecran-version: 7a0102f9
+// mon-ecran-version: 6b0168d3
 // QM27 (v187) : recale et vérifie le bookmaker des Caves. Usage : node outils/dev/qm27-caves-essai.mjs [nb de saisons] [graine]
 // 1. Joue des saisons complètes sans affichage en notant, avant chaque semaine, la force des deux équipes de chaque match (celle que voit le bookmaker).
 // 2. Recale le modèle de cotes (P(nul) et logistique domicile + écart de note) et le compare aux réglages de qm27-caves.js (QMK.K).
@@ -10,7 +10,7 @@ import vm from 'node:vm';
 const ctx = {console, Date, Math, JSON};
 ctx.globalThis = ctx;
 vm.createContext(ctx);
-for (const f of ['qm27-donnees.js', 'qm27.js', 'qm27-club.js', 'qm27-carriere.js', 'qm27-domaine.js', 'qm27-vestiaire.js', 'qm27-presse.js', 'qm27-tactique.js', 'qm27-bureau.js', 'qm27-prix.js', 'qm27-europe.js', 'qm27-nations.js', 'qm27-caves.js']) vm.runInContext(readFileSync(new URL('../../' + f, import.meta.url), 'utf8'), ctx, {filename:f});
+for (const f of ['qm27-donnees.js', 'qm27-monde.js', 'qm27-noms-monde.js', 'qm27.js', 'qm27-club.js', 'qm27-carriere.js', 'qm27-domaine.js', 'qm27-vestiaire.js', 'qm27-presse.js', 'qm27-tactique.js', 'qm27-bureau.js', 'qm27-prix.js', 'qm27-europe.js', 'qm27-nations.js', 'qm27-caves.js', 'qm27-mondial.js']) vm.runInContext(readFileSync(new URL('../../' + f, import.meta.url), 'utf8'), ctx, {filename:f});
 const {QM, QMK, QMH, QMC} = ctx, K = QMK.K;
 const nbSaisons = +(process.argv[2] || 2), graine = +(process.argv[3] || 777);
 const t0 = Date.now();

@@ -1,4 +1,4 @@
-// mon-ecran-version: a835c270
+// mon-ecran-version: 8c8dcedd
 /* QM27 (v88…v163, v164) — les lieux du club : domaine et bâtiments, stade, Bazar, buvette et carnet de recettes, partenaires, salle des trophées, banque, divination.
    Chargé après qm27-ui.js, dont il reçoit la boîte à outils (window.QMU) ; ses fonctions sont publiées dans window.QMF (v164 : découpage de qm27-ui.js). */
 (() => {
@@ -108,7 +108,8 @@ function ficheBat(k){
 /* v176 : le stade illustré en une seule image (images/qm27/stade/<style>-<palier>.webp, 1536 × 1024) : le style suit le championnat,
    le palier la capacité (moins de 12 000 places, 25 000, 40 000, puis l'arène). Remplace le stade façon FM98 en pièces (v112), dont les images restent dans le dépôt.
    L'agrandissement se fait tribune par tribune depuis la liste « Tribunes » ; un chantier est signalé sur l'image. */
-const STADE_STYLE = {bi:'avalon', la:'circe', sc:'yggdrasil', ce:'walpurgis'};
+const STADE_STYLE = {bi:'avalon', la:'circe', sc:'yggdrasil', ce:'walpurgis',   // v194 : les championnats du monde empruntent un style en attendant leurs images
+  ja:'avalon', qu:'circe', ed:'circe', lu:'circe', dj:'circe', an:'circe', mo:'yggdrasil', im:'avalon', lo:'yggdrasil', na:'circe', si:'walpurgis', bu:'avalon'};
 const STADE_PALIERS = [12000, 25000, 40000], NOM_PALIER = ['Terrain de village', 'Stade de ville', 'Grand stade', 'Arène majestueuse'];
 const palierStade = cap => 1 + STADE_PALIERS.filter(x => cap >= x).length;
 function stadeIllustre(c){
@@ -166,15 +167,18 @@ function vueBoutique(){
   V.colorierProduits(VUE, c);   // v111
   if (scene) Z_().ardoiseDefile();
 }
+/* v193 : image d'un article de la buvette ; une assiette tant que l'illustration du plat n'est pas faite (D.PLATS_SANS_IMAGE) */
+const platImg = (cle, t, emoji) => D.PLATS_SANS_IMAGE.has(cle.slice(2)) && cle.startsWith('l_') ? `<span class="plat-emoji" style="display:inline-grid;place-items:center;width:${t}px;height:${t}px;font-size:${Math.round(t * 0.6)}px" aria-hidden="true">${emoji}</span>`
+  : `<img src="images/qm27/buvette/${cle}.webp" width="${t}" height="${t}" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode('${emoji}'))">`;
 /* v163 : carnet de recettes : les spécialités des 64 clubs, débloquées en jouant avec ou contre eux */
 function carnetRecettes(c){
-  const P = D.PLATS_LOCAUX, mp = QU.M.manager.plats || {}, n = Object.keys(P).filter(id => mp[id]).length, tot = Object.keys(P).length;
+  const P = D.PLATS_LOCAUX, mp = QU.M.manager.plats || {}, ids = B.platsDuJeu(QU.M), n = ids.filter(id => mp[id]).length, tot = ids.length;
   const prochain = (() => { const S = QM.semaine(QU.M), m = S && S.matchs.find(x => x.dom === c.id && x.ligue !== 'sixn'); return m && P[m.ext] ? m.ext : null; })();
   const L = Object.keys(QU.M.ligues).filter(l => l !== 'sixn').map(l => [l, Object.values(QU.M.clubs).filter(x => x.ligue === l && P[x.id]).sort((a, b) => a.ville.localeCompare(b.ville))]).filter(x => x[1].length);
   return `<div class="carte"><h2>Carnet de recettes <span class="mut petit">${n} / ${tot}</span></h2><div class="barre" style="margin:0 0 8px"><i style="width:${Math.round(n / tot * 100)}%"></i></div>
     ${prochain ? `<p class="petit" style="margin:0 0 8px">Prochain visiteur : <b>${esc(club(prochain).nom)}</b>${mp[prochain] ? ` · mets ses ${esc(P[prochain].toLowerCase())} à la carte pour +10 %.` : ' · sa recette sera à toi après le match.'}</p>` : ''}
-    ${L.map(([l, C_]) => `<h4 class="sous-t">${esc(QU.M.ligues[l].nom)}</h4><div class="carnet">${C_.map(x => `<div class="rec${mp[x.id] ? '' : ' fermee'}" title="${mp[x.id] ? esc(P[x.id]) + ' · ' + esc(x.nom) : 'À découvrir en jouant ' + esc(x.nom)}"><img src="images/qm27/buvette/l_${x.id}.webp" width="48" height="48" alt="" loading="lazy"><span>${mp[x.id] ? esc(P[x.id]) : '?'}</span><small>${esc(x.ville)}</small></div>`).join('')}</div>`).join('')}
-    <p class="petit mut" style="margin:8px 0 0">Chaque club que tu affrontes, en championnat, en coupe ou en Ligue des Anneaux, te donne sa recette. Elle te suit si tu changes de club.</p></div>`;
+    ${L.map(([l, C_]) => `<h4 class="sous-t">${esc(QU.M.ligues[l].nom)}</h4><div class="carnet">${C_.map(x => `<div class="rec${mp[x.id] ? '' : ' fermee'}" title="${mp[x.id] ? esc(P[x.id]) + ' · ' + esc(x.nom) : 'À découvrir en jouant ' + esc(x.nom)}">${platImg("l_" + x.id, 48, "🍽️")}<span>${mp[x.id] ? esc(P[x.id]) : '?'}</span><small>${esc(x.ville)}</small></div>`).join('')}</div>`).join('')}
+    <p class="petit mut" style="margin:8px 0 0">Chaque club que tu affrontes, en championnat, en coupe continentale, te donne sa recette. Elle te suit si tu changes de club.</p></div>`;
 }
 /* v133 : la buvette du stade (tente aux chopes de l'entrée) : la carte et ses prix, comme les produits du Bazar */
 function vueBuvette(){
@@ -184,7 +188,7 @@ function vueBuvette(){
   VUE.innerHTML = `<div><h1 class="grand">La buvette</h1><p class="sous">Taverne du stade niveau ${C.niv(c, 'buvettes')} · ${act.length} / ${B.placesCarte(c)} à la carte · environ ${eur(tot)} par match à domicile</p></div>
   ${scene ? Z_().sceneHTML('buvette') : ''}
   <div class="carte" id="carteBuvette"><h2>La carte <span class="mut petit">${act.length} / ${B.placesCarte(c)} places</span></h2><div class="liste">${B.PRODUITS_BUV.filter(p => !p[6] || B.dispoProduit(c, p)).map(p => { const ok = B.dispoProduit(c, p), st = d.carte[p[0]] || {actif:false, prix:'normal'};
-    const ico = `<span class="buv-ico" aria-hidden="true"><img src="images/qm27/buvette/${p[0]}.webp" width="40" height="40" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode('${p[5]}'))"></span>`;
+    const ico = `<span class="buv-ico" aria-hidden="true">${platImg(p[0], 40, p[5])}</span>`;
     if (!ok) return `<div class="el buv-lock">${ico}<div class="t"><b>🔒 ${esc(p[1])}</b><span>${p[4].startsWith('niv') ? `Taverne du stade niveau ${p[4].slice(3)}` : `Débloqué par ${esc(B.AMEL[p[4]].nom)} (${esc(nomBat(B.AMEL[p[4]].bat))}, niveau ${B.AMEL[p[4]].niv})`}</span></div></div>`;
     const on = act.some(x => x[0] === p[0]);
     return `<div class="el prod">${ico}<label class="interr"><input type="checkbox" data-chg="carte" data-p="${p[0]}" ${st.actif ? 'checked' : ''} aria-label="${esc(p[1])} à la carte"><span></span></label>

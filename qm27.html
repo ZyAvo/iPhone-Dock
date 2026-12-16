@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="mon-ecran-version" content="edd612aa">
+<meta name="mon-ecran-version" content="26a37266">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>QM27</title>
 <meta name="apple-mobile-web-app-title" content="QM27">
@@ -146,12 +146,12 @@ h1.grand{font-size:1.7rem;letter-spacing:-.03em;margin:4px 0 0;line-height:1.1}
 .el small.rg{display:inline-block;font-size:.66rem;font-weight:700;color:var(--ink-soft);background:var(--card-2,rgba(0,0,0,.05));border:1px solid var(--line);border-radius:6px;padding:0 4px;margin-left:2px;vertical-align:1px}
 .el .t b.jr{white-space:normal;line-height:1.3}.el .t b.jr i.eqn{font-style:normal;white-space:nowrap}.affiche-j .eq .eu-pl i{font-style:normal;white-space:nowrap}
 /* v187 : les Caves */
-.cv-g{display:grid;gap:12px}@media(min-width:900px){.cv-g{grid-template-columns:1fr 1fr;align-items:start}.cv-g .cv-book{grid-row:span 3}}
+.cv-g{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}@media(min-width:900px){.cv-g{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.cv-g .cv-book{grid-row:span 3}}
 .cv-g .carte{margin:0}.cv-solde{font-size:1.9rem;font-weight:800;margin:0 0 2px;font-variant-numeric:tabular-nums}.cv-solde.moins{color:var(--mauvais)}
 .cv-mt{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:.86rem}.cv-mt.plus{color:var(--bon)}.cv-mt.moins{color:var(--mauvais)}
 .cv-jauge{position:relative;height:12px;border-radius:7px;background:var(--line);overflow:hidden}.cv-jauge i{display:block;height:100%;border-radius:7px;background:var(--bon);transition:width .4s}
 .cv-jauge span{position:absolute;top:0;bottom:0;width:2px;background:var(--ink-soft);opacity:.6}.cv-oeil.orange .cv-jauge i{background:#e09a2c}.cv-oeil.rouge .cv-jauge i{background:var(--mauvais)}.cv-oeil.rouge{box-shadow:0 0 0 2px color-mix(in srgb,var(--mauvais) 45%,transparent)}
-.cv-obj .t span{white-space:normal}.cv-obj .cv-etat{font-size:.72rem;color:var(--ink-soft);font-style:italic}.cv-obj.interdit{background:color-mix(in srgb,var(--mauvais) 5%,transparent)}
+.cv-obj .btn:not([disabled]):not(.sec){color:var(--on-accent)}.cv-obj .btn span,.cv-slip .btn span{color:inherit}.cv-obj .t b{white-space:normal}.cv-ico{flex:none;width:48px;height:48px;object-fit:contain}.cv-g .carte{scroll-margin-top:70px}.cv-obj .t span{white-space:normal}.cv-obj .cv-etat{font-size:.72rem;color:var(--ink-soft);font-style:italic}.cv-obj.interdit{background:color-mix(in srgb,var(--mauvais) 5%,transparent)}
 .cv-tag{font-size:.62rem;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--mauvais);border:1px solid currentColor;border-radius:5px;padding:0 4px;vertical-align:2px}
 .cv-obj .btn.mini{flex:none;min-width:84px}.cv-obj .btn[disabled]{opacity:1;background:transparent;color:var(--ink-faint);border:1px dashed var(--line);box-shadow:none;filter:grayscale(1)}
 .cv-comp{border-top:1px solid var(--line);padding:6px 0}.cv-comp>summary{cursor:pointer;font-weight:700;padding:6px 0;list-style-position:inside}
@@ -513,6 +513,9 @@ table.cl tr.lien{cursor:pointer} table.cl tr.lien:hover td{background:var(--card
 .tj-carte .tj-h .th:first-child{left:0} .tj-carte .tj-h .th:nth-child(2){left:40px} .tj-carte .tj-h .th:nth-child(3){left:64px;min-width:120px}
 /* v102 : statistiques de la saison (Classements › Stats équipes / Stats joueurs) */
 .st-vues{margin-top:8px}
+.seg.mini.m-cont{margin:0 0 8px}.m-cont button{flex:1 1 auto}
+.m-jauge{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:8px}.m-jauge i{display:block;height:100%;border-radius:99px;background:var(--or)}
+.m-sais{border-top:1px solid var(--line);padding:4px 0}.m-sais summary{cursor:pointer;min-height:36px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .st-zone > .chips{margin:10px 0 6px}
 .st-regul{display:flex;gap:8px;align-items:center;margin:2px 2px 8px;color:var(--ink-soft)}
 .st-regul input{width:18px;height:18px;flex:none}
@@ -659,6 +662,7 @@ img.visage{display:block;filter:drop-shadow(0 1px 2px rgba(0,0,0,.25))}
 .bdg.est{opacity:.8;outline:1px dashed currentColor;outline-offset:-1px}
 .bdg:empty{width:9px;height:9px;padding:0;margin-right:4px;vertical-align:0}
 .bdg.or{background:linear-gradient(135deg,#f6d77a,#c9971d)}.bdg.argent{background:linear-gradient(135deg,#eef0f3,#a9b0ba)}.bdg.bronze{background:linear-gradient(135deg,#e7b48a,#a8673a);color:#fff}
+.syn-p{display:inline-block;margin:2px 4px 0 0;padding:0 7px;border-radius:9px;font-size:.78rem;font-weight:600;white-space:nowrap;color:var(--ink);background:color-mix(in srgb,var(--or,#c9971d) 24%,transparent)}.syn .duo{color:var(--ink);font-weight:600}
 .syn .syn-i{width:22px;text-align:center;font-size:1rem;color:var(--or,#c9971d)}.syn.presque .syn-i{color:var(--ink-soft)}.syn.anti .syn-i{color:var(--mauvais,#c0392b)}
 .fitb{font-size:.66rem;font-weight:600;padding:1px 6px;border-radius:999px;margin-left:4px;vertical-align:1px}
 .fitb.bon{background:color-mix(in srgb, var(--bon) 15%, transparent);color:var(--bon)}.fitb.moyen{background:color-mix(in srgb, var(--moyen) 18%, transparent);color:var(--moyen)}.fitb.faible{background:color-mix(in srgb, var(--mauvais) 14%, transparent);color:var(--mauvais)}
@@ -723,6 +727,7 @@ html.desk .jeton b.eti{max-width:120px;font-size:.72rem;gap:4px}
 /* v99 : images illustrées (visages, emblèmes, icônes du menu, maillots) */
 img.av{object-fit:cover;border-radius:50%;background:#efe9dc;display:inline-block}
 img.av.mini{width:30px;height:30px}
+.av-loin{flex:none;display:block}.av-loin .av{width:60px;height:60px}
 img.av.av-mir{transform:scaleX(-1)}
 img.emb{object-fit:contain;background:none}
 .mg-i img{width:22px;height:22px;display:block;margin:auto;object-fit:contain}
@@ -1377,27 +1382,31 @@ html.desk .er{cursor:grab}
 <nav class="qm-nav" id="nav" hidden aria-label="Menus du jeu"><div class="in"></div></nav>
 <input type="file" id="fichier" accept=".json,application/json" hidden>
 <script src="synchro.js?v=848eea30"></script>
-<script src="qm27-donnees.js?v=a08ae246"></script>
-<script src="qm27.js?v=ff262721"></script>
-<script src="qm27-club.js?v=0e125546"></script>
-<script src="qm27-carriere.js?v=35f08871"></script>
-<script src="qm27-domaine.js?v=60597a0d"></script>
+<script src="qm27-donnees.js?v=5cac7f7a"></script>
+<script src="qm27-monde.js?v=a9b92500"></script>
+<script src="qm27-noms-monde.js?v=7fba8c3a"></script>
+<script src="qm27.js?v=ba95b94b"></script>
+<script src="qm27-club.js?v=518c1743"></script>
+<script src="qm27-carriere.js?v=825a377b"></script>
+<script src="qm27-domaine.js?v=6526b131"></script>
 <script src="qm27-vestiaire.js?v=2df82019"></script>
 <script src="qm27-presse.js?v=ca92189d"></script>
 <script src="qm27-tactique.js?v=82a3b71f"></script>
-<script src="qm27-bureau.js?v=80fc8277"></script>
+<script src="qm27-bureau.js?v=e3ab8d1d"></script>
 <script src="qm27-prix.js?v=aa5e2f34"></script>
-<script src="qm27-europe.js?v=d5461710"></script>
-<script src="qm27-nations.js?v=0c2a6324"></script>
-<script src="qm27-caves.js?v=8fd682b8"></script>
-<script src="qm27-visuel.js?v=475e9f0c"></script>
-<script src="qm27-ui.js?v=247d20f6"></script>
-<script src="qm27-fiche.js?v=f53c5a7b"></script>
-<script src="qm27-lieux.js?v=a835c270"></script>
-<script src="qm27-direct.js?v=2b32fd29"></script>
-<script src="qm27-ecrans.js?v=d85fc7df"></script>
-<script src="qm27-caves-ui.js?v=71e7335a"></script>
-<script src="qm27-stats.js?v=d7377b86"></script>
+<script src="qm27-europe.js?v=7176063b"></script>
+<script src="qm27-nations.js?v=32ea3ecd"></script>
+<script src="qm27-caves.js?v=4140e2a4"></script>
+<script src="qm27-mondial.js?v=81cc52d0"></script>
+<script src="qm27-visuel.js?v=c1f02359"></script>
+<script src="qm27-ui.js?v=9ab818ec"></script>
+<script src="qm27-fiche.js?v=74ec353e"></script>
+<script src="qm27-lieux.js?v=8c8dcedd"></script>
+<script src="qm27-direct.js?v=b9fa9928"></script>
+<script src="qm27-ecrans.js?v=03224a7a"></script>
+<script src="qm27-caves-ui.js?v=147273f2"></script>
+<script src="qm27-stats.js?v=0b352ca3"></script>
+<script src="qm27-monde-ui.js?v=ab6990d2"></script>
 <script src="commun.js?v=fc411b5f"></script>
 </body>
 </html>
