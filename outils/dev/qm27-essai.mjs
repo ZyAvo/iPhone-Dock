@@ -1,5 +1,6 @@
-// mon-ecran-version: 2aaca0b5
+// mon-ecran-version: babf0343
 // QM27 : vérifie l'équilibrage du moteur. Usage : node outils/dev/qm27-essai.mjs [nb de matchs] [nb de saisons]
+// Référence d'un lot (v199) : 400 1 (environ 10 s). Avec 40 matchs, la moyenne de buts sort parfois de la cible par hasard.
 // Joue des matchs et des saisons complètes sans affichage, puis compare les moyennes aux cibles du GDD
 // (buts par équipe, durée, part des matchs décidés par le vif d'or, blessures, avantage du terrain).
 import { readFileSync } from 'node:fs';

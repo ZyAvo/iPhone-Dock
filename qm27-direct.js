@@ -1,4 +1,4 @@
-// mon-ecran-version: b9fa9928
+// mon-ecran-version: e185458c
 /* QM27 (v86, v89, v164) — le match en direct : terrain vu du dessus, radio, adjoint, temps forts, sons, temps mort, fin du match.
    Chargé après qm27-ui.js, dont il reçoit la boîte à outils (window.QMU) ; ses fonctions sont publiées dans window.QMF (v164 : découpage de qm27-ui.js). */
 (() => {
@@ -27,7 +27,7 @@ function vueMatch(){
     <div class="mini"><span class="vifb ${vifEtat}" id="vifb"><i></i>${vifTxt}</span><span>${D.METEOS[QU.X.meteo].ico} ${D.METEOS[QU.X.meteo].nom}</span></div>
     ${!avant && !fini ? `<div class="ctrl">
       <button data-act="lecture" aria-label="${L.pause ? 'Reprendre' : 'Pause'}">${L.pause ? '▶︎' : '❚❚'}</button>
-      ${[0.5, 1, 2, 4].map(v => `<button data-act="vitesse" data-v="${v}" class="${REG.vitesse === v ? 'on' : ''}" aria-label="Vitesse ${String(v).replace('.', ',')}">×${String(v).replace('.', ',')}</button>`).join('')}
+      ${[1, 2, 4, 8].map(v => `<button data-act="vitesse" data-v="${v}" class="${REG.vitesse === v ? 'on' : ''}" aria-label="Vitesse ${String(v).replace('.', ',')}">×${String(v).replace('.', ',')}</button>`).join('')}
       <button data-act="tempsMort" aria-label="Temps mort, ${QU.X.tm[moi]} restant${QU.X.tm[moi] > 1 ? 's' : ''}" ${QU.X.tm[moi] <= 0 ? 'disabled style="opacity:.4"' : ''}>TM ${QU.X.tm[moi]}</button>
       <button data-act="son" aria-label="${REG.son ? 'Couper le son' : 'Activer le son'}" aria-pressed="${!!REG.son}">${REG.son ? '🔊' : '🔈'}</button>
       <button data-act="direct" aria-label="Aller à la fin du match">Fin ⏭</button>
@@ -35,12 +35,12 @@ function vueMatch(){
   </div>
   ${avant ? avantMatchHTML() : ''}
   ${fini ? apresMatchHTML() : ''}
-  ${!avant ? `<div class="cols live-cols"><div>${!fini && REG.synthese !== false ? `<div class="carte synth"><h2>Vue du dessus <button data-act="synthese" aria-label="Masquer la vue du dessus">Masquer</button></h2>${terrainLive()}<p class="stl" id="stl">${statsLive()}</p></div>` : !fini ? '<button class="btn sec plein" data-act="synthese" style="margin-bottom:12px">Afficher la vue du dessus</button>' : ''}
+  ${!avant ? `<div class="cols live-cols"><div>${!fini && REG.synthese !== false ? `<div class="carte synth"><h2>Vue du dessus <button data-act="synthese" aria-label="Masquer la vue du dessus">Masquer</button></h2>${terrainLive()}<div class="doml" role="img" aria-label="Domination"><i id="doml"></i></div><div class="crsl" id="crsl" hidden><span>Course au vif d'or</span><i><b></b></i></div><p class="actl" id="actl">${(U.live && U.live.dit) || ''}</p><div class="effl" id="effl"></div><p class="stl" id="stl">${statsLive()}</p></div>` : !fini ? '<button class="btn sec plein" data-act="synthese" style="margin-bottom:12px">Afficher la vue du dessus</button>' : ''}
     ${!fini ? '<div class="carte adj" id="adj" hidden></div>' : ''}
     <div class="carte stm"><h2>Statistiques ${fini ? '' : '<span class="mut petit">en direct</span>'}</h2><div class="seg mini" role="tablist">${[['eq', 'Équipes'], ['moi', 'Mes joueurs'], ['adv', 'Adversaires']].map(([k, n]) => `<button role="tab" data-act="ongletStats" data-o="${k}" class="${(U.ongStats || 'eq') === k ? 'on' : ''}" aria-selected="${(U.ongStats || 'eq') === k}">${n}</button>`).join('')}</div><div id="stm">${statsMatchHTML()}</div></div></div>
     <div>${L.radio && L.radio.length ? `<div class="carte radio"><h2>Radio Sorcière FM <span class="mut petit">${fini ? 'scores à la fin de ton match' : 'les autres matchs'}</span></h2><div class="radio-g" id="radio">${radioHTML()}</div></div>` : ''}</div></div>
   <div class="carte"><h2>${fini ? 'Tout le match' : 'En direct'} ${!fini ? '<span class="badge" id="enjeu"></span>' : ''}</h2><div class="fil" id="fil">${(fini ? QU.X.ev : QU.X.ev.filter(montrer)).slice().reverse().map(evHTML).join('')}</div></div>` : ''}`;
-  if (!avant && !fini){ majTerrain([]); majAdjoint(); majEnjeu(); }
+  if (!avant && !fini){ majTerrain(300); majJauges(); majAdjoint(); majEnjeu(); }
 }
 const virg = x => (Math.round((x || 0) * 10) / 10).toFixed(1).replace('.', ',');
 /* ---------- v89 : le direct enrichi : vue du dessus, radio, adjoint, temps forts, sons ---------- */
@@ -66,32 +66,43 @@ function terrainLive(){
     <g id="lj-souafle" class="souafle" style="transform:translate(100px,56px)"><circle r="2.3"/></g>
     <g id="lj-vif" class="vifl" style="transform:translate(100px,56px);opacity:0"><path d="M-1.4 0l-3.4-1.8M1.4 0l3.4-1.8"/><circle r="1.9"/></g></svg>`;
 }
-function majTerrain(evs){
-  const svg = document.querySelector('.tl'); if (!svg || !QU.X) return;
-  if (QU.X.e.some(e => ['P', 'B', 'A', 'G'].some(p => e[p].some(id => !svg.querySelector('#lj-' + id))))){ svg.outerHTML = terrainLive(); return majTerrain(evs); }
-  const n = QU.X.pas, alea = s => { const x = Math.sin(n * 12.9898 + s * 78.233) * 43758.5453; return x - Math.floor(x) - 0.5; };
+/* v200 : le terrain suit l'action (U.live.a : équipe e, étape z, porteur por ; tir : où part le souafle). Les formations donnent les couloirs, l'étape fait avancer le bloc. */
+const etatLive = () => { const L = U.live, X = QU.X; return L.a || (L.a = {e:X.poss, z:0, por:X.e[X.poss].G[0] || X.e[X.poss].P[0], tir:null, vp:[100, 30], n:0}); };
+function majTerrain(duree){
+  const svg = document.querySelector('.tl'); if (!svg || !QU.X || !U.live) return;
+  const X = QU.X;
+  if (X.e.some(e => ['P', 'B', 'A', 'G'].some(p => e[p].some(id => !svg.querySelector('#lj-' + id))))){ svg.outerHTML = terrainLive(); return majTerrain(duree); }
+  const A = etatLive(), n = ++A.n, alea = s => { const x = Math.sin(n * 12.9898 + s * 78.233) * 43758.5453; return x - Math.floor(x) - 0.5; };
+  const d = Math.max(60, Math.min(900, duree || 300)); svg.style.setProperty('--dl', Math.round(d * 0.9) + 'ms'); svg.style.setProperty('--db', Math.round(d * 0.6) + 'ms');
   const P = {}, place = (id, k, u, v) => { const x = 8 + Math.max(0, Math.min(100, u)) * 1.84, y = 6 + Math.max(2, Math.min(98, v)); P[id] = [k ? 200 - x : x, y]; };
-  const vifVisible = QU.X.vif < 0 && QU.X.vifVu && !QU.X.vifCache, L = U.live;
-  if (vifVisible){ L.vp = L.vp || [100, 30]; L.vp = [Math.max(20, Math.min(180, L.vp[0] + alea(91) * 26)), Math.max(10, Math.min(102, L.vp[1] + alea(92) * 20))]; }
-  for (const k of [0, 1]){
-    const e = QU.X.e[k], T = QM.completerTactique({...e.tactique}), ph = QU.X.poss === k ? 'avec' : 'sans', F = FORM_LIVE[ph];
-    e.P.forEach((id, i) => { const [u, v] = F.P[ph === 'avec' ? T.avec : T.sans][i]; place(id, k, u + alea(i + k * 7) * 9, v + alea(i + 3 + k * 7) * 10); });
-    e.B.forEach((id, i) => { const [u, v] = F.B[ph === 'avec' ? T.batAvec : T.batSans][i]; place(id, k, u + alea(20 + i + k) * 12, v + alea(24 + i + k) * 14); });
-    e.G.forEach(id => place(id, k, F.G[0] + alea(30 + k) * 3, F.G[1] + alea(31 + k) * 16));
-    e.A.forEach(id => { if (vifVisible){ const [x, y] = L.vp, cur = (L.pa || {})[id] || [100, k ? 96 : 16]; P[id] = [cur[0] + (x - cur[0]) * 0.45 + alea(40 + k) * 6, cur[1] + (y - cur[1]) * 0.45 + alea(41 + k) * 6]; }
-      else place(id, k, 46 + alea(42 + k) * 30, k ? 92 + alea(43) * 6 : 10 + alea(44) * 6); });
-  }
-  L.pa = P;
+  const e = A.e, o = 1 - e, av = [-38, -14, 8][A.z] + alea(1) * 5, gard = X.e[e].G.includes(A.por), vu = X.vif < 0 && X.vifVu && !X.vifCache, crs = X.course && vu;
+  { const q = X.e[e], T = QM.completerTactique({...q.tactique}), F = FORM_LIVE.avec, f = F.P[T.avec] || F.P.triangle; let ub = 0;
+    q.P.forEach((id, i) => { const [u, v] = f[i % 3], m = id === A.por; const x = u + av + (m ? 4 : alea(i + 3) * 10); if (m) ub = x; place(id, e, x, v + alea(i + 6) * (m ? 8 : 14)); });
+    if (!ub) ub = gard ? 14 : 66 + av;
+    q.B.forEach((id, i) => { const [u, v] = (F.B[T.batAvec] || F.B.escorte)[i % 2]; place(id, e, u + av * 0.8 + alea(20 + i) * 12, v + alea(24 + i) * 14); });
+    q.G.forEach(id => place(id, e, gard ? 14 : 9, 50 + alea(30) * 10));
+    const d_ = X.e[o], Td = QM.completerTactique({...d_.tactique}), sd = QM.sansDe(Td), G = FORM_LIVE.sans, g = G.P[sd] || G.P.zone, ecart = {pressing:5, zone:13, repli:22}[sd] || 13, yb = (P[A.por] || [0, 56])[1] - 6;
+    d_.P.forEach((id, i) => { const [u, v] = g[i % 3], l = Math.max(13, Math.min(u + 24, 100 - ub - ecart)); place(id, o, l - Math.abs(v - 50) * 0.08 + alea(40 + i) * 6, i === 1 ? yb + alea(50) * 14 : v + (yb - 50) * 0.3 + alea(43 + i) * 12); });
+    d_.B.forEach((id, i) => { const [u, v] = (G.B[Td.batSans] || G.B.protection)[i % 2]; place(id, o, Math.min(u + 6, 96 - ub) + alea(60 + i) * 8, v + alea(63 + i) * 14); });
+    d_.G.forEach(id => place(id, o, 5, A.z === 2 ? 50 + (yb - 50) * 0.35 : 50 + alea(66) * 8)); }
+  if (vu){ const a = crs ? 44 : 24; A.vp = [Math.max(20, Math.min(180, A.vp[0] + alea(91) * a)), Math.max(12, Math.min(100, A.vp[1] + alea(92) * a * 0.75))]; }
+  for (const k of [0, 1]) X.e[k].A.forEach(id => { const cur = (A.pa || {})[id] || [100, k ? 96 : 16];
+    if (crs) P[id] = [A.vp[0] + (k ? 6 : -6) + alea(40 + k) * 4, A.vp[1] + (k ? 4 : -4)]; else if (vu) P[id] = [cur[0] + (A.vp[0] - cur[0]) * 0.35 + alea(40 + k) * 6, cur[1] + (A.vp[1] - cur[1]) * 0.35 + alea(41 + k) * 6];
+    else place(id, k, 46 + alea(42 + k) * 30, k ? 92 + alea(43) * 6 : 10 + alea(44) * 6); });
+  A.pa = P;
   for (const [id, [x, y]] of Object.entries(P)){ const g = svg.querySelector('#lj-' + id); if (g) g.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; }
-  for (const id of (QU.X.exclus || []).flat()){ const g = svg.querySelector('#lj-' + id); if (g) g.style.display = 'none'; }   // v158 : exclu
-  const but = evs.find(ev => ev.but), ball = svg.querySelector('#lj-souafle');
-  if (ball){ let bx, by;
-    if (but){ bx = but.e === 0 ? 192 : 8; by = 56 + alea(50) * 18; }
-    else { const car = QU.X.e[QU.X.poss].P[(n >> 2) % QU.X.e[QU.X.poss].P.length]; [bx, by] = P[car] || [100, 56]; bx += QU.X.poss ? -3 : 3; by -= 3; }
-    ball.style.transform = `translate(${bx.toFixed(1)}px,${by.toFixed(1)}px)`; }
+  for (const id of (X.exclus || []).flat()){ const g = svg.querySelector('#lj-' + id); if (g) g.style.display = 'none'; }   // v158 : exclu
+  const ball = svg.querySelector('#lj-souafle'), [bx, by] = A.tir || (P[A.por] ? [P[A.por][0] + (e ? -4 : 4), P[A.por][1] - 3] : [100, 56]);
+  if (ball) ball.style.transform = `translate(${bx.toFixed(1)}px,${by.toFixed(1)}px)`;
   const vif = svg.querySelector('#lj-vif');
-  if (vif){ if (QU.X.vif >= 0){ const sid = QU.X.e[QU.X.vif].A[0], p = P[sid] || [100, 56]; vif.style.opacity = 1; vif.style.transform = `translate(${p[0]}px,${p[1] - 4}px)`; }
-    else if (vifVisible){ vif.style.opacity = 1; vif.style.transform = `translate(${L.vp[0].toFixed(1)}px,${L.vp[1].toFixed(1)}px)`; } else vif.style.opacity = 0; }
+  if (vif){ const p = X.vif >= 0 && !(U.live.q || []).length ? (P[X.e[X.vif].A[0]] || [100, 56]) : vu ? A.vp : null; vif.style.opacity = p ? 1 : 0; if (p) vif.style.transform = `translate(${p[0].toFixed(1)}px,${p[1].toFixed(1)}px)`; }
+}
+/* v200 : jauges sous le terrain : domination (les dernières actions) et course au vif d'or ; consignes du moment en cours */
+function majJauges(){
+  const L = U.live, X = QU.X; if (!L || !X) return; const [c0, c1] = couleursLive(), d = $('#doml'), c = $('#crsl'), e = $('#effl');
+  if (d){ d.parentElement.style.background = c1[0]; d.style.background = c0[0]; d.style.width = (50 + 45 * Math.tanh((L.dom || 0) / 7)).toFixed(0) + '%'; }
+  if (c){ const on = !!(X.course && X.vif < 0); c.hidden = !on; if (on){ const b = c.querySelector('b'); b.parentElement.style.background = c1[0]; b.style.background = c0[0]; b.style.width = Math.round((X.course.part ?? 0.5) * 100) + '%'; } }
+  if (e){ const t = L.t ?? X.t; L.eff = (L.eff || []).filter(a => a.fin > t); e.innerHTML = L.eff.map(a => `<span>${esc(a.n)} · ${Math.max(1, Math.ceil((a.fin - t) / 60))} min</span>`).join(''); }
 }
 /* v97 : statistiques du match (équipes, nos joueurs avec leur physique, joueurs adverses), mises à jour en direct */
 const ORD_P = {P:0, B:1, A:2, G:3};
@@ -117,7 +128,7 @@ function statsMatchHTML(){
   const k = o === 'moi' ? moi : adv, e = QU.X.e[k], tit = QM.titulaires(e), banc = e.banc || [];
   const poste = id => ['P', 'B', 'A', 'G'].find(p => e[p].includes(id));
   const bl = new Set(QU.X.bless.filter(b => b.eq === k).map(b => b.id));
-  const jeu = (id, p) => { const q = QU.X.perf[id] || {}; return p === 'P' ? `${q.b || 0} but${(q.b || 0) > 1 ? 's' : ''} / ${q.t || 0} tir${(q.t || 0) > 1 ? 's' : ''}` : p === 'B' ? `${q.cog || 0} cognard${(q.cog || 0) > 1 ? 's' : ''}` : p === 'G' ? `${q.arr || 0} arrêt${(q.arr || 0) > 1 ? 's' : ''} · ${q.enc || 0} enc.` : (q.vif ? 'vif d\'or !' : QU.X.sonne[k] > 0 ? 'sonné' : '—'); };
+  const jeu = (id, p) => { const q = QU.X.perf[id] || {}; return p === 'P' ? `${q.b || 0} but${(q.b || 0) > 1 ? 's' : ''} / ${q.t || 0} tir${(q.t || 0) > 1 ? 's' : ''}${q.pd ? ` · ${q.pd} passe${q.pd > 1 ? 's' : ''} déc.` : ''}` : p === 'B' ? `${q.cog || 0} cognard${(q.cog || 0) > 1 ? 's' : ''}` : p === 'G' ? `${q.arr || 0} arrêt${(q.arr || 0) > 1 ? 's' : ''} · ${q.enc || 0} enc.` : (q.vif ? 'vif d\'or !' : QU.X.sonne[k] > 0 ? 'sonné' : '—'); };
   const ligne = (id, p, surBanc) => { const j = QU.M.joueurs[id]; if (!j) return ''; const q = QU.X.perf[id] || {}, fat = Math.round(QU.X.fat[id] || 0), rend = Math.round(QM.rendement(QU.X, k, id) * 100);
     const det = o === 'moi' ? `${!surBanc ? `rendement ${rend} % · ` : ''}moral ${j.moral} · forme ${virg(j.forme)} · charge ${Math.round(j.charge || 0)}${q.f ? ` · ${q.f} faute${q.f > 1 ? 's' : ''}` : ''}` : `${!surBanc ? `rendement ${rend} %` : 'remplaçant'}${q.f ? ` · ${q.f} faute${q.f > 1 ? 's' : ''}` : ''}`;
     return `<div class="stm-j${bl.has(id) ? ' bless' : ''}">${posteB(p)}<div class="t"><b>${esc(court(j))}${bl.has(id) ? ' <span class="badge" style="color:var(--mauvais)">blessé</span>' : ''}${(QU.X.cartons || []).filter(c => c.id === id).map(c => `<span class="crt-m ${c.c === 'j' ? 'j' : 'r'}" title="${c.c === 'j' ? 'Carton jaune' : c.c === 'j2' ? 'Second jaune, exclu' : 'Carton rouge'} (${Math.floor(c.t / 60)}e)"></span>`).join('')}${QU.X.exclus && QU.X.exclus[k].includes(id) ? ' <span class="badge" style="color:var(--mauvais)">exclu</span>' : ''}</b><span>${det}</span></div>
@@ -232,57 +243,117 @@ function apresMatchHTML(){
   return `<div class="carte" style="border-color:${r > 0 ? 'var(--bon)' : r < 0 ? 'var(--mauvais)' : 'var(--line)'}"><h2>${titre}</h2>
     <p style="margin:0 0 4px">Vif d'or attrapé par <b>${esc(vifNom)}</b> (${esc(QU.X.e[QU.X.vif].nom)}) à la ${Math.round(QU.X.t / 60)}e minute.</p>
     ${homme ? `<p class="sous" style="margin:0 0 10px">Homme du match : ${esc(nomJ(QU.M.joueurs[homme[0]]))} (${homme[1]})</p>` : ''}
-    <div class="stat">${[['buts', 'Buts'], ['xb', 'Buts attendus'], ['tirs', 'Tirs'], ['arrets', 'Arrêts'], ['cog', 'Cognards réussis'], ['fautes', 'Fautes'], ['cj', 'Cartons jaunes'], ['cr', 'Exclusions'], ['pen', 'Penalties obtenus']].map(([k, n]) => `<span>${k === 'xb' ? virg(S[0].xb) : S[0][k] || 0}</span><span>${n}</span><span>${k === 'xb' ? virg(S[1].xb) : S[1][k] || 0}</span>`).join('')}</div>
+    <div class="stat">${[['buts', 'Buts'], ['xb', 'Buts attendus'], ['tirs', 'Tirs'], ['arrets', 'Arrêts'], ['cog', 'Cognards réussis'], ['fautes', 'Fautes'], ['cj', 'Cartons jaunes'], ['cr', 'Exclusions'], ['pen', 'Penalties obtenus']].map(([k, n]) => `<span>${k === 'xb' ? virg(S[0].xb) : S[0][k] || 0}</span><span>${n}</span><span>${k === 'xb' ? virg(S[1].xb) : S[1][k] || 0}</span>`).join('')}${QU.X.occ ? OCC.map((n, i) => `<span>${QU.X.occ[0][3 + i]} / ${QU.X.occ[0][i]}</span><span>${['Buts de loin', 'Tirs posés', 'Seul face au gardien'][i]}</span><span>${QU.X.occ[1][3 + i]} / ${QU.X.occ[1][i]}</span>`).join('') + `<span>${S[0].bc || 0}</span><span>Buts en contre</span><span>${S[1].bc || 0}</span>` : ''}</div>
     ${duosHTML(moi)}
     <button class="btn plein" style="margin-top:14px" data-act="finMatch">Continuer</button></div>
   ${analyseHTML()}
   ${presseHTML()}
   <div class="carte"><h2>Notes de ton équipe</h2><div class="liste">${notes.map(([id, n]) => { const j = QU.M.joueurs[id], p = QU.X.perf[id];
-    return `<div class="el">${posteB(j.poste)}<div class="t"><b>${esc(nomJ(j))}</b><span>${[p.b ? p.b + ' but' + (p.b > 1 ? 's' : '') : '', p.arr ? p.arr + ' arrêt' + (p.arr > 1 ? 's' : '') : '', p.cog ? p.cog + ' cognard' + (p.cog > 1 ? 's' : '') : '', p.vif ? 'vif d\'or' : ''].filter(Boolean).join(' · ') || '—'}</span></div><span class="note ${n >= 7 ? 'n4' : n >= 6 ? 'n3' : n >= 5 ? 'n2' : 'n1'}">${n.toFixed(1)}</span></div>`; }).join('')}</div></div>`;
+    return `<div class="el">${posteB(j.poste)}<div class="t"><b>${esc(nomJ(j))}</b><span>${[p.b ? p.b + ' but' + (p.b > 1 ? 's' : '') : '', p.pd ? p.pd + ' passe' + (p.pd > 1 ? 's' : '') + ' décisive' + (p.pd > 1 ? 's' : '') : '', p.arr ? p.arr + ' arrêt' + (p.arr > 1 ? 's' : '') : '', p.cog ? p.cog + ' cognard' + (p.cog > 1 ? 's' : '') : '', p.vif ? 'vif d\'or' : ''].filter(Boolean).join(' · ') || '—'}</span></div><span class="note ${n >= 7 ? 'n4' : n >= 6 ? 'n3' : n >= 5 ? 'n2' : 'n1'}">${n.toFixed(1)}</span></div>`; }).join('')}</div></div>`;
 }
 /* direct */
-function demarrerDirect(){ U.live = {parti:true, pause:false, timer:null, radio:preparerRadio()}; rendre(); Son.demarrer(); Son.sifflet(true); boucle(); }
+/* v200 : le direct joue les actions une par une. QM.pas calcule 15 s de jeu et remplit X.fil (journal dans l'ordre : actions et événements) ; la file U.live.q se vide ensuite à l'écran,
+   chaque action ayant sa durée (une passe est brève, une occasion respire). À la vitesse ×8, un pas entier s'affiche d'un coup. */
+const MOMENTS = {
+  serie:['Trois buts encaissés de suite', 'Le match t\'échappe. Comment réagir ?', ['Casser le rythme', 'Moins d\'attaques des deux côtés pendant 5 minutes', 300], ['Répondre tout de suite', 'Plus de tirs, mais plus exposé pendant 5 minutes', 300]],
+  course:['Course au vif d\'or !', 'Les deux attrapeurs plongent.', ['Couvrir l\'attrapeur', 'Plus de chances sur le vif d\'or, anneaux moins gardés', 180], ['Profiter de l\'espace', 'Plus de réussite au tir, attrapeur livré à lui-même', 180]],
+  feu:['{j} est en feu', 'Quatre buts en huit minutes.', ['Tout pour lui', 'Ce joueur prend presque tous les tirs, puis la défense s\'adapte', 240], ['S\'en servir de leurre', 'La défense le surveille, les autres tirent mieux', 300]],
+  sup:['L\'adversaire joue à un de moins', 'Un carton rouge change le match.', ['Pousser maintenant', 'Gros effort de 4 minutes, plus fragile ensuite', 240], ['Le faire courir', 'Petit avantage pendant 10 minutes', 600]],
+  ecart:['L\'écart se creuse', 'Il faut choisir la suite du match.', ['Geler le match', 'Beaucoup moins d\'attaques pendant 10 minutes', 600], ['Tout ouvrir', 'Plus de tirs et de réussite, plus exposé pendant 10 minutes', 600]],
+};
+const OCC = ['de loin', 'sur un tir posé', 'seul face au gardien'];
+const ptEq = k => `<i class="pte" style="background:${couleursLive()[k][0]}"></i>`;
+function demarrerDirect(){
+  U.live = {parti:true, pause:false, timer:null, radio:preparerRadio(), q:[], dom:0, eff:[], sc:QU.X.score.slice(), t:0};
+  if (QU.X.pol) QU.X.pol[QU.X.joueur] = REG.moments === 'adjoint' ? 'adjoint' : 'humain';
+  rendre(); scrollTo(0, 0); setTimeout(() => scrollTo(0, 0), 80); setTimeout(() => scrollTo({top:0, behavior:'smooth'}), 450); Son.demarrer(); Son.sifflet(true); boucle(); }
 function boucle(){
-  clearInterval(U.live && U.live.timer);
-  if (!U.live || U.live.pause || QU.X.fini) return;
-  U.live.timer = setInterval(tic, 1000 / (4 * REG.vitesse));
+  if (!U.live) return; clearTimeout(U.live.timer);
+  if (U.live.pause || (QU.X.fini && !(U.live.q || []).length)) return;
+  U.live.timer = setTimeout(tic, 40);
+}
+function preparerPas(){
+  const X = QU.X, L = U.live; X.fil = []; QM.pas(X); L.q = X.fil; X.fil = null;
+  if (!X.fini && X.pol && X.pol[X.joueur] === 'humain' && !L.mom){ const m = QM.detecterMoment(X, X.joueur); if (m) L.q.push({k:'choix', t:X.t, m}); }
+  L.q.push({k:'fin', t:X.t});
 }
 function tic(){
-  if (!QU.X || QU.X.fini){ clearInterval(U.live.timer); return; }
-  const evs = QM.pas(QU.X);
-  const fil = $('#fil');
-  if (fil) for (const ev of evs){ if (!montrer(ev)) continue; const h = evHTML(ev); if (h) fil.insertAdjacentHTML('afterbegin', h); }
-  for (const ev of evs){ if (ev.but) Son.clameur(ev.e === QU.X.joueur ? 1 : 0.45); if (ev.k === 'vif_apercu' && ev.vif === 'vu') Son.carillon(); if (/^penalty|^faute_grave|^carton|^second/.test(ev.k)) Son.sifflet(false); }
-  majTableau(); majTerrain(evs);
-  const st = $('#stl'); if (st) st.innerHTML = statsLive();
-  const sm = $('#stm'), now = Date.now(); if (sm && now - (U.live.stmT || 0) > 900){ U.live.stmT = now; sm.innerHTML = statsMatchHTML(); }
-  if (QU.X.pas % 4 === 0){ const rd = $('#radio'); if (rd) rd.innerHTML = radioHTML(); majEnjeu(); }
-  if (QU.X.pas % 12 === 0) majAdjoint();
-  if (QU.X.fini){ clearInterval(U.live.timer); Son.sifflet(true); Son.clameur(QU.X.vif === QU.X.joueur ? 1 : 0.3); setTimeout(() => Son.arreter(), 2500); setTimeout(() => { rendre(); scrollTo({top:0, behavior:'smooth'}); }, 1100); return; }
-  const k = evs.find(ev => ev.cle && ((ev.k === 'blessure' && REG.pauses.blessure) || (ev.k === 'carton_rouge' || ev.k === 'second_jaune') && REG.pauses.faute_grave || (ev.k === 'vif_apercu' && ev.vif === 'vu' && REG.pauses.vif_apercu)));
-  if (k) pauseAuto(k);
+  const L = U.live, X = QU.X; if (!X || !L || L.pause) return;
+  if (!(L.q || []).length){ if (X.fini) return finDirect(); preparerPas(); }
+  const vite = REG.vitesse >= 8; let f = 0;
+  do f = Math.max(f, jouerAction(L.q.shift())); while (L.q.length && !L.pause && (vite || !f));
+  const d = Math.max(50, 760 * Math.max(f, 0.15) * (X.course ? 1.25 : 1) * (vite ? 1.5 : 1) / REG.vitesse);
+  majTerrain(d); majJauges(); majTableau();
+  const ac = $('#actl'); if (ac && ac.dataset.t !== L.dit){ ac.dataset.t = L.dit; ac.innerHTML = L.dit || ''; }
+  if (!L.q.length){
+    const st = $('#stl'); if (st) st.innerHTML = statsLive();
+    const sm = $('#stm'), now = Date.now(); if (sm && now - (L.stmT || 0) > 900){ L.stmT = now; sm.innerHTML = statsMatchHTML(); }
+    if (X.pas % 4 === 0){ const rd = $('#radio'); if (rd) rd.innerHTML = radioHTML(); majEnjeu(); }
+    if (X.pas % 12 === 0) majAdjoint();
+  }
+  if (!L.pause) L.timer = setTimeout(tic, d);
+}
+function finDirect(){ clearTimeout(U.live.timer); clearTimeout(U.live.momT); const p = document.querySelector('.pause'); if (p) p.remove(); Son.sifflet(true); Son.clameur(QU.X.vif === QU.X.joueur ? 1 : 0.3); setTimeout(() => Son.arreter(), 2500); setTimeout(() => { rendre(); scrollTo({top:0, behavior:'smooth'}); }, 700); }
+/* joue une entrée du journal ; renvoie sa durée relative (0 : immédiate) */
+function jouerAction(v){
+  const L = U.live, X = QU.X, A = etatLive(), s = v.e === 0 ? 1 : -1, N = id => { const j = QU.M.joueurs[id]; return j ? esc(court(j)) : ''; }, J = N(v.j), K = N(v.j2);
+  L.t = v.t; if (v.k !== 'ev') A.tir = null;
+  if (v.k === 'ev'){ const ev = v.ev; L.sc = ev.sc.slice(); if (ev.fin) L.sc = X.score.slice();
+    const fil = $('#fil'); if (fil && montrer(ev)){ const h = evHTML(ev); if (h) fil.insertAdjacentHTML('afterbegin', h); }
+    if (ev.but) Son.clameur(ev.e === X.joueur ? 1 : 0.45); if (ev.k === 'vif_apercu' && ev.vif === 'vu') Son.carillon(); if (/^penalty|^faute_grave|^carton|^second/.test(ev.k)) Son.sifflet(false);
+    if (ev.cle && ((ev.k === 'blessure' && REG.pauses.blessure) || (ev.k === 'carton_rouge' || ev.k === 'second_jaune') && REG.pauses.faute_grave || (ev.k === 'vif_apercu' && ev.vif === 'vu' && REG.pauses.vif_apercu))) pauseAuto(ev);
+    if (ev.k === 'fin_perdu' || ev.k === 'vif_attrape' || ev.cle || /^(penalty|carton|plan_)/.test(ev.k)){ L.dit = `<b>${esc(ev.txt || '')}</b>`; return ev.fin ? 2.2 : 1.3; }
+    return 0; }
+  L.dom = (L.dom || 0) * 0.96;
+  if (v.k === 'debut'){ A.e = v.e; A.z = v.z; A.por = v.j; if (v.ct && v.z){ L.dom += s; L.dit = `${ptEq(v.e)}<b>Contre rapide</b> : ${J} part dans l'espace`; return 0.8; } L.dit = `${ptEq(v.e)}${J} relance`; return 0.4; }
+  if (v.k === 'passe'){ A.e = v.e; A.z = v.z; A.por = v.j2; L.dit = `${ptEq(v.e)}${J} passe à ${K}`; return 0.45; }
+  if (v.k === 'avance'){ A.e = v.e; A.z = v.z; A.por = v.j2 || v.j; L.dom += s * 0.5; L.dit = `${ptEq(v.e)}${J} élimine ${N(v.d)}${K ? ` et sert ${K}` : ''}${v.z === 2 ? ' : <b>occasion !</b>' : ''}`; return v.z === 2 ? 0.9 : 0.6; }
+  if (v.k === 'perte'){ A.e = 1 - v.e; A.z = 2 - v.z; A.por = v.j2; L.dit = `${ptEq(1 - v.e)}${K} récupère le souafle devant ${J}`; return 0.6; }
+  if (v.k === 'but'){ A.e = v.e; A.z = 2; A.por = v.j; A.tir = [v.e ? 8 : 192, 56 + [-12, 0, 12][X.pas % 3]]; L.dom += s * 3; L.dit = `<b>${ptEq(v.e)}But de ${J}, ${OCC[v.oc]}${K ? `, passe de ${K}` : ''}</b>`; return 1.7; }
+  if (v.k === 'arret' || v.k === 'rate'){ A.e = v.e; A.z = 2; A.por = v.j; A.tir = v.k === 'arret' ? [v.e ? 13 : 187, 56] : [v.e ? 4 : 196, X.pas % 2 ? 28 : 86]; L.dom += s * 1.5; L.dit = v.k === 'arret' ? `${ptEq(1 - v.e)}Arrêt de ${N(v.g)} devant ${J}, ${OCC[v.oc]}` : `${ptEq(v.e)}${J} manque les anneaux, ${OCC[v.oc]}`; return 1.05; }
+  if (v.k === 'cognard'){ L.dit = `${ptEq(v.e)}Cognard de ${J} sur ${K}${v.z === 2 ? ' en pleine attaque !' : ''}`; return 0.8; }
+  if (v.k === 'choix'){ proposerMoment(v.m); return 0.1; }
+  return 0.15;
+}
+/* v200 : moments à jouer. Réglage REG.moments : « pause » (par défaut : le match attend), « bandeau » (le match continue, l'adjoint décide après 8 s), « adjoint » (jamais de question) */
+function proposerMoment(m){
+  const L = U.live, X = QU.X, T = MOMENTS[m.id]; if (!T || X.fini) return; const bandeau = REG.moments === 'bandeau'; L.mom = m;
+  const old = document.querySelector('.pause'); if (old) old.remove();
+  if (!bandeau){ L.pause = true; clearTimeout(L.timer); rendreCtrl(); } else L.momT = setTimeout(() => decider(null), 8000);
+  const g = m.g > 0 ? `Tu mènes de ${m.g * 10} points.` : m.g < 0 ? `Tu es mené de ${-m.g * 10} points.` : 'Égalité.';
+  const d = document.createElement('div'); d.className = 'pause moment'; d.setAttribute('role', bandeau ? 'status' : 'alertdialog'); d.setAttribute('aria-label', 'Moment à jouer');
+  d.innerHTML = `<p>${esc(T[0].replace('{j}', m.j && QU.M.joueurs[m.j] ? court(QU.M.joueurs[m.j]) : 'Ton joueur'))}</p><p class="mom-s">${esc(T[1])} ${g}</p>${['A', 'B'].map((c, i) => `<button class="btn sec plein" data-act="moment" data-c="${c}"><b>${esc(T[2 + i][0])}</b><span>${esc(T[2 + i][1])}</span></button>`).join('')}${bandeau ? '<i class="mom-t"></i>' : ''}`;
+  document.body.appendChild(d);
+}
+/* c : « A », « B », ou null si l'adjoint tranche */
+function decider(c){
+  const L = U.live, X = QU.X, m = L && L.mom; if (!m) return; clearTimeout(L.momT); L.mom = null; const d = document.querySelector('.pause.moment'); if (d) d.remove();
+  if (!X.fini){ const k = c || QM.bonChoix(X, X.joueur, m), T = MOMENTS[m.id][k === 'A' ? 2 : 3]; QM.choisirMoment(X, X.joueur, m, k); (L.eff = L.eff || []).push({n:T[0], fin:X.t + T[2]});
+    const ev = X.ev[X.ev.length - 1], fil = $('#fil'); if (fil && ev && ev.mom) fil.insertAdjacentHTML('afterbegin', evHTML(ev)); majJauges(); }
+  if (REG.moments !== 'bandeau' && L.pause){ L.pause = false; rendreCtrl(); boucle(); }
 }
 function majTableau(){
   const sc = $('#sc'), mm = $('#mm'), vb = $('#vifb');
-  if (sc) sc.textContent = `${QU.X.score[0]} – ${QU.X.score[1]}`;
-  if (mm) mm.textContent = String(Math.floor(QU.X.t / 60)).padStart(2, '0') + ':' + String(QU.X.t % 60).padStart(2, '0');
+  if (sc) { const S_ = (U.live && U.live.sc) || QU.X.score; sc.textContent = `${S_[0]} – ${S_[1]}`; }
+  if (mm){ const t = (U.live && U.live.t) ?? QU.X.t; mm.textContent = String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); }
   if (vb){ const etat = QU.X.vif >= 0 ? 'pris' : (QU.X.vifVu && !QU.X.vifCache) ? 'vu' : ''; vb.className = 'vifb ' + etat;
     vb.innerHTML = `<i></i>${QU.X.vif >= 0 ? 'Vif d\'or attrapé' : !QU.X.vifVu ? 'Vif d\'or pas encore vu' : QU.X.vifCache ? 'Vif d\'or caché' : 'Vif d\'or en vue !'}`; }
 }
 function pauseAuto(ev){
-  U.live.pause = true; clearInterval(U.live.timer);
+  U.live.pause = true; clearTimeout(U.live.timer);
   const old = document.querySelector('.pause'); if (old) old.remove();
   const d = document.createElement('div'); d.className = 'pause'; d.setAttribute('role', 'alertdialog');
   d.innerHTML = `<p>⏸ ${esc(ev.txt)}</p><div class="btns"><button class="btn" data-act="reprendre">Reprendre</button>${QU.X.tm[QU.X.joueur] > 0 ? '<button class="btn sec" data-act="tempsMort">Temps mort</button>' : ''}</div>`;
   document.body.appendChild(d); rendreCtrl();
 }
 function rendreCtrl(){ const b = document.querySelector('.ctrl [data-act="lecture"]'); if (b){ b.textContent = U.live.pause ? '▶︎' : '❚❚'; b.setAttribute('aria-label', U.live.pause ? 'Reprendre' : 'Pause'); } }
-function reprendre(){ const d = document.querySelector('.pause'); if (d) d.remove(); if (!U.live) return; U.live.pause = false; rendreCtrl(); boucle(); }
+function reprendre(){ if (U.live && U.live.mom && REG.moments !== 'bandeau') return decider(null); const d = document.querySelector('.pause'); if (d) d.remove(); if (!U.live) return; U.live.pause = false; rendreCtrl(); boucle(); }
 function ouvrirTempsMort(){
   const moi = QU.X.joueur;
+  if (U.live.mom) decider(null);
   if (!QM.tempsMort(QU.X, moi)) return;
   const d = document.querySelector('.pause'); if (d) d.remove();
-  U.live.pause = true; U.live.tm = true; clearInterval(U.live.timer);
+  U.live.pause = true; U.live.tm = true; clearTimeout(U.live.timer);
   const fil = $('#fil'); if (fil){ const ev = QU.X.ev[QU.X.ev.length - 1]; fil.insertAdjacentHTML('afterbegin', evHTML(ev)); }
   rendreTempsMort();
   const b = document.querySelector('.ctrl [data-act="tempsMort"]'); if (b){ b.textContent = `TM ${QU.X.tm[moi]}`; if (!QU.X.tm[moi]){ b.disabled = true; b.style.opacity = '.4'; } }
@@ -319,5 +390,5 @@ function finDuMatch(){
 }
 
 
-Object.assign(window.QMF = window.QMF || {}, {vueMatch, virg, FORM_LIVE, rgbDe, ecart, couleursLive, terrainLive, majTerrain, ORD_P, statsMatchHTML, statsLive, preparerRadio, radioHTML, conseils, majAdjoint, enjeu, montrer, majEnjeu, Son, evHTML, avantMatchHTML, analyseHTML, prevoirLive, apresMatchHTML, demarrerDirect, boucle, tic, majTableau, pauseAuto, rendreCtrl, reprendre, ouvrirTempsMort, rendreTempsMort, reprendreApresTM, finDuMatch});
+Object.assign(window.QMF = window.QMF || {}, {vueMatch, virg, FORM_LIVE, rgbDe, ecart, couleursLive, terrainLive, majTerrain, ORD_P, statsMatchHTML, statsLive, preparerRadio, radioHTML, conseils, majAdjoint, enjeu, montrer, majEnjeu, Son, evHTML, avantMatchHTML, analyseHTML, prevoirLive, apresMatchHTML, demarrerDirect, boucle, tic, MOMENTS, proposerMoment, decider, majJauges, majTableau, pauseAuto, rendreCtrl, reprendre, ouvrirTempsMort, rendreTempsMort, reprendreApresTM, finDuMatch});
 })();

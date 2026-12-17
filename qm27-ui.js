@@ -1,4 +1,4 @@
-// mon-ecran-version: 9ab818ec
+// mon-ecran-version: 59d0f8f6
 /* QM27 (v83, lot 2 : v84, lot 3 : v85) — écrans : démarrage et emplacements, accueil du club, effectif et fiche joueur, tactique, match en direct,
    calendrier, classements, sauvegardes, aide. Moteur : qm27.js (window.QM) ; données : qm27-donnees.js (window.QMD).
    Sauvegarde : IndexedDB (base « qm27 », une partie par emplacement), sinon localStorage ; résumé des emplacements dans localStorage. */
@@ -64,7 +64,9 @@ const Base = (() => {
 /* ---------- État ---------- */
 let M = null, EMP = null, X = null;
 const U = {vue:'accueil', filtre:'tous', tri:'poste', ligue:null, cal:'moi', etape:null, nom:'', ligueChoix:'bi', live:null};
-const REG = Object.assign({pauses:{blessure:true, faute_grave:true, vif_apercu:true}, vitesse:1}, LS.lire(K_REG, {}));
+const REG = Object.assign({pauses:{blessure:true, faute_grave:true, vif_apercu:true}, vitesse:2}, LS.lire(K_REG, {}));
+if (REG.vv !== 2){ REG.vv = 2; REG.vitesse = 2; }   // v200 : le direct se joue action par action, les vitesses ont changé (×1, ×2, ×4, ×8)
+if (!['pause', 'bandeau', 'adjoint'].includes(REG.moments)) REG.moments = 'pause';   // v200 : moments à jouer
 const regler = () => LS.ecrire(K_REG, REG);
 QM.langueNoms(REG.noms);   // v114 : noms des clubs et des ligues (langue du pays, anglais, français)
 
@@ -323,6 +325,13 @@ function ficheClubNeuf(id){
 }
 
 /* ---------- Accueil du club ---------- */
+/* v199 : accès direct aux Caves (accueil et Plus) : bourse du manager, et œil du ministère si l'option « Paris et pots-de-vin » est active */
+function resumeCaves(){
+  const K_ = window.QMK; if (!K_ || !M || !M.manager.club) return '';
+  const k = K_.etat(M), n = K_.niveauSoupcon(k.soupcon);
+  return `Ta bourse : ${eur(k.bourse)}${K_.triche(M) ? ` · <i class="cv-pastille ${n}"></i>${esc(K_.LIB_SOUPCON[n])}` : ''}`;
+}
+const icoCaves = () => `<img src="${V.IMAGES}caves/fortune.webp" width="30" height="30" alt="" decoding="async" style="object-fit:contain">`;
 function vueAccueil(){
   const S = QM.semaine(M), mg = M.manager, c = club(mg.club);
   let prochain = '';
@@ -375,6 +384,7 @@ function vueAccueil(){
   VUE.innerHTML = `${window.QMU && QMU.reunionCarte ? QMU.reunionCarte(M) : ''}${stade ? `<div class="stade-accueil">${stade}</div>` : ''}<div class="cols"><div>
     ${prochain}
     ${dernier ? `<div class="carte"><h2>Dernier match</h2><button class="el" data-act="voirDernier">${blason(dernier.dom, 'p', dernier.sixn)}<div class="t"><b>${esc(nomEq(dernier.dom, dernier.sixn))} ${dernier.score[0]}–${dernier.score[1]} ${esc(nomEq(dernier.ext, dernier.sixn))}</b><span>${dernier.resume}</span></div>${blason(dernier.ext, 'p', dernier.sixn)}</button></div>` : ''}
+    ${resumeCaves() ? `<div class="carte cv-acces"><button class="el" data-act="vue" data-v="soussol"><span class="blason nat p">${icoCaves()}</span><div class="t"><b>Les Caves</b><span>${resumeCaves()}</span></div><span class="d mut">›</span></button></div>` : ''}
     <div class="carte"><h2>Boîte de réception ${nonLus.length ? `<span class="badge neuf">${nonLus.length} non lu${nonLus.length > 1 ? 's' : ''}</span>` : ''}<button data-act="boite">Tout voir</button></h2>${boite.length ? boite.map(msgHTML).join('') : '<p class="mut">Rien pour l\'instant.</p>'}</div>
   </div><div>
     <div class="carte"><h2>Président</h2>
@@ -1051,6 +1061,7 @@ function vueAide(){
     ${[['blessure', 'Blessure'], ['faute_grave', 'Carton rouge'], ['vif_apercu', 'Vif d\'or aperçu']].map(([k, n]) => `<label class="el"><div class="t"><b>${n}</b></div><input type="checkbox" data-chg="pause" data-k="${k}" ${P[k] ? 'checked' : ''} style="width:22px;height:22px"></label>`).join('')}
   </div></div>
   <div class="carte"><h2>Pendant le direct</h2><div class="liste">
+    <label class="el"><div class="t"><b>Moments à jouer</b><span>Trois ou quatre choix par match : le match attend ta réponse, continue pendant que tu choisis (8 secondes), ou laisse faire l'adjoint</span></div><select data-chg="moments" class="champ" aria-label="Moments à jouer" style="width:auto">${[['pause', 'Pause'], ['bandeau', 'Sans pause'], ['adjoint', 'Adjoint']].map(([k, n]) => `<option value="${k}" ${REG.moments === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
     <label class="el"><div class="t"><b>Temps forts selon l'enjeu</b><span>Tout quand le match est serré, l'essentiel quand il est plié</span></div><input type="checkbox" data-chg="resumes" ${REG.resumes !== 'tout' ? 'checked' : ''} style="width:22px;height:22px"></label>
     <label class="el"><div class="t"><b>Ambiance sonore</b><span>Foule, sifflet, carillon du vif d'or</span></div><input type="checkbox" data-chg="son" ${REG.son ? 'checked' : ''} style="width:22px;height:22px"></label>
     <label class="el"><div class="t"><b>Causeries</b><span>Avant le match et aux temps morts</span></div><input type="checkbox" data-chg="causeries" ${REG.causeries !== false ? 'checked' : ''} style="width:22px;height:22px"></label>
@@ -1063,11 +1074,11 @@ function vueAide(){
     <p><b>Le vif d'or.</b> Il apparaît entre la ${E.vifApparitionMin}e et la ${E.vifApparitionMax}e minute, peut se cacher puis revenir. Plus le temps passe, plus il est facile à attraper. Il rapporte ${E.points.vif} points. Attention : le prendre quand on est mené de plus de ${E.points.vif} points fait perdre le match. La consigne « Si ça fait gagner » demande à l'attrapeur de le laisser filer dans ce cas.</p>
     <p><b>Dispositions.</b> Dans Tactique, deux phases : avec le souafle (poursuiveurs en triangle, en ligne ou en pointe ; batteurs en escorte ou devant ; zone d'attaque à toucher sur le terrain) et sans le souafle (pressing, zone ou repli ; batteurs en protection ou en harcèlement). Chaque défense craint une zone : le pressing craint l'axe, la zone craint les couloirs, le repli craint les tirs de loin. Désigne aussi ton tireur de penalty (touche un poursuiveur).</p>
     <p><b>Fautes et cartons.</b> Une faute sur quatre environ est sifflée en penalty, les autres donnent un coup franc. L'arbitre (indiqué avant le match) peut être sévère ou laisser jouer. Carton jaune, second jaune ou rouge direct : l'exclu n'est pas remplacé, son équipe joue à un de moins. Suspensions en club : ${E.fautes.susp.j2} match après un second jaune, ${E.fautes.susp.r} après un rouge direct, un match tous les ${E.fautes.accumul} jaunes de la saison. Un jeu dur gagne des duels mais coûte des fautes, des cartons et de la fatigue.</p>
-    <p><b>Le match.</b> Une minute de jeu défile en une seconde à vitesse ×1 (deux secondes à ×0,5). La carte Statistiques suit le match en direct : équipes, tes joueurs (note, actions, fatigue, rendement, moral, charge) et ceux d'en face. Deux temps morts par équipe pour changer les consignes et faire entrer des remplaçants : 3 changements libres, plus ceux qui suivent une blessure. Pendant le direct : le match vu du dessus, les autres scores à la radio, les conseils de l'adjoint et, si tu le veux, l'ambiance du stade.</p>
+    <p><b>Le match.</b> Le direct joue chaque action : à ×1 un match dure environ six minutes, à ×2 trois minutes, à ×8 moins d'une minute. Une attaque passe trois duels (relance, construction, finition) et donne un tir de loin, posé ou seul face au gardien. Quand les attrapeurs voient le vif d'or, ils se lancent dans une course : la jauge montre leurs chances. Trois ou quatre fois par match, un <b>moment</b> te demande de choisir (réglage ci-dessus). La carte Statistiques suit le match en direct : équipes, tes joueurs (note, actions, fatigue, rendement, moral, charge) et ceux d'en face. Deux temps morts par équipe pour changer les consignes et faire entrer des remplaçants : 3 changements libres, plus ceux qui suivent une blessure. Pendant le direct : le match vu du dessus, les autres scores à la radio, les conseils de l'adjoint et, si tu le veux, l'ambiance du stade.</p>
     <p><b>Les joueurs.</b> 31 attributs de 1 à 20, plus 5 pour les gardiens. La note sur 100 dépend du poste : les attributs cibles (●) comptent triple. La forme, la fatigue et le moral changent chaque semaine.</p>
     <p><b>La composition.</b> 7 titulaires sur le terrain et ${NB_BANC()} remplaçants sur le banc (Tactique). Glisse un joueur du banc ou de la réserve (colonne de droite, elle défile) sur un titulaire pour les échanger, ou dans la réserve pour le sortir du groupe ; tu peux aussi choisir la place de chacun avec le menu du panneau Effectif. Une place laissée libre est complétée au coup d'envoi. Sous chaque joueur, trois pastilles : fatigue (vert sous 10 %, jaune, orange à partir de 20 %, rouge à partir de 35 %), note au poste et moral (vert à partir de 65, rouge sous 40) ; un « ! » jaune signale qu'il réclame du temps de jeu. Le halo autour du maillot dit s'il est adapté à son rôle.</p>
     <p><b>Monnaie.</b> Gallions (pièce d'or), Mornilles (argent) et Noises (bronze) : 1 Gallion = 17 Mornilles, 1 Mornille = 29 Noises, soit 1 Gallion = 493 Noises. Les prix suivent le canon (un Gallion vaut environ 5 livres) : une place coûte 2 ou 3 Gallions, un bon joueur gagne des milliers de Gallions par semaine. Les gros montants s'affichent en Gallions, les petits en Mornilles et Noises.</p>
-    <p><b>Presse.</b> Après chaque match, jusqu'à trois questions de médias différents (réglage ci-dessus). Le ton de ta réponse agit sur le moral du groupe ou d'un joueur, le président, les supporters, ta réputation et ta relation avec la presse ; les effets s'affichent après chaque réponse.</p>
+    <p><b>Presse.</b> Après chaque match, jusqu'à trois questions de médias différents (réglage ci-dessus). Le ton de ta réponse agit sur le moral du groupe ou d'un joueur, le président, les supporters, ta réputation et ta relation avec la presse ; les effets s'affichent après chaque réponse. Chaque réponse a un prix : rassurer tout le monde n'est plus possible. Un ton répété s'use, le contexte du match compte, une esquive appelle une relance, et une promesse (viser le haut, garder un joueur) est vérifiée cinq matchs plus tard.</p>
     <p><b>Vestiaire.</b> Club › Vestiaire : ambiance (le moral, surtout celui des leaders), clans, joueurs qui veulent jouer plus, et jusqu'à trois binômes de mentorat (un joueur de 26 ans ou plus guide un jeune de 22 ans ou moins). Causeries avant le match et aux temps morts, conférence de presse après (La Gazette du sorcier) ; tout se désactive ici.</p>
     <p><b>Recrutement.</b> Les attributs des joueurs des autres clubs s'affichent en fourchettes tant que ton recruteur ne les connaît pas bien : suis-les, affronte leur équipe. Les offres partent par hibou et la réponse arrive la semaine suivante (contre-offres dans Mercato › Offres ; un autre club peut doubler). Clauses : pourcentage à la revente, clause libératoire, prime au vif d'or. Prêts jusqu'à la fin de la saison, avec ou sans option d'achat.</p>
     <p><b>Le président.</b> En début de saison, une réunion fixe l'objectif, la philosophie (jeunes, joueurs du pays, spectacle, comptes, vedette), l'enveloppe des transferts et la limite de la masse salariale. Tu peux viser plus haut, déplacer de l'argent entre transferts et salaires et demander un effort : trois propositions refusées et il impose son plan. Il juge chaque résultat selon la force de l'adversaire, et chaque engagement en fin de saison (confiance +5 ou −5).</p>
@@ -1371,7 +1382,7 @@ function presseHTML(){
   if (!X || !X.fini || !QP() || !X.presse && REG.presse === false) return '';
   const P = QP().conference(M, X, REG.presseN || 3), TONS = QP().TONS;
   const faits = P.faits.map((f, i) => `<div class="pr-fait${!P.fin && i === P.faits.length - 1 ? ' dernier' : ''}"><p class="pr-q"><span class="mut">${esc(f.media)} :</span> « ${esc(f.q)} »</p>
-    <p class="pr-r">— « ${esc(f.t)} » <span class="pr-ton">${esc(TONS[f.ton][0])}</span></p>${f.puces.length ? `<div class="pr-fxs">${f.puces.map(puceFx).join('')}</div>` : '<div class="pr-fxs"><span class="pr-fx">Aucun effet</span></div>'}</div>`).join('');
+    <p class="pr-r">— « ${esc(f.t)} » <span class="pr-ton">${esc(TONS[f.ton][0])}</span></p>${f.puces.length ? `<div class="pr-fxs">${f.puces.map(puceFx).join('')}</div>` : '<div class="pr-fxs"><span class="pr-fx">Aucun effet</span></div>'}${f.note ? `<p class="pr-note">${esc(f.note)}</p>` : ''}</div>`).join('');
   if (P.fin) return `<div class="carte presse"><h2>Conférence de presse <span class="mut petit">terminée</span></h2>${faits}
     <p class="petit mut" style="margin:8px 0 0">La Gazette du sorcier en parle dans ta boîte de réception. Relation avec la presse : <b>${M.manager.presse ?? 50} / 100</b>.</p></div>`;
   const q = P.qs[P.i];
@@ -1508,12 +1519,13 @@ const ACT = {
       if (M.boite.filter(x => !x.lu).length > nl){ aller('accueil'); scrollTo(0, 0); toast('Mercredi : du nouveau au mercato'); return; } }
     X = QM.preparerMatch(M, m); U.live = {parti:false}; aller('match'); },
   lancer:() => demarrerDirect(),
-  lecture:() => { if (!U.live) return; if (U.live.pause) reprendre(); else { U.live.pause = true; clearInterval(U.live.timer); rendreCtrl(); } },
+  lecture:() => { if (!U.live) return; if (U.live.pause) reprendre(); else { U.live.pause = true; clearTimeout(U.live.timer); rendreCtrl(); } },
+  moment:d => window.QMF.decider(d.c),   // v200
   reprendre,
   ongletStats:d => { U.ongStats = d.o; document.querySelectorAll('.stm [data-act="ongletStats"]').forEach(b => { b.classList.toggle('on', b.dataset.o === d.o); b.setAttribute('aria-selected', b.dataset.o === d.o); }); const sm = $('#stm'); if (sm) sm.innerHTML = statsMatchHTML(); },
   vitesse:d => { REG.vitesse = +d.v; regler(); document.querySelectorAll('.ctrl [data-act="vitesse"]').forEach(b => b.classList.toggle('on', +b.dataset.v === REG.vitesse)); boucle(); },
   tempsMort:ouvrirTempsMort,
-  direct:() => { const tq = document.querySelector('.toast-qm'); if (tq) tq.remove(); if (U.live) clearInterval(U.live.timer); const p = document.querySelector('.pause'); if (p) p.remove(); U.live = Object.assign(U.live || {}, {parti:true, pause:true}); QM.jusquAuBout(X); rendre(); scrollTo(0, 0); },
+  direct:() => { const tq = document.querySelector('.toast-qm'); if (tq) tq.remove(); if (U.live){ clearTimeout(U.live.timer); clearTimeout(U.live.momT); } const p = document.querySelector('.pause'); if (p) p.remove(); U.live = Object.assign(U.live || {}, {parti:true, pause:true, q:[], mom:null, sc:null, t:null}); X.fil = null; QM.jusquAuBout(X); rendre(); scrollTo(0, 0); },
   finMatch:finDuMatch,
   voirDernier:() => { const d = M.dernierMatch; if (!d) return; const s = M.calendrier.findIndex(x => x.matchs.some(m => m.id === d.id)); if (s >= 0) ficheSemaine(s); },
   role:d => ficheRole(d.j, d.p),
@@ -1615,6 +1627,7 @@ document.addEventListener('change', e => {
   if (t.dataset.chg === 'progTri'){ (U.progF = U.progF || {poste:'', jeunes:false, tri:'note'}).tri = t.value; rendre(); return; }   // v175
   if (t.dataset.chg === 'noms'){ REG.noms = QM.langueNoms(t.value); regler(); if (M){ QM.nommer(M); sauver(); } if (MONDE_NEUF) QM.nommer(MONDE_NEUF); entete(); toast({local:'Noms dans la langue de chaque pays', en:'Noms en anglais', fr:'Noms en français'}[REG.noms]); }
   if (t.dataset.chg === 'resumes'){ REG.resumes = t.checked ? 'enjeu' : 'tout'; regler(); }
+  if (t.dataset.chg === 'moments'){ REG.moments = t.value; regler(); if (X && X.pol && !X.fini && U.live && U.live.parti) X.pol[X.joueur] = t.value === 'adjoint' ? 'adjoint' : 'humain'; }   // v200
   if (t.dataset.chg === 'son'){ REG.son = t.checked; regler(); }
   if (t.dataset.chg === 'causeries'){ REG.causeries = t.checked; regler(); }
   if (t.dataset.chg === 'presse'){ REG.presse = t.checked; regler(); }
@@ -1672,6 +1685,6 @@ Object.assign(ACT, {
       <div class="btns"><button class="btn sec" data-act="vue" data-v="calendrier">Calendrier</button><button class="btn sec" data-act="vue" data-v="tactique">Tactique</button></div>`); },
 });
 function rafraichirFeuilleScene(){ const el = document.querySelector('.fond .feuille [data-sc]'); if (el && ACT[el.dataset.sc]) ACT[el.dataset.sc]({garder:true}); }
-window.QMU = {flagSeul, pieces, courrierHTML, apercuMsg, carriereCorps, reputationHTML, nbOffresCarriere, eurT, get M(){ return M; }, get X(){ return X; }, get EMP(){ return EMP; }, U, REG, regler, VUES, ACT, VUE, D, E, C, V, B, esc, eur, fmtDate, lab, club, nat, blason, avatarDe, nomEq, flag, posteB, etoiles, nomJ, court,
+window.QMU = {resumeCaves, icoCaves, flagSeul, pieces, courrierHTML, apercuMsg, carriereCorps, reputationHTML, nbOffresCarriere, eurT, get M(){ return M; }, get X(){ return X; }, get EMP(){ return EMP; }, U, REG, regler, VUES, ACT, VUE, D, E, C, V, B, esc, eur, fmtDate, lab, club, nat, blason, avatarDe, nomEq, flag, posteB, etoiles, nomJ, court,
   classeNote, classeAttr, meilleurBadge, rangBadge, roleNom, imgBadge, visageMoral, toast, feuille, fermerFeuille, retirerFeuille, teteF, sauver, rendre, aller, ficheJoueur, noteVue, valVue, connu, HH, roleDe, ficheSemaine, msgHTML, tableHTML, ICO, MERC, ligneMercato, IDX, COURT_ATTR, LS, nomBat, COULEUR_POSTE, STAT_P, axesRadar, badgeDe, badgeHTML, blocContrat, blocJeune, carriereHTML, matchsInter, rapportRecruteur, Z_, nomOpt, $, TT, adversaireHTML, causerieHTML, consignesHTML, divinationHTML, fitOption, nb1, optsMaitrise, parisHTML, pastille, plansHTML, plansPrev, presseHTML, previsionHTML, set X(v){ X = v; }, set M(v){ M = v; }};
 })();

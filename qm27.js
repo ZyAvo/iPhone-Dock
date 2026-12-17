@@ -1,4 +1,4 @@
-// mon-ecran-version: ba95b94b
+// mon-ecran-version: a59bb636
 /* QM27 (v83, lot 2 : v84, lot 3 : v85) — moteur du jeu, sans affichage : window.QM.
    Monde (ligues, clubs, joueurs), calendrier de la saison, simulation des matchs pas à pas (15 s de jeu par pas),
    classements, fin de saison, sauvegarde. Le même code tourne dans la page et dans outils/dev/qm27-essai.mjs.
@@ -7,7 +7,7 @@
 'use strict';
 const D = root.QMD;
 const EQ = D.EQ;
-const VERSION = 13;   // v160 : note recalculée sur le moteur ; v155 : vingt rôles à effets propres, synergies, vif d'or à 80 points ; v152 : maîtrise tactique par élément, trois plans de jeu, managers de l'ordinateur ; v113 : droits TV relevés, plafonds de masse salariale recalculés ;   // v94 : potentiels plafonnés (fin de l'inflation des notes), historique de carrière (j.carr) ; v7   // v91 : tournoi pendant le championnat (j.inter), programme d'entraînement, profil du manager, records (qm27-bureau.js) ; v89 : manies des joueurs, dispositions avec et sans le souafle, tireur de penalty ; v90 : vestiaire et mercato (qm27-vestiaire.js)   // v84 : contrats, staff, finances, entraînement (qm27-club.js) ; v85 : stade, centre de formation, carrière, sélection (qm27-carriere.js) ; une sauvegarde plus ancienne est complétée au chargement
+const VERSION = 14;   // v200 : attaques en trois temps, course au vif d'or, moments à jouer   // v160 : note recalculée sur le moteur ; v155 : vingt rôles à effets propres, synergies, vif d'or à 80 points ; v152 : maîtrise tactique par élément, trois plans de jeu, managers de l'ordinateur ; v113 : droits TV relevés, plafonds de masse salariale recalculés ;   // v94 : potentiels plafonnés (fin de l'inflation des notes), historique de carrière (j.carr) ; v7   // v91 : tournoi pendant le championnat (j.inter), programme d'entraînement, profil du manager, records (qm27-bureau.js) ; v89 : manies des joueurs, dispositions avec et sans le souafle, tireur de penalty ; v90 : vestiaire et mercato (qm27-vestiaire.js)   // v84 : contrats, staff, finances, entraînement (qm27-club.js) ; v85 : stade, centre de formation, carrière, sélection (qm27-carriere.js) ; une sauvegarde plus ancienne est complétée au chargement
 const C = () => root.QMC;   // gestion du club (qm27-club.js), facultative pour le moteur
 
 /* ---------- Hasard à graine (mulberry32) ---------- */
@@ -361,13 +361,13 @@ function texte(rt, cle, v){
 /* Crée un match : M (pour les joueurs), deux équipes, graine, options {date, domicile:true, texte:true} */
 function creerMatch(M, e0, e1, graine, opts = {}){
   for (const e of [e0, e1]) completerTactique(e.tactique);
-  const r = hasard(graine), rt = hasard(melange(graine, 'texte')), rX = hasard(melange(graine, 'surprise'));   // v153 : tirage à part pour la forme des joueurs
+  const r = hasard(graine), rt = hasard(melange(graine, 'texte')), rX = hasard(melange(graine, 'surprise')), rM = hasard(melange(graine, 'moments'));   // v153 : tirage à part pour la forme des joueurs
   const meteo = opts.meteo || meteoPour(r, opts.date || Date.now()), meteoX = e0.meteoForce || e1.meteoForce;   // v187 : ciel enchanté (les Caves) : le tirage reste fait, pour ne rien décaler
   const X = {graine, e:[e0, e1], score:[0, 0], t:0, pas:0, fini:false, vif:-1, meteo, poss:r() < 0.5 ? 0 : 1, ev:[], evNouv:[],
              stats:[{tirs:0, buts:0, arrets:0, cog:0, fautes:0, pen:0}, {tirs:0, buts:0, arrets:0, cog:0, fautes:0, pen:0}],
              vifApp:(EQ.vifApparitionMin + r() * (EQ.vifApparitionMax - EQ.vifApparitionMin) + (meteo === 'brouillard' ? 6 : 0)) * 60,
              vifVu:false, vifCache:0, vifDepuis:0, sonne:[0, 0], gSonne:[0, 0], tm:[2, 2], rempl:[3, 3], moral:[0, 0],
-             perf:{}, fat:{}, bless:[], jour:[1 + r.gauss() * EQ.jour, 1 + r.gauss() * EQ.jour], domicile:opts.domicile !== false, avecTexte:opts.texte !== false, r, rt, M};
+             perf:{}, fat:{}, bless:[], jour:[1 + r.gauss() * EQ.jour, 1 + r.gauss() * EQ.jour], domicile:opts.domicile !== false, avecTexte:opts.texte !== false, r, rt, rM, pol:opts.pol || null, M};
   if (meteoX && !opts.meteo){ X.meteo = meteoX; X.vifApp += ((meteoX === 'brouillard') - (meteo === 'brouillard')) * 360; }
   if (X.avecTexte) for (const e of X.e) for (const t of e.annonces || []){ const ev = {t:0, k:'annonce', e:-1, sc:[0, 0], cle:true, txt:t}; X.ev.push(ev); X.evNouv.push(ev); }   // v187 : sortilèges des Caves
   X.e.forEach((e, k) => { if (e.cap) X.moral[k] = 0.5; if (e.moralDom && k === 0 && X.domicile) X.moral[k] += e.moralDom; if (e.moralBase) X.moral[k] = borne(X.moral[k] + e.moralBase, -3, 3); });
@@ -411,7 +411,7 @@ function dire(X, cle, eq, v, cleEv, extra){
     const s = `${X.score[0]}–${X.score[1]}`;
     ev.txt = texte(X.rt, cle, {s, m:Math.floor(X.t / 60), c:eq >= 0 ? X.e[eq].nom : '', a:eq >= 0 ? X.e[1 - eq].nom : '', ...v});
   }
-  X.ev.push(ev); X.evNouv.push(ev);
+  X.ev.push(ev); X.evNouv.push(ev); if (X.fil) X.fil.push({k:'ev', t:X.t, ev});   // v200 : journal des actions pour le direct
 }
 const nomJ = j => j ? `${j.p} ${j.n}` : '?';
 /* facteur de forme d'un joueur sur le terrain : fatigue, forme, moral de l'équipe */
@@ -543,7 +543,8 @@ function pas(X){
   if (r() < P.pCog){
     const bat = batteur(X, d); X.stats[d].cog++; X.perf[bat].cog++;
     const cible = Td.cible;
-    const victime = cible === 'attrapeur' ? e[a].A[0] : cible === 'gardien' ? e[a].G[0] : r.choix(e[a].P);
+    const victime = cible === 'attrapeur' ? e[a].A[0] : cible === 'gardien' ? e[a].G[0] : X.act && X.act.eq === a && e[a].P.includes(X.act.por) && r() < 0.6 ? X.act.por : r.choix(e[a].P);   // v200 : le porteur du souafle d'abord
+    if (X.fil) X.fil.push({t:X.t - EQ.pas, k:'cognard', e:d, j:bat, j2:victime, z:X.act && X.act.eq === a ? X.act.z : 0});
     if (cible === 'attrapeur'){   // v153 : l'ange gardien et l'agilité de l'attrapeur
       const sa = J(X, victime), prot = Math.min(0.85, EQ.lev.ange * (leviers(X, a).ange || 0) + (sa ? Math.max(0, at(sa, 'agi') - typique('A', 'agi')) * 0.02 : 0));
       if (r() < prot){ dire(X, 'cognard_devie', a, {j:nomJ(sa)}, false, synAct(X, a, 'protegee')); return finPas(X); }
@@ -572,34 +573,100 @@ function pas(X){
     else { X.stats[d].arrets++; if (e[d].G[0]){ X.perf[e[d].G[0]].arr++; ajout(X.perf[e[d].G[0]], 'penArr', 1); } dire(X, 'penalty_rate', a, {j:nomJ(J(X, ti)), g:nomJ(J(X, e[d].G[0]))}, false); X.poss = d; }
     return finPas(X);
   }
-  /* 3. attaque */
-  if (r() < P.pTir){
-    const ti = tireur(X, a), T = qualiteTir(X, a, ti), G = Fd.G * (X.gSonne[d] > 0 ? 0.75 : 1) * (Ta.batAvec === 'devant' ? 0.97 : 1);
-    const dBut = P.dBut;
-    X.stats[a].tirs++; X.perf[ti].t++;
-    const pBut = borne(EQ.baseBut + EQ.kBut * (T - G) + dBut, EQ.butMin, EQ.butMax); X.stats[a].xb = (X.stats[a].xb || 0) + pBut;   // v89 : buts attendus
-    ajout(X.perf[ti], 'xb', pBut); ajout(X.perf[e[d].G[0]], 'xbc', pBut);   // v102
-    if (r() < pBut) marquer(X, a, ti, false);
-    else {
-      const gk = e[d].G[0];
-      if (r() < 0.78){ X.stats[d].arrets++; if (gk) X.perf[gk].arr++; const sy = synAct(X, d, 'mur') || synAct(X, d, 'lecture'); if (T - G > 1.5 || r() < 0.25) dire(X, 'arret', a, {j:nomJ(J(X, ti)), g:nomJ(J(X, gk))}, false, sy); }
-      else { X.perf[ti].rate++; if (r() < 0.15) dire(X, 'rate', a, {j:nomJ(J(X, ti))}, false); }
-      const gkj = J(X, gk); X.poss = r() < (aManie(gkj, 'relance') ? 0.8 : 0.7) + (gkj && gkj.g ? (ga(gkj, 'rel') - 12) * 0.01 : 0) ? d : a;   // v153 : Relance
-      if (X.poss === d) X.contre[d] = 2;   // v196 : 2 = après un arrêt
+  /* 3. attaque en actions (v200) : relance > construction > finition, 5 s par action ; rôles, zone, styles, moments */
+  const H = EQ.act, nj = id => nomJ(J(X, id));
+  const log = (i, k, o) => { if (X.fil) X.fil.push({t:X.t - EQ.pas + i * 5, k, ...o}); };
+  const choisir = (L, eq, w) => { let t = 0; const W = L.map(id => { const v = (w[role(X, eq, id)] || 1); t += v; return v; }); let u = r() * t; for (let i = 0; i < L.length; i++){ u -= W[i]; if (u <= 0) return L[i]; } return L[L.length - 1]; };
+  let aa = a;
+  for (let i = 0; i < 3; i++){
+    const dd = 1 - aa, ea = e[aa], ed = e[dd], Fa2 = forces(X, aa), Fd2 = forces(X, dd), Ta2 = Fa2.T, Td2 = Fd2.T;
+    const Pc = aa !== a || i ? probas(X, aa, Fa2, Fd2) : P, MA = modsDe(X, aa), MD = modsDe(X, dd);
+    let A = X.act;
+    if (!A || A.eq !== aa){
+      const ct = X.contreNow === aa, S = X.synC && X.synC[aa] ? X.synC[aa].S : [];
+      const pS = ct ? borne(H.surnombre + (sansDe(Ta2) === 'repli' ? H.ctRepli : 0) + (Ta2.passes === 'long' ? H.ctLong : 0) + (S.some(s => s.id === (X.contreDe === 2 ? 'relance' : 'eclair')) ? 0.12 : 0) - (sansDe(Td2) === 'repli' ? 0.12 : 0), 0.1, 0.95) : 0;
+      A = X.act = {eq:aa, z:ct && r() < pS ? 1 : 0, ct, por:ct || !ea.G[0] ? choisir(ea.P, aa, {ailier:2, harceleur:1.5}) : ea.G[0], de:null, n:0};
+      if (ct){ A.orig = X.contreDe; if (A.z) A.rap = 1; }
+      log(i, 'debut', {e:aa, z:A.z, ct, j:A.por});
     }
-  } else {
-    if (r() < P.tourne){ X.poss = d; X.contre[d] = 1; }
+    const oT = (Pc.pTir / ((1 - Pc.pTir) * Pc.tourne)) * MA.tir * MD.tirC, R = borne(oT / (1 + oT), 0.05, 0.97), sE = Math.pow(R, 1 / 3);
+    const rho = borne((1 + sE + sE * sE) * (Pc.pTir + (1 - Pc.pTir) * Pc.tourne) / 3 * H.rythme * MA.vit * MD.vit, 0.05, 1);
+    if (r() >= rho){
+      if (ea.P.length > 1 && r() < 0.5){ const v = choisir(ea.P.filter(x => x !== A.por), aa, A.z < 2 ? {meneur:2, pivot:1.4} : {finisseur:2, ailier:1.3}); if (v){ A.de = A.por; A.por = v; A.n++; log(i, 'passe', {e:aa, z:A.z, j:A.de, j2:v}); } }
+      continue; }
+    const po = J(X, A.por), gar = A.por === ea.G[0], def = choisir(A.z === 2 ? ed.B.concat(ed.P) : ed.P, dd, {harceleur:2, gardeAnneaux:A.z === 2 ? 1.6 : 1}), dj = J(X, def);
+    const qa = po && !gar ? (A.z === 0 ? at(po, 'pas') + at(po, 'dec') : A.z === 1 ? at(po, 'pas') + at(po, 'acc') : at(po, 'agi') + at(po, 'pre')) / 2 : H.qa[A.z], qd = dj ? (at(dj, 'ant') + at(dj, 'dec')) / 2 : H.qd;
+    const ps = 1 / (1 + Math.exp(-(Math.log(sE / (1 - sE)) + H.duel * ((qa - H.qa[A.z]) - (qd - H.qd)))));
+    if (r() >= ps){
+      log(i, 'perte', {e:aa, z:A.z, j:A.por, j2:def}); if (X.perf[def]) X.perf[def].rec = (X.perf[def].rec || 0) + 1;
+      X.poss = dd; X.act = null; X.contreNow = dd; X.contreDe = 1; if (i === 2) X.contre[dd] = 1; aa = dd; continue; }
+    if (A.z < 2){ A.z++; const v = choisir(ea.P.filter(x => x !== A.por), aa, A.z === 2 ? {finisseur:2, ailier:A.ct ? 2 : 1.3} : {meneur:2, pivot:1.4}) || A.por, passe = r() < 0.75;
+      log(i, 'avance', {e:aa, z:A.z, ct:A.ct, j:A.por, j2:passe ? v : null, d:def}); if (passe && v !== A.por){ A.de = A.por; A.por = v; A.n++; } continue; }
+    /* tir : trois types d'occasion ; la zone d'attaque en change les proportions, sans changer la moyenne */
+    const zW = H.zone[Ta2.zone || 'axe'] || [1, 1, 1], b = H.occ.map(o => o[1]), w0 = H.occ.map((o, n) => o[0] * zW[n]), m0 = (w0[0] * b[0] + w0[1] * b[1] + w0[2] * b[2]) / (w0[0] + w0[1] + w0[2]);
+    const w = [w0[0] * (A.n ? 1 : 1.6), w0[1], w0[2] * (A.ct ? 2 : 1) * (A.n >= 2 ? 1.2 : 1) * MA.angle], u = r() * (w[0] + w[1] + w[2]), oc = u < w[0] ? 0 : u < w[0] + w[1] ? 1 : 2;
+    const feu = MA.cible && ea.P.includes(MA.cible) ? MA.cible : null, evite = MA.evite;
+    let ti = feu && r() < 0.75 ? feu : r() < H.porteur && ea.P.includes(A.por) ? A.por : tireur(X, aa); if (evite && ti === evite){ const L = ea.P.filter(x => x !== evite); if (L.length) ti = choisir(L, aa, {finisseur:2}); }
+    const T = qualiteTir(X, aa, ti), G = Fd2.G * (X.gSonne[dd] > 0 ? 0.75 : 1) * (Ta2.batAvec === 'devant' ? 0.97 : 1);
+    X.stats[aa].tirs++; X.perf[ti].t++; X.occ = X.occ || [[0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]]; X.occ[aa][oc]++;
+    const pBut = borne(EQ.baseBut + H.recal + EQ.kBut * (T - G) + Pc.dBut + b[oc] - m0 + MA.but + MD.butC, EQ.butMin, EQ.butMax + 0.1); X.stats[aa].xb = (X.stats[aa].xb || 0) + pBut;
+    ajout(X.perf[ti], 'xb', pBut); ajout(X.perf[ed.G[0]], 'xbc', pBut);
+    const but = r() < pBut, der = A.de && A.de !== ti ? A.de : A.por !== ti ? A.por : null, pd = der && ea.P.includes(der) ? der : null, dansCt = A.ct, rapide = A.rap, orig = A.orig;
+    X.act = null;
+    if (but){ X.occ[aa][3 + oc]++; X.contreNow = rapide ? aa : -1; X.contreDe = orig || 0; marquer(X, aa, ti, false, pd, oc, rapide); if (pd && X.perf[pd]) X.perf[pd].pd = (X.perf[pd].pd || 0) + 1; X.suite = X.suite && X.suite.e === aa ? {e:aa, n:X.suite.n + 1, t0:X.suite.t0, L:[...X.suite.L, [ti, X.t]]} : {e:aa, n:1, t0:X.t, L:[[ti, X.t]]};
+      (X.derB = X.derB || []).push([aa, ti, X.t]); log(i, 'but', {e:aa, z:2, oc, p:pBut, j:ti, j2:pd, ct:dansCt, sc:X.score.slice()}); aa = X.poss; X.contreNow = -1; continue; }
+    const gk = ed.G[0], gkj = J(X, gk), arr = r() < 0.78; if (arr){ X.stats[dd].arrets++; if (gk) X.perf[gk].arr++; const sy = synAct(X, dd, 'mur') || synAct(X, dd, 'lecture'); if (oc === 2 || sy || X.pas % 5 === 0) dire(X, 'arret', aa, {j:nj(ti), g:nj(gk)}, false, sy); }
+    else { X.perf[ti].rate++; if (oc === 2 || X.pas % 7 === 0) dire(X, 'rate', aa, {j:nj(ti)}, false); }
+    log(i, arr ? 'arret' : 'rate', {e:aa, z:2, oc, p:pBut, j:ti, j2:pd, g:gk, ct:dansCt});
+    X.poss = r() < (aManie(gkj, 'relance') ? 0.8 : 0.7) + (gkj && gkj.g ? (ga(gkj, 'rel') - 12) * 0.01 : 0) ? dd : aa;
+    if (X.poss === dd){ X.contreNow = dd; X.contreDe = 2; if (i === 2) X.contre[dd] = 2; } else X.contreNow = -1; aa = X.poss;
   }
   return finPas(X);
 }
+/* ---- moments à jouer : effets temporaires, détection, choix ---- */
+const M0 = {tir:1, tirC:1, vit:1, but:0, butC:0, angle:1, vif:1, cible:null, evite:null};
+function modsDe(X, eq){ const L = X.mods && X.mods[eq]; if (!L || !L.length) return M0; const o = {...M0};
+  for (const m of L){ if (m.fin <= X.t) continue; for (const k in m.fx){ if (k === 'but' || k === 'butC') o[k] += m.fx[k]; else if (k === 'cible' || k === 'evite') o[k] = m.fx[k]; else o[k] *= m.fx[k]; } } return o; }
+const ajouterMod = (X, eq, duree, fx) => { X.mods = X.mods || [[], []]; X.mods[eq] = X.mods[eq].filter(m => m.fin > X.t); X.mods[eq].push({fin:X.t + duree, fx}); };
+function detecterMoment(X, eq){
+  const H = EQ.act, V = X.vuM || (X.vuM = [{}, {}]), D_ = X.derM || (X.derM = [-999, -999]), N = X.nM || (X.nM = [0, 0]);
+  if (X.fini || N[eq] >= H.momMax || X.t - D_[eq] < H.momEcart) return null;
+  const ok = (id, g) => V[eq][id] == null || X.t - V[eq][id] > g, g = (X.score[eq] - X.score[1 - eq]) / 10;
+  if (X.course && !X.course.vu[eq] && ok('course', 600)){ X.course.vu[eq] = 1; return {id:'course', g}; }
+  if (X.suite && X.suite.e !== eq && X.suite.n >= 3 && X.t - X.suite.L[X.suite.n - 3][1] < 300 && ok('serie', 900)) return {id:'serie', g};
+  const B = (X.derB || []).filter(b => b[0] === eq && X.t - b[2] < 480), C_ = {}; for (const b of B) C_[b[1]] = (C_[b[1]] || 0) + 1; const f_ = Object.entries(C_).find(([id, n]) => n >= 4 && X.e[eq].P.includes(id));
+  if (f_ && ok('feu', 1200)) return {id:'feu', g, j:f_[0]};
+  if (X.e[1 - eq].P.length + X.e[1 - eq].B.length < X.e[eq].P.length + X.e[eq].B.length && ok('sup', 9999)) return {id:'sup', g};
+  if (X.t > 1500 && Math.abs(g) >= 6 && ok('ecart', 1500)) return {id:'ecart', g};
+  return null; }
+function choisirMoment(X, eq, m, c){
+  const V = X.vuM[eq], F = EQ.act.fx[m.id][c]; V[m.id] = X.t; X.derM[eq] = X.t; X.nM[eq]++; (X.choixM || (X.choixM = [[], []]))[eq].push([m.id, c, X.t]); dire(X, 'moment_' + m.id + '_' + c, eq, {j:m.j ? nomJ(J(X, m.j)) : ''}, false, {mom:1});
+  for (const [d, fx] of F) ajouterMod(X, eq, d, Object.fromEntries(Object.entries(fx).map(([k, v]) => [k, v === 'J' ? m.j : v]))); }
+/* ce que ferait un bon adjoint : la lecture de la situation décide */
+function bonChoix(X, eq, m){ const g = m.g;
+  if (m.id === 'serie') return g >= 0 ? 'A' : 'B';
+  if (m.id === 'course') return g > -8 && g < 8 ? 'A' : 'B';
+  if (m.id === 'feu'){ const L = X.e[eq].P.map(id => [id, qualiteTir(X, eq, id)]).sort((a, b) => b[1] - a[1]); return L[0][0] === m.j ? 'A' : 'B'; }
+  if (m.id === 'sup') return g < 0 ? 'A' : 'B';
+  return g > 0 ? 'A' : 'B'; }
+/* qui décide : « humain » = le joueur pendant le direct ; « adjoint » = son adjoint ; sinon l'entraîneur de l'ordinateur, plus ou moins juste selon sa lecture du jeu (e.lect) */
+function jouerMoments(X){ for (const eq of [0, 1]){ const q = X.pol && X.pol[eq]; if (q === 'humain' || q === 'aucun') continue; const m = detecterMoment(X, eq); if (!m) continue;
+  const bon = bonChoix(X, eq, m), c = X.rM() < (q === 'adjoint' ? EQ.act.adjoint : 0.4 + 0.5 * (X.e[eq].lect ?? 0.5)) ? bon : bon === 'A' ? 'B' : 'A'; choisirMoment(X, eq, m, c); } }
+/* v200 : l'entraîneur de l'ordinateur change de plan (toutes les 20 minutes au plus) : il ouvre le jeu s'il est mené, se replie s'il mène, change de défense si la zone d'attaque adverse lui fait mal */
+function planEnMatch(X){ if (X.t % 1200 !== 0 || X.t < 1200) return;
+  for (const eq of [0, 1]){ const q = X.pol && X.pol[eq]; if (q === 'humain' || q === 'adjoint' || q === 'aucun') continue; const e = X.e[eq], T = e.tactique, To = X.e[1 - eq].tactique, g = (X.score[eq] - X.score[1 - eq]) / 10; let n = null, cle = '';
+    if (g <= -5 && T.risque < 3){ n = {risque:3, rythme:Math.max(2, T.rythme)}; if (sansDe(T) === 'repli') n.sans = 'zone'; cle = 'plan_ouvre'; }
+    else if (g >= 7 && (T.risque > 1 || T.rythme > 1)){ n = {risque:1, rythme:1}; cle = 'plan_ferme'; }
+    else if (CONTRE[sansDe(T)] === (To.zone || 'axe') && X.rM() < (e.lect ?? 0.5)){ const L = ['zone', 'repli', 'pressing'].filter(x => CONTRE[x] !== (To.zone || 'axe')); n = {sans:L[Math.floor(X.rM() * L.length)]}; cle = 'plan_defense'; }
+    if (n){ e.tactique = {...T, ...n}; X.levC = null; dire(X, cle, eq, {}, false, {plan:1}); } } }
 const relais = (X, eq) => { const S = X.synC && X.synC[eq] && X.synC[eq].S.find(x => x.id === 'relance'); return S ? S.b : null; };   // v196 : l'ailier de la relance longue
-function marquer(X, eq, ti, penalty){
+function marquer(X, eq, ti, penalty, pd, oc, rapide){
   X.score[eq] += EQ.points.but; X.stats[eq].buts++; X.perf[ti].b++; if (X.contreNow === eq) X.stats[eq].bc = (X.stats[eq].bc || 0) + 1;   // v157 : buts sur contre-attaque
   const gk = X.e[1 - eq].G[0]; if (gk) X.perf[gk].enc++;
   X.moral[eq] = borne(X.moral[eq] + 0.4, -3, 3); X.moral[1 - eq] = borne(X.moral[1 - eq] - (X.e[1 - eq].cap ? 0.25 : 0.4) * borne(1 - 0.04 * (moyAttr(X, 1 - eq, 'PBAG', 'det') - 9.7), 0.6, 1.3), -3, 3);   // v153 : Détermination
   const ct = X.contreNow === eq ? X.contreDe : 0;   // v196 : 1 = ballon récupéré, 2 = après un arrêt
   const sy = penalty ? null : (ct === 2 && synAct(X, eq, 'relance', ti === relais(X, eq) ? ti : '-')) || (ct === 1 && synAct(X, eq, 'eclair')) || (role(X, eq, ti) === 'finisseur' ? synAct(X, eq, 'passe', ti) : null);
-  dire(X, penalty ? 'penalty_but' : 'but', eq, {j:nomJ(J(X, ti)), g:nomJ(J(X, gk))}, false, {but:1, ...sy});
+  dire(X, penalty ? 'penalty_but' : rapide && X.pas % 2 ? 'but_contre' : 'but', eq, {j:nomJ(J(X, ti)), g:nomJ(J(X, gk))}, false, {but:1, ...(oc != null ? {oc} : {}), ...(pd ? {pd} : {}), ...(rapide ? {ct:1} : {}), ...sy});
   X.poss = 1 - eq;
 }
 function tirerBlessure(r){ const b = r.pondere(D.BLESSURES.map(x => [x, x[3]])); return {nom:b[0], jours:r.ent(b[1], b[2])}; }
@@ -629,39 +696,35 @@ function remplacer(X, eq, sort, entre, blessure){
 }
 function finPas(X){
   vifDor(X);
+  if (!X.fini){ jouerMoments(X); planEnMatch(X); }
   if (!X.fini && X.t >= EQ.vifMaxMin * 60) finir(X, forces(X, 0).S >= forces(X, 1).S ? 0 : 1, true);
   return X.evNouv;
 }
-function vifDor(X){
+function vifDor(X){   // v200 : la capture se joue en une course entre les deux attrapeurs (même chance totale, même partage)
   if (X.fini) return;
-  const r = X.r;
+  const r = X.r, H = EQ.act;
   if (X.t < X.vifApp) return;
-  if (!X.vifVu){ X.vifVu = true; X.vifDepuis = X.t; dire(X, 'vif_apercu', -1, {}, true, {vif:'vu'}); return; }
+  if (!X.vifVu){ X.vifVu = true; X.vifDepuis = X.t; dire(X, 'vif_apercu', -1, {}, true, {vif:'vu'}); if (X.fil) X.fil.push({t:X.t, k:'vifvu'}); return; }
   if (X.vifCache > 0){ X.vifCache--; if (!X.vifCache) dire(X, 'vif_apercu', -1, {}, false, {vif:'revu'}); return; }
-  if (r() < EQ.vifCache){ X.vifCache = r.ent(8, 32); dire(X, 'vif_cache', -1, {}, false); return; }
-  const tmin = (X.t - X.vifDepuis) / 60, met = X.meteo === 'brouillard' ? 0.7 : X.meteo === 'orage' ? 0.85 : 1;
-  const tardif = X.t > 200 * 60 ? 5 : 1;
-  const ordre = r() < 0.5 ? [0, 1] : [1, 0];
-  for (const k of ordre){
+  if (!X.course && r() < EQ.vifCache){ X.vifCache = r.ent(8, 32); dire(X, 'vif_cache', -1, {}, false); return; }
+  const tmin = (X.t - X.vifDepuis) / 60, met = X.meteo === 'brouillard' ? 0.7 : X.meteo === 'orage' ? 0.85 : 1, tardif = X.t > 200 * 60 ? 5 : 1;
+  const p = [0, 1].map(k => {
     const F = forces(X, k), T = X.e[k].tactique, To = X.e[1 - k].tactique;
-    let p = EQ.p0 * (F.S / EQ.vifRef) * (1 - (1 - met) * (1 - (X.e[k].meteoRes || 0))) * (1 + tmin / 30) * tardif * (1 + (X.e[k].vifBonus || 0));
-    if (X.sonne[k] > 0) p *= 0.5;
-    const rs = role(X, k, X.e[k].A[0]), ro = role(X, 1 - k, X.e[1 - k].A[0]);
-    p *= Math.max(0.5, 1 + EQ.lev.vif * lv(leviers(X, k), 'vif')) * Math.max(0.3, 1 - EQ.lev.gene * lv(leviers(X, 1 - k), 'gene')) * (T.vifMode === 'jeu' ? 0.9 : 1);   // v153 : leviers « vif » et « gêne »
-    { const sj = J(X, X.e[k].A[0]); if (aManie(sj, 'feinte')) p *= 1.06; if (aManie(sj, 'oeil')) p *= 1.04; }   // v89 : manies de l'attrapeur
-    if (T.attrapeur === 'marquage') p *= 0.6;
-    if (To.attrapeur === 'marquage') p *= ro === 'tacticien' ? 0.55 : 0.65;
-    if (r() < p){
-      const sid = X.e[k].A[0], s = J(X, sid);
-      const perdant = X.score[k] + EQ.points.vif < X.score[1 - k];
-      if (perdant && T.attrapeur !== 'chasse' && r() < EQ.refus + (s ? at(s, 'dec') : 10) * 0.004 + (rs === 'tacticien' ? 0.08 : 0)){
-        if (!X.refusDit || X.t - X.refusDit > 240){ X.refusDit = X.t; dire(X, 'vif_refus', k, {j:nomJ(s)}, false); }
-        continue;
-      }
-      finir(X, k, false); return;
-    }
-    if (r() < 0.012 && X.avecTexte) dire(X, 'vif_poursuite', k, {j:nomJ(J(X, X.e[k].A[0]))}, false);
-  }
+    let q = EQ.p0 * (F.S / EQ.vifRef) * (1 - (1 - met) * (1 - (X.e[k].meteoRes || 0))) * (1 + tmin / 30) * tardif * (1 + (X.e[k].vifBonus || 0));
+    if (X.sonne[k] > 0) q *= 0.5;
+    const ro = role(X, 1 - k, X.e[1 - k].A[0]);
+    q *= Math.max(0.5, 1 + EQ.lev.vif * lv(leviers(X, k), 'vif')) * Math.max(0.3, 1 - EQ.lev.gene * lv(leviers(X, 1 - k), 'gene')) * (T.vifMode === 'jeu' ? 0.9 : 1);
+    { const sj = J(X, X.e[k].A[0]); if (aManie(sj, 'feinte')) q *= 1.06; if (aManie(sj, 'oeil')) q *= 1.04; }
+    if (T.attrapeur === 'marquage') q *= 0.6; if (To.attrapeur === 'marquage') q *= ro === 'tacticien' ? 0.55 : 0.65;
+    return q; });
+  if (!X.course){ if (r() < (p[0] + p[1]) / H.vif.s * H.vif.k){ X.course = {n:r.ent(H.vif.min, H.vif.max), vu:[0, 0], t0:X.t}; X.nCourse = (X.nCourse || 0) + 1; X.course.part = p[0] / (p[0] + p[1]); dire(X, 'vif_course', -1, {j:nomJ(J(X, X.e[0].A[0])), k:nomJ(J(X, X.e[1].A[0]))}, true, {course:1}); if (X.fil) X.fil.push({t:X.t, k:'course', part:p[0] / (p[0] + p[1])}); } return; }
+  for (const k of [0, 1]) p[k] *= modsDe(X, k).vif;
+  X.course.part = p[0] / (p[0] + p[1]);
+  if (--X.course.n > 0) return;
+  const k = r() < X.course.part ? 0 : 1, T = X.e[k].tactique, rs = role(X, k, X.e[k].A[0]), s = J(X, X.e[k].A[0]); X.course = null;
+  if (r() >= H.vif.s){ X.vifCache = r.ent(4, 12); dire(X, 'vif_rate', k, {j:nomJ(s)}, true); if (X.fil) X.fil.push({t:X.t, k:'echappe', e:k, j:X.e[k].A[0]}); return; }
+  if (X.score[k] + EQ.points.vif < X.score[1 - k] && T.attrapeur !== 'chasse' && r() < EQ.refus + (s ? at(s, 'dec') : 10) * 0.004 + (rs === 'tacticien' ? 0.08 : 0)){ dire(X, 'vif_refus', k, {j:nomJ(s)}, true); if (X.fil) X.fil.push({t:X.t, k:'refus', e:k, j:X.e[k].A[0]}); X.vifCache = r.ent(4, 12); return; }
+  finir(X, k, false); if (X.fil) X.fil.push({t:X.t, k:'vif', e:k, j:X.e[k].A[0], sc:X.score.slice()});
 }
 function finir(X, k, force){
   X.score[k] += EQ.points.vif; X.vif = k; X.fini = true;
@@ -671,7 +734,7 @@ function finir(X, k, force){
   dire(X, perdu ? 'fin_perdu' : 'vif_attrape', k, {j:nomJ(J(X, sid))}, true, {vif:'pris', fin:1});
   if (X.avecTexte && X.e[k].feu && k === 0 && X.domicile){ const ev = {t:X.t, k:'annonce', e:k, sc:X.score.slice(), cle:true, txt:'Une gerbe dorée jaillit au-dessus du stade : le feu d\'artifice du club salue le vif d\'or !'}; X.ev.push(ev); X.evNouv.push(ev); }   // v187
 }
-function jusquAuBout(X){ while (!X.fini) pas(X); return X; }
+function jusquAuBout(X){ if (X.pol) X.pol = X.pol.map(q => q === 'humain' ? 'adjoint' : q); while (!X.fini) pas(X); return X; }   // v200 : sans direct, l'adjoint décide
 function tempsMort(X, eq){ if (X.tm[eq] <= 0 || X.fini) return false; X.tm[eq]--; dire(X, 'temps_mort', eq, {}, false); return true; }
 
 /* notes des joueurs (sur 10) après le match */
@@ -681,7 +744,7 @@ function notesMatch(X){
     if (!p.m) continue;
     const g = Math.sign(X.score[p.eq] - X.score[1 - p.eq]);
     const ca = (X.cartons || []).filter(c => c.id === id), cn = ca.some(c => c.c !== 'j') ? -1.2 : ca.length ? -0.2 : 0;   // v158 : cartons
-    const n = 6 + p.b * 0.22 + p.arr * 0.08 + p.cog * 0.25 - p.enc * 0.035 + p.vif * 1.6 - p.rate * 0.05 + (p.t ? (p.b / p.t - 0.4) * 1.2 : 0) + g * 0.3 + cn;
+    const n = 6 + p.b * 0.22 + (p.pd || 0) * 0.08 + p.arr * 0.08 + p.cog * 0.25 - p.enc * 0.035 + p.vif * 1.6 - p.rate * 0.05 + (p.t ? (p.b / p.t - 0.4) * 1.2 : 0) + g * 0.3 + cn;
     N[id] = Math.round(borne(n, 3, 10) * 10) / 10;
   }
   return N;
@@ -727,7 +790,7 @@ function equipesPour(M, m){
   const E = [equipeClub(M, m.dom), equipeClub(M, m.ext)];
   /* v152 : les clubs de l'ordinateur choisissent leur tactique pour ce match (plan, lecture de l'adversaire, absents, erreurs) */
   if (root.QMG && root.QMG.tactiqueMatch) E.forEach((e, k) => { const c = M.clubs[e.id]; if (!c || clubJoueur(M) === c.id) return;
-    const R = root.QMG.tactiqueMatch(M, c, e, M.clubs[E[1 - k].id], E[1 - k], m); e.tactique = R.T; e.notesIA = R.notes; e.mEl = {...c.maitrise.el}; });
+    const R = root.QMG.tactiqueMatch(M, c, e, M.clubs[E[1 - k].id], E[1 - k], m); e.tactique = R.T; e.notesIA = R.notes; if (root.QMG.lectureDe) e.lect = root.QMG.lectureDe(M, c); e.mEl = {...c.maitrise.el}; });
   if (root.QMB) E.forEach((e, k) => Object.assign(e, root.QMB.bonusMatch(M, M.clubs[e.id], M.clubs[E[1 - k].id])));   // v88 : bonus du domaine
   if (root.QMH) E.forEach(e => Object.assign(e, root.QMH.bonusMatch(M, M.clubs[e.id])));   // v90 : ambiance du vestiaire
   return E;
@@ -745,7 +808,7 @@ function preparerMatch(M, m){
     faits = moi.changements || [];
     [e0, e1] = m.dom === camp ? [moi, autre] : [autre, moi];
   }
-  const X = creerMatch(M, e0, e1, grainePour(M, m), {date:semaine(M).date, domicile:!m.neutre, enjeu:enjeuDe(M, m)});
+  const X = creerMatch(M, e0, e1, grainePour(M, m), {date:semaine(M).date, domicile:!m.neutre, enjeu:enjeuDe(M, m), pol:[m.dom === camp ? 'humain' : null, m.ext === camp ? 'humain' : null]});   // v200 : moments
   X.idMatch = m.id; X.joueur = m.dom === camp ? 0 : 1; X.changements = faits; X.sixn = m.ligue === 'sixn';
   if (!X.sixn && root.QMG && root.QMG.attendue) X.attendue = root.QMG.attendue(M, M.clubs[X.e[1 - X.joueur].id]);   // v152 : ce que l'adjoint attendait d'eux
   return X;
@@ -768,7 +831,7 @@ function statsJoueur(s, p, X, id, notes){
   const min = Math.max(0, ((p.out ?? X.t) - (p.in ?? 0)) / 60);
   ajout(s, 'mn', Math.round(min)); ajout(s, 'tit', p.tit ? 1 : 0); ajout(s, 't', p.t || 0); ajout(s, 'f', p.f || 0); ajout(s, 'enc', p.enc || 0);
   s.xb = Math.round(((s.xb || 0) + (p.xb || 0)) * 100) / 100; s.xbc = Math.round(((s.xbc || 0) + (p.xbc || 0)) * 100) / 100;
-  for (const k of ['pen', 'penB', 'penArr', 'bc']) if (p[k]) ajout(s, k, p[k]);
+  for (const k of ['pen', 'penB', 'penArr', 'bc', 'pd']) if (p[k]) ajout(s, k, p[k]);   // v200 : pd = passes décisives
   if (p.vifT) ajout(s, 'vifT', Math.round(p.vifT / 60));
   const top = Object.entries(notes).sort((a, b) => b[1] - a[1])[0]; if (top && top[0] === id) ajout(s, 'mvp', 1);
 }
@@ -1111,7 +1174,7 @@ function nommer(M, mode){
 function langueNoms(mode){ LANGUE_NOMS = ['local', 'en', 'fr'].includes(mode) ? mode : 'local'; nommer({}, LANGUE_NOMS); return LANGUE_NOMS; }
 /* v106 : une ligue du palmarès, même disparue (Ligue de France, Ligue d'Italie) */
 const ligueDe = (M, id) => M.ligues[id] || D.LIGUES_ANCIENNES[id] || (root.QMW && root.QMW.ligue && root.QMW.ligue(id)) || {id, nom:String(id), court:String(id), clubs:[]};
-root.QM = {compoAuto, note20, arbitrePour, nommer, langueNoms, AGE_JEUNE, ligueDe, roundRobin, creerClub, basculer, chargeFacteur, plancherFatigue, matchsDuJoueur, convoquer, convoques, finirMatchDuJoueur, natJoueur, VERSION, clubJoueur, campJoueur, tactiqueIA, apresMatchManager, finDeSaison, hasard, melange, note, note20, noteBrute, POIDS_NOTE, POIDS_NOTE_G, partNote, meilleurPoste, at, ga, ATT, IDX, POIDS, rolesAuto, roleAuto, creerJoueur, borne, dispo, nouveauMonde, choisirClub, compoAuto, verifierCompo, titulaires, TACTIQUE_DEFAUT,
+root.QM = {detecterMoment, choisirMoment, bonChoix, modsDe, compoAuto, note20, arbitrePour, nommer, langueNoms, AGE_JEUNE, ligueDe, roundRobin, creerClub, basculer, chargeFacteur, plancherFatigue, matchsDuJoueur, convoquer, convoques, finirMatchDuJoueur, natJoueur, VERSION, clubJoueur, campJoueur, tactiqueIA, apresMatchManager, finDeSaison, hasard, melange, note, note20, noteBrute, POIDS_NOTE, POIDS_NOTE_G, partNote, meilleurPoste, at, ga, ATT, IDX, POIDS, rolesAuto, roleAuto, creerJoueur, borne, dispo, nouveauMonde, choisirClub, compoAuto, verifierCompo, titulaires, TACTIQUE_DEFAUT,
            semaine, matchDuJoueur, preparerMatch, simulerMatch, creerMatch, equipeClub, selection, pas, jusquAuBout, tempsMort, remplacer, resume, notesMatch,
            terminerSemaine, miSemaine, deuxTemps, enMilieu, etape, saisonSuivante, classement, objectif, serialiser, charger, nomJ, message, attente,
            manies, aManie, maniesPour, sansDe, CONTRE, completerTactique,

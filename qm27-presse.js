@@ -1,4 +1,4 @@
-// mon-ecran-version: ca92189d
+// mon-ecran-version: eca3b5e6
 /* QM27 (v94) — conférences de presse, sans affichage. Expose window.QMP. Chargé après qm27-vestiaire.js.
    Après chaque match : 1 à 3 questions (réglage), posées par des médias différents et tirées selon le contexte
    (résultat, vif d'or, joueurs du match, blessures, série, classement, objectif, mercato, vestiaire, supporters, finances,
@@ -282,6 +282,49 @@ const SUJETS = {
 };
 const PAS_DE_COMMENTAIRE = {pr:-2}, QUITTER = {pr:-5, rep:-0.2};
 
+/* v200 : plus de réponse gratuite. 39 sujets sur 41 proposaient une réponse sans aucun effet négatif : chaque ton a maintenant un prix, ajouté aux réponses qui n'en avaient pas
+   (premier effet de la liste que la réponse ne donne pas déjà). Les réponses évasives coûtaient déjà (presse). */
+const PRIX = {
+  calme:[['supp', -1], ['conf', -1], ['pr', -1]], humble:[['supp', -1], ['conf', -1], ['eq', -1]], respectueux:[['supp', -1], ['eq', -1]], collectif:[['supp', -1], ['pr', -1], ['conf', -1]],
+  elogieux:[['aut', -2], ['conf', -1]], protecteur:[['aut', -1, 1], ['supp', -1], ['pr', -1]], ambitieux:[['eq', -1], ['pr', -1], ['rep', -0.2]], confiant:[['pr', -1], ['rep', -0.2]], combatif:[['pr', -1], ['conf', -1]],
+  drole:[['conf', -1], ['supp', -1]], franc:[['conf', -1], ['supp', -1]], exigeant:[['j', -2, 1], ['eq', -1]], provocateur:[['rep', -0.3], ['conf', -1]], critique:[['eq', -2]], polemique:[['rep', -0.4]] };
+for (const [k, S] of Object.entries(SUJETS)) for (const a of S.r){ if (Object.values(a[2]).some(v => v < 0) || !Object.keys(a[2]).length) continue;
+  const p = (PRIX[a[0]] || []).find(([c, , cible]) => !(c in a[2]) && !(cible && !S.cible) && !(c === 'aut' && !S.cible) && !(k === 'selection' && ['supp', 'conf'].includes(c))) || ['pr', -1]; a[2] = {...a[2], [p[0]]:(a[2][p[0]] || 0) + p[1]}; }
+
+/* le contexte, l'usure d'un ton et le caractère du joueur visé changent les effets d'une réponse ; renvoie {fx, note} */
+const TONS_DOUX = ['calme', 'drole', 'confiant', 'collectif', 'humble'], TONS_DURS = ['exigeant', 'critique'];
+function ajuster(M, P, q, ton, fx0){
+  const mg = M.manager, cx = P.ctx, fx = {...fx0}, notes = []; if (!mg || ton === 'evasif') return {fx, note:''};
+  const plus = (k, v) => { fx[k] = Math.round(((fx[k] || 0) + v) * 10) / 10; };
+  if (cx.crise && ['calme', 'drole', 'confiant'].includes(ton)){ plus('conf', -1); plus('supp', -1); notes.push('Après un tel résultat, la réponse passe mal.'); }
+  if (cx.crise && TONS_DURS.includes(ton)){ plus('conf', 1); if (fx.eq < 0 && cx.ambiance >= 60) fx.eq = Math.round(fx.eq / 2 * 10) / 10; notes.push('Après un tel résultat, la fermeté est attendue.'); }
+  if (cx.res > 0 && ['critique', 'polemique'].includes(ton)){ plus('eq', -1); notes.push('Se plaindre après une victoire agace le groupe.'); }
+  if (cx.serieV && ton === 'exigeant'){ plus('eq', 1.5); notes.push('En pleine série, l\'exigence garde le groupe éveillé.'); }
+  const j = q.cible && M.joueurs[q.cible]; if (j && fx.j < 0 && j.cache){ const p = j.cache.pro || 11; fx.j = Math.round(fx.j * Math.max(0.4, Math.min(1.5, 1.6 - p / 18))); if (p >= 15) notes.push('Un vrai professionnel : il l\'accepte.'); else if (p <= 7) notes.push('Il le prend très mal.'); }
+  const T = mg.tons || [], n = T.filter(t => t === ton).length;   // les neuf dernières réponses, trois conférences
+  if (n >= 2){ for (const k in fx) if (fx[k] > 0) fx[k] = n >= 4 ? 0 : Math.round(fx[k] * 5) / 10; if (n >= 4) plus('pr', -2); notes.push(n >= 4 ? 'Toujours la même chanson : les journalistes n\'écoutent plus.' : 'Déjà entendu : l\'effet s\'use.'); }
+  for (const k in fx) if (!fx[k]) delete fx[k];
+  return {fx, note:notes.join(' ')};
+}
+/* promesses : viser le haut (rang à tenir), garder un joueur ; vérifiées cinq conférences plus tard (tout de suite si le joueur est parti) */
+const PROMESSES = {haut:{victoire:1, serieV:1, leader:1, objectifHaut:1, debut:1}, joueur:{rumeur:1}};
+function promettre(M, X, P, q, ton){
+  const mg = M.manager, U = !X.sixn && mg && mg.club ? M.clubs[mg.club] : null; if (!U) return; const L = mg.promesses || (mg.promesses = []);
+  if (ton === 'ambitieux' && PROMESSES.haut[q.k] && !L.some(p => p.k === 'haut')) L.push({k:'haut', n:mg.nConf || 0, club:U.id, rang:Math.max(3, P.ctx.rang || 8)});
+  if (ton === 'protecteur' && PROMESSES.joueur[q.k] && q.cible && !L.some(p => p.j === q.cible)) L.push({k:'joueur', n:mg.nConf || 0, club:U.id, j:q.cible});
+}
+function verifierPromesses(M, X, x){
+  const mg = M.manager, U = x.U; if (!U) return []; mg.nConf = (mg.nConf || 0) + 1; const L = mg.promesses || [], out = [], reste = [];
+  for (const p of L){ if (p.club !== U.id) continue; const j = p.j && M.joueurs[p.j], parti = p.k === 'joueur' && (!j || j.club !== U.id || (U.aVendre || []).includes(p.j));
+    if (!parti && mg.nConf - p.n < 5){ reste.push(p); continue; } if (p.k === 'joueur' && !j) continue;
+    const ok = p.k === 'haut' ? x.rang <= p.rang : !parti; out.push({ok, q:p.k === 'haut' ? `Tu visais le haut du tableau. ${U.nom} est ${x.rang === 1 ? 'en tête' : x.rang + 'e'}.` : ok ? `Tu avais promis de garder ${nomJ(j)} : c'est tenu.` : `Tu avais juré que ${nomJ(j)} n'était pas à vendre.`,
+      fx:ok ? {conf:1, supp:2, pr:2} : p.k === 'haut' ? {conf:-2, supp:-3, pr:-2} : {supp:-4, pr:-3, eq:-1}}); }
+  mg.promesses = reste; return out;
+}
+/* relance d'un journaliste après une esquive, ou quand la relation est mauvaise (une fois par conférence) */
+const RELANCE = {q:['Vous n\'avez pas répondu. Nos lecteurs attendent autre chose.', 'Permettez-moi d\'insister : que se passe-t-il vraiment ?', 'On a l\'impression que vous cachez quelque chose. On se trompe ?'],
+  r:[['franc', 'Très bien. Ce soir, je ne suis pas satisfait de mon propre travail.', {pr:3, conf:-2}], ['calme', 'Je vous ai dit ce que j\'avais à dire, avec tout le respect que je vous dois.', {pr:-1, conf:1}], ['provocateur', 'Écrivez ce que vous voulez, vous le ferez de toute façon.', {pr:-4, supp:2}]]};
+
 /* ---------- Contexte du match ---------- */
 function contexte(M, X){
   const moi = X.joueur, adv = 1 - moi, mg = M.manager, U = !X.sixn && mg && mg.club ? M.clubs[mg.club] : null;
@@ -346,7 +389,9 @@ function conference(M, X, n){
       q:remplir(s.q[Math.floor(r() * s.q.length)], x, cible),
       r:s.r.filter(a => !a[3] || a[3](x)).map(a => ({ton:a[0], t:remplir(a[1], x, cible), fx:a[2]}))};
   });
-  X.presse = {qs, i:0, faits:[], fin:false, ctx:{c:x.c, adv:x.adv, m:x.mg ? x.mg.nom : '', sixn:x.sixn}};
+  X.presse = {qs, i:0, faits:[], fin:false, ctx:{c:x.c, adv:x.adv, m:x.mg ? x.mg.nom : '', sixn:x.sixn, res:x.res, rang:x.rang || 0, ambiance:x.ambiance ?? 60, crise:k0 === 'lourde' || (x.res < 0 && x.serie >= 3), serieV:x.res > 0 && x.serie >= 3}};
+  /* v200 : les promesses passées sont rappelées avant les questions */
+  for (const p of verifierPromesses(M, X, x)) X.presse.faits.push({q:p.q, media:'La Gazette du sorcier', ton:p.ok ? 'confiant' : 'franc', t:p.ok ? 'Je n\'ai qu\'une parole.' : 'Les circonstances ont changé.', puces:appliquer(M, X, p.fx, null), cible:null, poids:0, note:p.ok ? 'Promesse tenue.' : 'Promesse non tenue.'});
   if (!x.sixn && root.QMK && root.QMK.parole(M)){ X.parole = true; X.presse.parole = true; }   // v187
   return X.presse;
 }
@@ -370,9 +415,12 @@ function appliquer(M, X, fx, cibleId){
 function repondre(M, X, idx){
   const P = X.presse; if (!P || P.fin) return null;
   const q = P.qs[P.i], a = idx >= 0 ? q.r[idx] : null, fx = a ? a.fx : idx === -2 ? QUITTER : PAS_DE_COMMENTAIRE;
-  const puces = appliquer(M, X, fx, q.cible);
-  P.faits.push({q:q.q, media:q.media, ton:a ? a.ton : 'evasif', t:a ? a.t : idx === -2 ? '(Tu quittes la salle de presse.)' : 'Pas de commentaire.', puces, cible:q.cible, poids:Object.values(fx).reduce((s, v) => s + Math.abs(v), 0)});
+  const aj = a ? ajuster(M, P, q, a.ton, fx) : {fx, note:''}, puces = appliquer(M, X, aj.fx, q.cible);   // v200
+  if (a){ promettre(M, X, P, q, a.ton); const mg = M.manager; if (mg && a.ton !== 'evasif') mg.tons = [...(mg.tons || []), a.ton].slice(-9); }
+  P.faits.push({note:aj.note, q:q.q, media:q.media, ton:a ? a.ton : 'evasif', t:a ? a.t : idx === -2 ? '(Tu quittes la salle de presse.)' : 'Pas de commentaire.', puces, cible:q.cible, poids:Object.values(fx).reduce((s, v) => s + Math.abs(v), 0)});
   P.i++;
+  if (idx !== -2 && !P.rel && q.k !== 'relance'){ const pr = (M.manager && M.manager.presse) ?? 50, esq = !a || a.ton === 'evasif', h = Math.abs(Q().melange(M.graine, X.idMatch || 0, 'relance', P.i)) % 100;   // v200 : le journaliste insiste
+    if ((esq && h < 70) || (pr < 35 && h < 40)){ P.rel = true; P.qs.splice(P.i, 0, {k:'relance', media:q.media, journaliste:q.journaliste, cible:null, q:RELANCE.q[h % RELANCE.q.length], r:RELANCE.r.map(([ton, t, fx]) => ({ton, t, fx}))}); } }
   if (idx === -2 || P.i >= P.qs.length) terminer(M, X);
   return puces;
 }
@@ -391,5 +439,5 @@ function terminer(M, X){
 /* compatibilité : l'ancienne question unique */
 function questionPresse(M, X){ const P = conference(M, X, 1), q = P.qs[0]; return {k:q.k, q:q.q, r:q.r.map((a, i) => [String(i), a.t])}; }
 
-root.QMP = {conference, repondre, contexte, TONS, SUJETS, MEDIAS, questionPresse};
+root.QMP = {ajuster, conference, repondre, contexte, TONS, SUJETS, MEDIAS, questionPresse};
 })(typeof window !== 'undefined' ? window : globalThis);

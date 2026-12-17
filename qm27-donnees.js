@@ -1,4 +1,4 @@
-// mon-ecran-version: 5cac7f7a
+// mon-ecran-version: 1bd92e23
 /* QM27 (v83, lot 2 : v84, lot 3 : v85) — données du jeu : nations, clubs, banques de noms, balais, commentaires, équilibrage.
    Tout est inventé (clubs, joueurs, balais) ; seul le vocabulaire du sport est gardé. Pas d'affichage ici : window.QMD.
    Ajouter une nation : une entrée dans NATIONS (+ ses noms dans NOMS), ses clubs dans CLUBS avec une ligue de LIGUES. */
@@ -335,6 +335,17 @@ const BLESSURES = [
 /* Commentaires : {j} joueur, {c} son club, {a} l'adversaire, {g} gardien adverse, {s} score, {m} minute */
 const TEXTES = {
   debut:['Coup d\'envoi ! Le souaffle est lancé et les quatorze joueurs décollent.', 'C\'est parti : les balais fendent l\'air sous les cris du public.', 'Le souaffle monte, les cognards sont lâchés : c\'est parti !'],
+  but_contre:['Contre éclair ! {j} part seul et marque : {s}.', 'Récupération, deux passes, et {j} conclut le contre. {s}.', 'La défense est prise de vitesse : {j} marque en contre. {s}.'],
+  vif_course:['COURSE AU VIF D\'OR ! {j} et {k} plongent côte à côte.', '{j} et {k} l\'ont vu en même temps : la course est lancée !', 'Les deux attrapeurs piquent vers le vif d\'or, coude à coude !'],
+  vif_rate:['{j} tend la main… le vif d\'or lui glisse entre les doigts !', 'À quelques centimètres ! {j} referme la main sur du vide.', '{j} y était presque : le vif d\'or s\'échappe d\'un crochet.'],
+  plan_ouvre:['{c} change de plan : le jeu s\'ouvre.', 'Mené, le banc de {c} demande de prendre plus de risques.'],
+  plan_ferme:['{c} gère son avance et ralentit le jeu.', 'Le banc de {c} demande de garder le souafle.'],
+  plan_defense:['{c} réorganise sa défense.', 'Le banc de {c} a vu d\'où venait le danger : la défense se replace.'],
+  moment_serie_A:['{c} casse le rythme.'], moment_serie_B:['{c} répond tout de suite et se jette à l\'attaque.'],
+  moment_course_A:['Les batteurs de {c} couvrent leur attrapeur.'], moment_course_B:['{c} profite de l\'espace et laisse son attrapeur seul.'],
+  moment_feu_A:['{c} joue tout pour {j}.'], moment_feu_B:['{c} se sert de {j} comme leurre.'],
+  moment_sup_A:['{c} pousse en supériorité.'], moment_sup_B:['{c} fait courir l\'adversaire.'],
+  moment_ecart_A:['{c} gèle le match.'], moment_ecart_B:['{c} ouvre tout.'],
   but:['BUT pour {c} ! {j} trompe {g} : {s}.', '{j} enroule son tir dans l\'anneau de gauche. {s}.', 'Passe en triangle et {j} conclut sans trembler. {s}.', '{j} s\'arrache dans la défense et marque. {s}.', 'Quel tir de {j} ! {g} n\'a rien vu passer. {s}.', '{j} fait la feinte du piqué et loge le souaffle au centre. {s}.', 'Encore {j} ! {c} enchaîne. {s}.', 'Contre éclair de {c}, {j} finit l\'action. {s}.'],
   arret:['Superbe parade de {g} devant {j} !', '{g} se détend et repousse le tir de {j}.', '{j} s\'essaie de loin : {g} capte sans trembler.', '{g} sort au bon moment et coupe la trajectoire de {j}.', 'Arrêt réflexe de {g}, le public se lève !'],
   rate:['{j} vise trop haut, le souaffle file au-dessus des anneaux.', 'Tir précipité de {j}, à côté.', '{j} touche le cercle de l\'anneau ! Pas loin.'],
@@ -396,11 +407,21 @@ const EQ = {
      matchs importants, Adaptabilité à la météo, sursaut de l'outsider) */
   /* v157 : identités tactiques. k amplifie les effets des consignes (QMD.STYLE) ; contre : bonus de tir au pas qui suit une récupération
      (doublé pour une équipe en repli) ; duel : ballons perdus en plus face à une défense au jeu dur (selon Force, Bousculade, Équilibre) */
+  /* v200 : attaques en trois temps (relance, construction, finition), 5 s par action. Les chances de l'attaque entière viennent de probas() et sont réparties sur les trois
+     duels, ce qui garde l'équilibre. rythme, recal : calage des tirs et de la réussite ; surnombre, ctRepli, ctLong : chance qu'un contre saute la relance ; duel : poids de l'écart
+     d'attributs (qa, qd : moyennes du jeu) ; occ : [poids, bonus] de loin, posé, seul ; zone : proportions selon la zone d'attaque ; vif : course (s : réussite, k : calage, pas min et max) ;
+     mom* et fx : moments à jouer (effets [durée en s, {tir, vit : multiplicateurs ; but, butC : réussite pour et contre ; vif : part de la course}]) ; adjoint : part de bons choix */
+  act:{adjoint:0.75, rythme:0.91,recal:-0.022,surnombre:0.42,ctRepli:0.3,ctLong:0.1,duel:0.06,porteur:0.5,qa:[11.83,12.97,11.72],qd:10.68,occ:[[0.33,-0.13],[0.42,0],[0.25,0.17]],
+ zone:{axe:[0.8,1,1.25],couloirs:[0.9,1.1,1],loin:[1.7,1,0.6]},vif:{s:0.45,k:1.35,min:4,max:8},momMax:5,momEcart:300,fx:{serie:{A:[[300,{vit:0.6}]],B:[[300,{tir:1.35,but:0.02,butC:0.05}]]},
+     course:{A:[[180,{vif:1.7,butC:0.12}]],B:[[180,{but:0.1}]]},
+     feu:{A:[[240,{cible:'J',but:0.06}],[480,{but:-0.02}]],B:[[300,{evite:'J',but:0.05}]]},
+     sup:{A:[[240,{tir:1.3,but:0.05}],[480,{butC:0.03}]],B:[[600,{tir:1.1,but:0.02}]]},
+     ecart:{A:[[600,{vit:0.6}]],B:[[600,{tir:1.3,butC:0.02,but:0.04}]]}}},
   syn:{matchs:10, max:3},   // v196 : rodage d'un duo en synergie (matchs ensemble, effet au bout)
   style:{k:1.3, contre:0.02, contreRepli:0.04, duel:0.042},
   lev:{constr:0.07, finit:0.045, garde:0.07, recup:0.07, rempart:0.045, bouclier:0.4, marteau:0.4, ange:0.75, vif:0.35, gene:0.3, contre:0.12, decr:[1, 0.6, 0.35, 0.2],
     ref:{constr:0.64, finit:1, garde:0.17, recup:0.7, rempart:1, bouclier:0.52, marteau:0.5, vif:0.46, gene:0.26, contre:0.35}},   // valeurs d'une équipe moyenne de l'ordinateur : effet nul
-  surprise:{regMin:0.02, regMax:0.09, gm:0.008, outsider:12, elan:0.03},
+  surprise:{regMin:0.02, regMax:0.09, gm:0.008, outsider:12, elan:0.06},
   charge:{match:0.5, plancher:0.6, baisse:0.25, fixe:2.5, repos:9, entrainement:0.4},   // v96 : fatigue cumulée (voir QM.recuperer)
   usure:1.2,                    // usure des balais par match (sur 100)
   /* v85 : stade et installations (niveaux 1 à 5 ; coût du niveau suivant = base × niveau actuel ; entretien par niveau et par semaine) */

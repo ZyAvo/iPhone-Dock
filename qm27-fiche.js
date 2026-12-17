@@ -1,4 +1,4 @@
-// mon-ecran-version: 74ec353e
+// mon-ecran-version: 43280e4d
 /* QM27 (v161, v164) — la fiche joueur en page entière : onglets, tuiles, attributs, moral, carrière, flèches et glisser.
    Chargé après qm27-ui.js, dont il reçoit la boîte à outils (window.QMU) ; ses fonctions sont publiées dans window.QMF (v164 : découpage de qm27-ui.js). */
 (() => {
@@ -53,7 +53,7 @@ function saisonFJ(j){
   const s = j.saison || {}, [ix, nomS] = STAT_P[j.poste], val = {3:s.b, 4:s.cog, 5:s.v, 6:s.arr}[ix] || 0, nS = j.nS && j.nS.s === QU.M.saison ? j.nS : null;
   const mt = (s.m || 0) + (s.em || 0);   // v167 : championnat et Ligue des Anneaux
   return `<div class="fj-saison2"><div><b>${mt}</b><span>matchs${s.em ? ` (dont ${s.em} en ${window.QME ? window.QME.NOM : 'coupe'})` : s.m ? ` (${s.tit || 0} tit., ${(s.m || 0) - (s.tit || 0)} entrées)` : ''}</span></div><div><b>${s.mn || 0}</b><span>minutes</span></div>
-    <div><b>${val}</b><span>${nomS}</span></div><div><b>${s.m ? (s.notes / s.m).toFixed(1).replace('.', ',') : '—'}</b><span>note moyenne</span></div>
+    <div><b>${val}${j.poste === 'P' && s.pd ? ` / ${s.pd}` : ''}</b><span>${nomS}${j.poste === 'P' && s.pd ? ' / passes' : ''}</span></div><div><b>${s.m ? (s.notes / s.m).toFixed(1).replace('.', ',') : '—'}</b><span>note moyenne</span></div>
     <div><b>${s.ja || 0} / ${s.ro || 0}</b><span>cartons J / R</span></div><div><b>${s.mvp || 0}</b><span>joueur du match</span></div></div>
     ${j.sel ? `<p class="petit" style="margin:6px 0 0">${flag(j.nat)} <b>${j.sel} sélection${j.sel > 1 ? 's' : ''}</b>${j.selB ? `, ${j.selB} but${j.selB > 1 ? 's' : ''}` : ''}${nS ? ` · cette saison : ${nS.m} match${nS.m > 1 ? 's' : ''}${nS.b ? `, ${nS.b} but${nS.b > 1 ? 's' : ''}` : ''}` : ''}</p>` : ''}`;
 }
@@ -131,6 +131,19 @@ function listeDepuis(el){
   for (let n = el && el.parentElement; n && n !== document.body; n = n.parentElement){ const L = [...n.querySelectorAll('[data-act="joueur"][data-j]')].map(x => x.dataset.j); const U_ = [...new Set(L)]; if (U_.length > 1) return U_; }
   return null;
 }
+/* v199 : menu ⋯ de l'en-tête : les actions des onglets réunies, [data-act, libellé, classe] ; mêmes conditions que blocContrat et blocJeune (qm27-ui.js) */
+function actionsFJ(j){
+  const moi = QU.M.manager.club; if (!moi || j.etr) return [];
+  const U_ = club(moi);
+  if (j.acad) return (U_.academie || []).includes(j.id) ? [['promouvoir', 'Promouvoir en équipe première'], ['libererJeune', 'Libérer', 'rouge']] : [];
+  if (j.pret) return j.club === moi && j.pret.vers === moi && j.pret.option ? [['leverOption', `Lever l'option d'achat · ${eur(j.pret.option)}`]] : [];
+  if (j.club !== moi) return [['offre', j.club ? 'Faire une offre' : 'Proposer un contrat'], ['suivre', U_.suivi.includes(j.id) ? 'Ne plus superviser' : 'Superviser']];
+  return [['prolonger', 'Prolonger'], ['vendre', U_.aVendre.includes(j.id) ? 'Retirer de la vente' : 'Mettre en vente'],
+    C.mercatoOuvert(window.QM.semaine(QU.M)) ? ['preter', 'Prêter'] : null, ['focusJ', 'Choisir ses focus'],
+    B.a(U_, 'apothicaire') ? ['potion', 'Potion de forme (+2)'] : null, ['liberer', `Résilier (${eur(C.coutLiberation(QU.M, j))})`, 'rouge']].filter(Boolean);
+}
+const menuFJ = j => { const L = actionsFJ(j); return L.length ? `<button class="fj-plus" data-act="fjMenu" aria-label="Actions" aria-expanded="false" aria-controls="fj-menu">⋯</button><div class="fj-menu" id="fj-menu" hidden>${L.map(([a, t, c]) => `<button data-act="${a}" data-j="${j.id}"${c ? ` class="${c}"` : ''}>${t}</button>`).join('')}</div>` : ''; };
+function ouvrirMenuFJ(oui){ const m = document.getElementById('fj-menu'), b = document.querySelector('.fj-plus'); if (!m || !b || m.hidden === !oui) return false; m.hidden = !oui; b.setAttribute('aria-expanded', String(!!oui)); if (oui) m.querySelector('button').focus({preventScroll:true}); else if (m.contains(document.activeElement)) b.focus({preventScroll:true}); return true; }
 function ficheJoueur(id, garder){
   { const x = QU.M.joueurs[id]; if (x && x.etr){   // v194 : joueur d'une sélection lointaine (Coupe du monde) : ni club, ni contrat, ni offre possible dans cette partie
     return feuille(`${QU.teteF(esc(nomJ(x)), `${flag(x.nat)} ${esc(D.POSTES[x.poste].nom)} · ${x.age} ans`, `<span class="av-loin">${avatarDe(x, '', null)}</span>`)}<div class="carte"><div class="ligne" style="justify-content:space-between"><span>Note</span><b>${window.QM.note(x)}</b></div><p class="petit mut" style="margin:8px 0 0">Il joue sur un autre continent : on ne le voit qu'en Coupe du monde ou au Mondial des clubs.</p></div>`); } }
@@ -141,7 +154,7 @@ function ficheJoueur(id, garder){
   const nav = d => L.length > 1 ? `<button class="fj-nav" data-act="fjNav" data-d="${d}" aria-label="${d < 0 ? 'Joueur précédent' : 'Joueur suivant'}">${d < 0 ? '‹' : '›'}</button>` : '';
   const html = `<div class="fjp${desk ? ' desk' : ''}"><div class="fj-tete">${nav(-1)}<span class="avp g">${avatarDe(j, 'g')}${cl ? `<span class="blp">${V.blason(cl, 'p')}</span>` : ''}</span>
       <div class="fj-id"><h3>${esc(nomJ(j))}</h3><div class="sous">${flagSeul(j.nat)} ${esc(nat(j.nat).nom)}${j.sel ? ` · ${j.sel} sél.` : ''} · ${j.age} ans · ${D.POSTES[j.poste].nom}${cl ? ' · ' + (mon ? 'n° ' + j.num : esc(cl.nom)) : ' · agent libre'}</div>${mb ? `<div class="sous">${badgeRoleHTML(j, mb)}</div>` : ''}</div>
-      ${L.length > 1 ? `<span class="fj-pos mut petit">${i + 1} / ${L.length}</span>` : ''}${nav(1)}${!mon && QU.M.manager.club ? `<button class="fj-suivre" data-act="suivre" data-j="${j.id}" title="${club(QU.M.manager.club).suivi.includes(j.id) ? 'Ne plus superviser' : 'Superviser'}">${club(QU.M.manager.club).suivi.includes(j.id) ? '★' : '☆'}</button>` : ''}<button class="fermer" data-act="fermer" aria-label="Fermer">✕</button></div>
+      ${L.length > 1 ? `<span class="fj-pos mut petit">${i + 1} / ${L.length}</span>` : ''}${nav(1)}${!mon && QU.M.manager.club ? `<button class="fj-suivre" data-act="suivre" data-j="${j.id}" title="${club(QU.M.manager.club).suivi.includes(j.id) ? 'Ne plus superviser' : 'Superviser'}">${club(QU.M.manager.club).suivi.includes(j.id) ? '★' : '☆'}</button>` : ''}${menuFJ(j)}<button class="fermer" data-act="fermer" aria-label="Fermer">✕</button></div>
     <div class="onglets fj-ong" role="tablist">${ONGLETS_FJ.map(([k, n, c]) => `<button role="tab" class="${on === k ? 'on' : ''}" data-act="fjOnglet" data-o="${k}" aria-selected="${on === k}">${c ? `<span class="long">${n}</span><span class="court">${c}</span>` : n}</button>`).join('')}</div>
     <div class="fj-corps">${corps}</div></div>`;
   const ouvert = document.querySelector('.fond.fj-page .feuille');
@@ -151,6 +164,9 @@ function ficheJoueur(id, garder){
 }
 function naviguerFJ(d){ if (!FJ || !FJ.liste) return; const L = FJ.liste, i = L.indexOf(FJ.id); if (i < 0) return; const id = L[(i + d + L.length) % L.length]; const o = FJ.onglet, l = FJ.liste; FJ = {id, p:QU.M.joueurs[id].poste, role:roleCompo(QU.M.joueurs[id]), onglet:o, liste:l}; ficheJoueur(id, true); const c = document.querySelector('.fond.fj-page .feuille'); if (c) c.scrollTop = 0; }
 addEventListener('keydown', e => { if (!document.querySelector('.fond.fj-page') || /INPUT|SELECT|TEXTAREA/.test((e.target || {}).tagName || '')) return; if (e.key === 'ArrowLeft') naviguerFJ(-1); if (e.key === 'ArrowRight') naviguerFJ(1); });
+/* v199 : le menu ⋯ se ferme quand on touche ailleurs, après un choix et avec Échap (qui ne ferme alors que lui) */
+document.addEventListener('click', e => { if (!e.target.closest || !e.target.closest('.fj-plus')) ouvrirMenuFJ(false); }, true);
+addEventListener('keydown', e => { if (e.key === 'Escape' && ouvrirMenuFJ(false)) e.stopImmediatePropagation(); }, true);
 let fjTouch = null;
 document.addEventListener('touchstart', e => { if (e.target.closest && e.target.closest('.fond.fj-page .fj-corps') && !e.target.closest('.npostes, .chips, .tab-carr, .onglets')) fjTouch = [e.touches[0].clientX, e.touches[0].clientY]; else fjTouch = null; }, {passive:true});
 document.addEventListener('touchend', e => { if (!fjTouch) return; const dx = e.changedTouches[0].clientX - fjTouch[0], dy = e.changedTouches[0].clientY - fjTouch[1]; fjTouch = null; if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 2) naviguerFJ(dx < 0 ? 1 : -1); }, {passive:true});
@@ -161,8 +177,9 @@ Object.assign(ACT, {
   fjOnglet:d => { if (!FJ) return; FJ.onglet = d.o; ficheJoueur(FJ.id, true); const c = document.querySelector('.fond.fj-page .feuille'); if (c) c.scrollTop = 0; },
   fjPoste:d => { if (!FJ) return; if (FJ.p !== d.p){ FJ.p = d.p; FJ.role = null; } ficheJoueur(FJ.id, true); },   // v101 : lire la fiche pour un autre poste
   fjRole:d => { if (!FJ) return; FJ.role = FJ.role === d.r ? null : d.r; ficheJoueur(FJ.id, true); },
+  fjMenu:() => { const m = document.getElementById('fj-menu'); if (m) ouvrirMenuFJ(m.hidden); },   // v199
   fjRaz:() => { if (!FJ) return; const j = QU.M.joueurs[FJ.id]; FJ = null; if (j) ficheJoueur(j.id, true); },
 });
 
-Object.assign(window.QMF = window.QMF || {}, {roleCompo, ONGLETS_FJ, estDesk, MORAUX, niveauMoral, visageMoral, etoilePot, statutJ, meilleurBadge, badgeRoleHTML, tuile, ligneAttrFJ, tableAttrsFJ, lecturePosteRole, saisonFJ, ongletGeneral, contratResume, ongletAttributs, sparkMoral, traitCache, ongletMoral, ongletCarriere, listeDepuis, ficheJoueur, naviguerFJ});
+Object.assign(window.QMF = window.QMF || {}, {roleCompo, ONGLETS_FJ, estDesk, MORAUX, niveauMoral, visageMoral, etoilePot, statutJ, meilleurBadge, badgeRoleHTML, tuile, ligneAttrFJ, tableAttrsFJ, lecturePosteRole, saisonFJ, ongletGeneral, contratResume, ongletAttributs, sparkMoral, traitCache, ongletMoral, ongletCarriere, listeDepuis, actionsFJ, ficheJoueur, naviguerFJ});
 })();

@@ -1,4 +1,4 @@
-// mon-ecran-version: 8c8dcedd
+// mon-ecran-version: 531bb27f
 /* QM27 (v88…v163, v164) — les lieux du club : domaine et bâtiments, stade, Bazar, buvette et carnet de recettes, partenaires, salle des trophées, banque, divination.
    Chargé après qm27-ui.js, dont il reçoit la boîte à outils (window.QMU) ; ses fonctions sont publiées dans window.QMF (v164 : découpage de qm27-ui.js). */
 (() => {
@@ -106,7 +106,7 @@ function ficheBat(k){
     <div class="carte"><h2>Améliorations <span class="mut petit">une au choix par niveau</span></h2>${choix(3)}${choix(5)}</div>${extra}`);
 }
 /* v176 : le stade illustré en une seule image (images/qm27/stade/<style>-<palier>.webp, 1536 × 1024) : le style suit le championnat,
-   le palier la capacité (moins de 12 000 places, 25 000, 40 000, puis l'arène). Remplace le stade façon FM98 en pièces (v112), dont les images restent dans le dépôt.
+   le palier la capacité (moins de 12 000 places, 25 000, 40 000, puis l'arène). Remplace le stade façon FM98 en pièces (v112), dont les images ont été retirées en v199.
    L'agrandissement se fait tribune par tribune depuis la liste « Tribunes » ; un chantier est signalé sur l'image. */
 const STADE_STYLE = {bi:'avalon', la:'circe', sc:'yggdrasil', ce:'walpurgis',   // v194 : les championnats du monde empruntent un style en attendant leurs images
   ja:'avalon', qu:'circe', ed:'circe', lu:'circe', dj:'circe', an:'circe', mo:'yggdrasil', im:'avalon', lo:'yggdrasil', na:'circe', si:'walpurgis', bu:'avalon'};

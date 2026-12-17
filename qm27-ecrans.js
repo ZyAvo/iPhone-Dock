@@ -1,4 +1,4 @@
-// mon-ecran-version: 03224a7a
+// mon-ecran-version: 154c58c5
 /* QM27 (v91, lot 8) — écrans du domaine et du bureau. Chargé après qm27-ui.js, dont il reçoit la boîte à outils (window.QMU).
    Carte du domaine (accueil Club) et ses lieux, bureau du président, profil du manager, salle des trophées et records,
    boîte de réception, effectif en colonnes, annuaire des clubs, calendrier par mois et par saison, entraînement programmable, menu Plus. */
@@ -895,6 +895,7 @@ function vuePlus(){
     ${mg.club ? el('vue', 'calendrier', '📅', 'Calendrier', 'Mois, saison, mercatos, tournoi') : ''}
     ${el('vue', 'classements', '📊', 'Classements', 'Championnats, coupes et sélections, sur les quatre continents')}
     ${el('vue', 'clubs', '🏰', 'Clubs et joueurs', 'Tous les effectifs, missions du recruteur')}
+    ${mg.club && Z.resumeCaves() ? el('vue', 'soussol', Z.icoCaves(), 'Les Caves', Z.resumeCaves()) : ''}
     ${mg.club ? el('vue', 'trophees', '🏆', 'Salle des trophées', 'Vitrine, records, palmarès') : el('palmares', '', '📜', 'Palmarès', 'Les champions des saisons passées')}
   </div></div>
   <div class="carte"><div class="liste">

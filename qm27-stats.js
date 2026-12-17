@@ -1,4 +1,4 @@
-// mon-ecran-version: 0b352ca3
+// mon-ecran-version: d5f7a860
 /* QM27 (v102) — statistiques de la saison : onglets « Équipes » et « Joueurs » dans Classements.
    Lit M.statsC (stats d'équipes du championnat, remplies par QM.statsEquipes) et j.saison (stats des joueurs, QM.statsJoueur).
    Chargé après qm27-ecrans.js, dont il reprend la boîte à outils (window.QMU) ; remplace VUES.classements par une version à trois vues. */
@@ -66,6 +66,7 @@ const COL_J = {
   tit:['tit', 'Tit.', 38, j => sj(j, 'tit'), v => v, 0, 'Titularisations'],
   mn:['mn', 'Min.', 46, j => sj(j, 'mn'), v => v, 0, 'Minutes jouées'],
   moy:['moy', 'Note', 44, j => div(sj(j, 'notes'), sj(j, 'm')), v => nb(v), 0, 'Note moyenne'],
+  pd:['pd', 'PD', 38, j => sj(j, 'pd'), v => v, 0, 'Passes décisives'],   // v200
   mvp:['mvp', 'JdM', 40, j => sj(j, 'mvp'), v => v, 0, 'Joueur du match (meilleure note)'],
   f:['f', 'Fautes', 48, j => sj(j, 'f'), v => v, 1, 'Fautes commises'],
   ja:['ja', 'Jaunes', 50, j => sj(j, 'ja'), v => v, 1, 'Cartons jaunes en championnat'],
@@ -89,7 +90,7 @@ const COL_J = {
   vifT:['vifT', 'Capture', 58, j => div(sj(j, 'vifT'), sj(j, 'v')), v => v == null ? '—' : Math.round(v) + ' min', 1, 'Minute moyenne de ses captures'],
   bl:['bl', 'Bless.', 46, j => sj(j, 'bl'), v => v, 1, 'Blessures subies en match'],
 };
-const COLS_POSTE = {tous:['moy', 'mvp', 'm', 'tit', 'mn', 'f', 'ja', 'ro', 'bl'], P:['b', 'xb', 'fin', 't', 'prec', 'pen', 'moy', 'm'], B:['cog', 'cogm', 'bc', 'f', 'ja', 'moy', 'm'],
+const COLS_POSTE = {tous:['moy', 'mvp', 'm', 'tit', 'mn', 'f', 'ja', 'ro', 'bl'], P:['b', 'pd', 'xb', 'fin', 't', 'prec', 'pen', 'moy', 'm'], B:['cog', 'cogm', 'bc', 'f', 'ja', 'moy', 'm'],
   A:['v', 'vifp', 'vifT', 'moy', 'm'], G:['arrp', 'arr', 'enc', 'evit', 'penArr', 'moy', 'm']};   // la colonne du tri par défaut en premier
 const DEF_TRI = {tous:'moy', P:'b', B:'cog', A:'v', G:'arrp'};
 

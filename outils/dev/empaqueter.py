@@ -1,4 +1,4 @@
-# mon-ecran-version: 6964c8d6
+# mon-ecran-version: 2f5a82fc
 # Prépare un lot : marque chaque page/script avec l'empreinte de son contenu, écrit lot.json, fait le zip.
 # Usage : python3 empaqueter.py <dossier> <nom du lot> <zip de sortie> [--sans-essai] [--base <dossier déjà déposé>]
 # v145 : --base <dossier> (par exemple une copie de origin/main) : le zip ne contient que les fichiers nouveaux ou différents de ce dossier,
@@ -40,6 +40,14 @@ def essai_a_sec(src):
     return ok
 if '--sans-essai' not in sys.argv and not essai_a_sec(src): sys.exit(1)
 SUPPRIMER = ['tv.json', 'donnees', 'outils/prix-test.mjs', 'outils/tv-test.mjs']   # restes de l'ancien fonctionnement ; test des prix abandonné (31/10/2026) ; test TV retiré (v48)
+# v199 : images de QM27 qui ne servent plus : anciennes scènes (v116 à v142, hall remplacé en v143, salon en v177) et stade en pièces (v112, remplacé en v176)
+SUPPRIMER += [f'images/qm27/scenes/{n}.webp' for n in """
+    banque-coffre-1 banque-coffre-2 banque-coffre-3 banque-etiquette banque-gobelin banque-gobelin-monocle banque-plan-plein banque-plan-vide
+    banque-plaque boutique-articles-A-seule bureau-bourse bureau-cachet bureau-cachet-d bureau-cachet-g bureau-cadre bureau-choixpeau
+    bureau-choixpeau-ouvert bureau-echarpe bureau-echarpe-A-seule bureau-echarpe-B-seule bureau-gazette bureau-lettre bureau-lettre-ouverte bureau-page
+    bureau-piece equipe-balais-B equipe-couloir-B equipe-journal-B equipe-malle-B equipe-potions-B equipe-robes-A-seule equipe-robes-B-seule
+    equipe-souaffle-B equipe-tableau-B equipe-tableau-C hall-calendrier-B hall-fond hall-hiboux-B hall-livre-B salon-fond""".split()]
+SUPPRIMER += [f'images/qm27/stade/{p}-{m}.webp' for p in ('angle-avant', 'angle-fond', 'avant', 'fond', 'virage') for m in ('bois', 'chantier', 'grande', 'pierre')] + ['images/qm27/stade/terrain.webp']
 STAMP_RE = re.compile(r'(<meta name="mon-ecran-version" content="[^"]*">\n?|^(//|#) mon-ecran-version: [\w.-]+\n)', re.M)
 def stamp(path, text):
     base = STAMP_RE.sub('', text)
