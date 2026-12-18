@@ -1,4 +1,4 @@
-// mon-ecran-version: a12d5a76
+// mon-ecran-version: c5774f7c
 /* QM27 (v87) — graphismes dessinés par le code, sans image : blasons des clubs, maillots, avatars, radar du profil.
    Tout est déterministe : un club ou une personne a toujours le même dessin (graine = identifiant).
    window.QMV = {blason, maillot, avatar, radar, couleursNation, emblemeDe}. Aucune dépendance (QMD seulement pour les prénoms). */
@@ -89,12 +89,23 @@ const PARTITIONS = {
 const IMAGES = 'images/qm27/';
 /* v106 : les clubs qui ont un blason illustré (v110 : les 84, dont les 20 de réserve) ; sinon le blason dessiné */
 const BLASONS_ILLUSTRES = new Set(['aarhus', 'aberdeen', 'aberystwyth', 'akureyri', 'amsterdam', 'antwerpen', 'arezzo', 'barcelona', 'bari', 'bath', 'benevento', 'bergamo', 'bergen', 'berlin', 'besancon', 'bologna', 'bordeaux', 'brest', 'brno', 'bruxelles', 'canterbury', 'carcassonne', 'cardiff', 'conwy', 'cork', 'dublin', 'edinburgh', 'firenze', 'galway', 'gdansk', 'genova', 'glastonbury', 'goteborg', 'grenoble', 'hamburg', 'helsinki', 'inverness', 'kobenhavn', 'koln', 'krakow', 'lille', 'liverpool', 'london', 'luxembourg', 'lyon', 'madrid', 'malmo', 'marseille', 'milano', 'montpellier', 'munchen', 'nantes', 'napoli', 'norwich', 'odense', 'oslo', 'oxford', 'palermo', 'paris', 'perugia', 'poitiers', 'praha', 'reims', 'rennes', 'reykjavik', 'roma', 'rotterdam', 'salzburg', 'sevilla', 'stirling', 'stockholm', 'strasbourg', 'swansea', 'tampere', 'toledo', 'torino', 'toulouse', 'trieste', 'tromso', 'trondheim', 'turku', 'uppsala', 'utrecht', 'venezia', 'verona', 'warszawa', 'whitby', 'wien', 'york']);
-/* v198 : clubs du monde (planches blasons-monde-01 à 05 : les Amériques, sauf les quatre derniers clubs de la liste) */
+/* v198 : clubs du monde (planches blasons-monde-01 à 05 : les Amériques, sauf les quatre derniers clubs de la liste ; v201 : 06 à 09) */
 for (const id of `newyork salem neworleans seattle montreal quebec toronto vancouver habana santiagocuba santodomingo santiagodom
   kingston montegobay portofspain sanfernando mexico oaxaca merida guadalajara guatemala xela antigua sanjose
   cartago limon copan yoro sansalvador izalco panama colon bogota medellin cali barranquilla
   caracas maracaibo barquisimeto meridave quito guayaquil manta cusco nazca iquitos lapaz potosi
-  saopaulo rio manaus florianopolis buenosaires mendoza rosario bariloche santiago valparaiso castro montevideo`.split(/\s+/)) BLASONS_ILLUSTRES.add(id);
+  saopaulo rio manaus florianopolis buenosaires mendoza rosario bariloche santiago valparaiso castro montevideo
+  salto piriapolis asuncion ciudaddeleste casablanca marrakech fes tanger alger oran constantine djanet
+  carthage djerba kairouan sousse cairo alexandria luxor aswan lagos benincity kano enugu
+  accra kumasi tamale capecoast dakar saintlouis thies abidjan man yamoussoukro bamako tombouctou
+  douala yaounde foumban limbe kinshasa lubumbashi kisangani goma libreville portgentil franceville brazzaville
+  pointenoire impfondo luanda malanje johannesburg capetown durban polokwane nairobi mombasa kisumu addisabeba
+  harar bahirdar zanzibar arusha harare victoriafalls lusaka livingstone beijing xian hangzhou wuhan
+  tokyo osaka kyoto fukuoka seoul busan gyeongju jeju ulaanbaatar dalanzadgad hanoi danang
+  bangkok chiangmai songkhla loei jakarta denpasar yogyakarta surabaya kualalumpur penang malacca manila
+  cebu siquijor singapore jurong mumbai delhi chennai kolkata tehran isfahan shiraz yazd
+  dubai rasalkhaimah sharjah riyadh jeddah alula doha alrayyan melbourne sydney hobart adelaide
+  auckland wellington christchurch rotorua suva lautoka portmoresby goroka noumea bourail papeete moorea`.split(/\s+/)) BLASONS_ILLUSTRES.add(id);   // v201 : planches 06 à 16 : tous les clubs du monde sont illustrés
 const aImage = id => BLASONS_ILLUSTRES.has(id);
 function blason(c, cls){
   if (c && aImage(c.id)) return `<img class="blz img ${cls || ''}" src="${IMAGES}blasons/${c.id}.webp" alt="" aria-hidden="true" decoding="async" draggable="false">`;
@@ -157,7 +168,8 @@ function feminin(p){
 }
 /* v99 : portraits illustrés (images/qm27/visages/) ; le dessin en code reste pour l'apparence personnalisée du manager */
 const VISAGES = {h1:16, h2:16, h3:13, hs:12, f1:25, f2:13, fs:12,
-  nf1:10, nf2:10, nh1:10, nh2:10, nh3:10, nhs:5, nfs:5, af1:10, af2:10, ah1:10, ah2:10, ah3:10, ahs:5, afs:5};   // v197 : n… = Afrique, Caraïbes et Mélanésie ; a… = Asie de l'Est et du Sud-Est
+  nf1:10, nf2:10, nh1:10, nh2:10, nh3:10, nhs:5, nfs:5, af1:10, af2:10, ah1:10, ah2:10, ah3:10, ahs:5, afs:5,
+  mf1:10, mf2:10, mh1:10, mh2:10, mh3:10, mhs:5, mfs:5};   // v197 : n… = Afrique, Caraïbes et Mélanésie ; a… = Asie de l'Est et du Sud-Est
 function groupesVisage(p){
   const f = feminin(p), age = p.age || 30;
   if (!p.poste) return f ? ['fs', 'f2'] : ['hs', 'h3'];   // staff, président, manager : visages d'adultes
@@ -178,10 +190,10 @@ region('noire', 'JAM TRI NGA GHA SEN CIV MLI CMR COD GAB CGO ANG KEN ETH TAN ZIM
 region('asie', 'CHN JPN KOR MGL VIE THA INA MAS PHI SGP');
 const CLAIRS = new Set('f1-1 f1-3 f1-6 f1-9 f1-11 f1-13 f1-16 f1-20 f1-22 f1-24 f2-1 f2-3 f2-7 f2-12 fs-0 fs-6 h1-1 h1-3 h1-7 h1-10 h2-1 h2-3 h2-7 h2-11 h3-7 hs-0'.split(' ')), NOIRS = new Set('f1-23 f2-5 fs-11 h1-11 h1-14 h2-12 h3-5 hs-10'.split(' '));
 const PEAUX_R = {noire:[['#93603e', 3], ['#7a4e33', 4], ['#61402b', 3], ['#4d3223', 1]], asie:[['#f3d6b4', 4], ['#e9c297', 4], ['#d9a97a', 2]], mate:[['#efc4a4', 2], ['#dca57f', 4], ['#c4905f', 3]]};
-function candidatsVisage(p){
+function candidatsVisage(p){   // v201 : m… = monde latin, Maghreb, Moyen-Orient, Inde 
   const reg = REGION[p.nat];
-  const pre = reg === 'noire' ? 'n' : reg === 'asie' ? 'a' : '', gs = groupesVisage(p).map(g => pre + g); let L = gs.flatMap(g => Array.from({length:VISAGES[g] * 2}, (_, i) => g + '-' + (i % VISAGES[g]) + (i >= VISAGES[g] ? 'm' : '')));
-  if (reg === 'mate') L = L.filter(v => !CLAIRS.has(v.replace(/m$/, '')) && !NOIRS.has(v.replace(/m$/, '')));
+  const pre = reg === 'noire' ? 'n' : reg === 'asie' ? 'a' : reg === 'mate' ? 'm' : '', gs = groupesVisage(p).map(g => VISAGES[pre + g] ? pre + g : g); let L = gs.flatMap(g => Array.from({length:VISAGES[g] * 2}, (_, i) => g + '-' + (i % VISAGES[g]) + (i >= VISAGES[g] ? 'm' : '')));
+  if (reg === 'mate') L = L.filter(v => v[0] === 'm' || (!CLAIRS.has(v.replace(/m$/, '')) && !NOIRS.has(v.replace(/m$/, ''))));
   const k = hash('visage' + (p.id || '') + (p.p || '') + (p.n || '')) % L.length;
   return Array.from({length:L.length}, (_, i) => L[(k + i) % L.length]);
 }

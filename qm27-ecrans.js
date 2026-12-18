@@ -1,4 +1,4 @@
-// mon-ecran-version: 154c58c5
+// mon-ecran-version: 52ed1bc8
 /* QM27 (v91, lot 8) — écrans du domaine et du bureau. Chargé après qm27-ui.js, dont il reçoit la boîte à outils (window.QMU).
    Carte du domaine (accueil Club) et ses lieux, bureau du président, profil du manager, salle des trophées et records,
    boîte de réception, effectif en colonnes, annuaire des clubs, calendrier par mois et par saison, entraînement programmable, menu Plus. */
@@ -799,7 +799,7 @@ ACT.pointMgr = d => { const p = G().profil(M()); if (p.fige) return; p.pool = p.
   if (+d.d < 0 && v > 1){ p.attrs[k]--; p.pool++; } else if (+d.d > 0 && p.pool > 0 && v < 20){ p.attrs[k]++; p.pool--; }
   sauver(); rendre(); };
 let EDIT = null;
-const PORTRAITS = () => ['hs', 'h3', 'h2', 'fs', 'f2', 'nhs', 'nh3', 'nfs', 'nf2', 'ahs', 'ah3', 'afs', 'af2'].flatMap(g => Array.from({length:V.VISAGES[g]}, (_, i) => g + '-' + i));   // v99 : portraits proposés au manager
+const PORTRAITS = () => ['hs', 'h3', 'h2', 'fs', 'f2', 'nhs', 'nh3', 'nfs', 'nf2', 'ahs', 'ah3', 'afs', 'af2', 'mhs', 'mh3', 'mfs', 'mf2'].flatMap(g => Array.from({length:V.VISAGES[g]}, (_, i) => g + '-' + i));   // v99 : portraits proposés au manager
 function ficheProfil(){
   const p = G().profil(M()), mg = M().manager, L = EDIT.look;
   const nuancier = (cle, liste) => `<div class="nuancier">${liste.map(x => `<button class="pastille-c ${L[cle] === x ? 'on' : ''}" style="background:${x}" data-act="lookMgr" data-k="${cle}" data-v="${x}" aria-label="${cle} ${x}"></button>`).join('')}</div>`;

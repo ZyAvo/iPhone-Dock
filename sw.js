@@ -1,4 +1,4 @@
-// mon-ecran-version: bba495d7
+// mon-ecran-version: 74387ee2
 /* Mon Écran — mise en mémoire sur l'iPhone pour un démarrage instantané, même sans réseau.
    - Pages (accueil, actus, sport, état) : dernière version si le réseau répond en moins de 1,5 s,
      sinon la version en mémoire tout de suite, mise à jour en arrière-plan (la page se recharge seule
@@ -6,7 +6,7 @@
    - Données (matchs, programme TV, actus, état) : réseau d'abord ; sans réseau, dernière version connue.
    - Polices Google : gardées en mémoire.
    Les sites extérieurs (ESPN, Spotify, flux RSS…) ne passent pas par ici. */
-const PAGES = 'pages-v1', DATA = 'donnees-v1', FONTS = 'polices-v1', IMAGES = 'images-v6';   // v197 : v6, blasons, plats redessinés sous le même nom ; v164 : v5, icônes du menu (v163) et fonds de scène réduits rechargés une fois ; v93 : illustrations de QM27 ; v108 : v2, les images redécoupées (mêmes noms) sont rechargées une fois ; v123 : v3, les fonds de scène refaits (banque, bureau) ; v129 : v4, icônes et emblèmes refaits sous les mêmes noms
+const PAGES = 'pages-v1', DATA = 'donnees-v1', FONTS = 'polices-v1', IMAGES = 'images-v7';   // v201 : v7, blasons et coupes d'Europe refaits sous le même nom ; v197 : v6, blasons, plats redessinés sous le même nom ; v164 : v5, icônes du menu (v163) et fonds de scène réduits rechargés une fois ; v93 : illustrations de QM27 ; v108 : v2, les images redécoupées (mêmes noms) sont rechargées une fois ; v123 : v3, les fonds de scène refaits (banque, bureau) ; v129 : v4, icônes et emblèmes refaits sous les mêmes noms
 // v144 : QM27 n'est plus mis en mémoire à l'installation : ses fichiers ne sont chargés (et gardés) qu'à l'ouverture du jeu
 const SHELL = ['./', 'index.html', 'actus.html', 'sport.html', 'etat.html', 'invest.html', 'videos.html', 'cachee.html', 'ecarts.html', 'pronos.html', 'reglages.html', 'tv.html', 'ambreval.html', 'ambreval.js?v=1d607614', 'ambreval-art.js?v=5c94a7fe', 'ambreval-ui.js?v=386fbf91', 'noyau.js?v=a0832c9d', 'themes.js?v=43571387', 'tv.js?v=0b99e5b5', 'match.js?v=ed101192', 'synchro.js?v=848eea30', 'commun.js?v=fc411b5f', 'commun.css?v=5b436a95', 'polices/Geist-Variable.woff2', 'manifest.json', 'manifest-pronos.json', 'apple-touch-icon.png', 'icone-192.png', 'icone-512.png'];
 

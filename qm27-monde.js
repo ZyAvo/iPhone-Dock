@@ -1,4 +1,4 @@
-// mon-ecran-version: 8df60acb
+// mon-ecran-version: 200a6205
 /* QM27 (v193) — le monde entier, lot 1 : données des 3 nouveaux continents (12 championnats de 16 clubs, 63 nations, 192 clubs, 12 arbitres).
    Mêmes formats que qm27-donnees.js (window.QMD) ; ici window.QMW. Chargé par le jeu depuis v194 : qm27-noms-monde.js verse ces données dans QMD
    et choisit le continent actif, qm27-mondial.js fait vivre les autres continents. À voir sur outils/dev/qm27-galerie.html#monde. */
@@ -462,6 +462,6 @@ const ARBITRES = [['Walter Haskins', 'USA', 1.08], ['Geneviève Lapointe', 'CAN'
 
 /* v197 : nations du monde dont l'emblème est illustré (images/qm27/emblemes/<CODE>.webp) ; les autres gardent l'anneau et le symbole.
    ARG attend (la planche montrait un renard au lieu du fournier), la planche 4 aussi (Indonésie à Tahiti) */
-const EMBLEMES_ILLUSTRES = 'USA CAN CUB DOM JAM TRI MEX GUA CRC HON SLV PAN COL VEN ECU PER BOL BRA CHI URU PAR MAR ALG TUN EGY NGA GHA SEN CIV MLI CMR COD GAB CGO ANG RSA KEN ETH TAN ZIM ZAM CHN JPN KOR MGL VIE THA INA MAS PHI SGP IND IRN UAE KSA QAT AUS NZL FIJ PNG NCL TAH'.split(' ');
+const EMBLEMES_ILLUSTRES = 'USA CAN CUB DOM JAM TRI MEX GUA CRC HON SLV PAN COL VEN ECU PER BOL BRA ARG CHI URU PAR MAR ALG TUN EGY NGA GHA SEN CIV MLI CMR COD GAB CGO ANG RSA KEN ETH TAN ZIM ZAM CHN JPN KOR MGL VIE THA INA MAS PHI SGP IND IRN UAE KSA QAT AUS NZL FIJ PNG NCL TAH'.split(' ');
 root.QMW = {EMBLEMES_ILLUSTRES, CONTINENTS, LIGUES, NATIONS, CLUBS, NOMS_CLUBS, VILLES_LANGUES, PLATS_LOCAUX, EMBLEMES, ARBITRES};
 })(typeof window !== 'undefined' ? window : globalThis);

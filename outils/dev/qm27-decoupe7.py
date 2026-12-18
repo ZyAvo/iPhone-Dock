@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-# mon-ecran-version: e161de9a
+# mon-ecran-version: 694d63e0
 """QM27 (v197) — visuels du 16/12/2026 : plats d'Europe, emblèmes des nations du monde, portraits d'Afrique et d'Asie, produits des Caves.
 - plats-193.png (4 × 3) → buvette/l_<club>.webp (112 px) ; emblemes-monde-1.png à -4.png (4 × 4) → emblemes/<CODE>.webp (128 px) ;
 - visages-afrique-1..3.png et visages-asie-1..3.png (5 × 4) → visages/<n|a><groupe>-<i>.webp (160 px) : n = Afrique et Caraïbes, a = Asie de
   l'Est et du Sud-Est ; planche 1 : 10 f1 puis 10 f2 ; planche 2 : 10 h1 puis 10 h2 ; planche 3 : 10 h3, 5 hs, 5 fs ;
 - v198 : trophees-monde-1.png (4 × 3) et -2.png (4 × 2) → trophees/coupe-<clé>.webp (192 px) ;
-- caves-objets.png (5 × 2, ordre de QMK.ORDRE) → caves/<produit>.webp (128 px).
+- caves-objets.png (5 × 2, ordre de QMK.ORDRE) → caves/<produit>.webp (128 px) ;
+- v201 : trophees-europe.png (3 × 2 : bi la sc ce eu ln) ; embleme-ARG.png ; visages-sud-1..3.png (m… = monde latin, Maghreb, Moyen-Orient, Inde,
+  mêmes groupes que l'Afrique).
 Fonctions reprises de qm27-decoupe6.py (decouper) et qm27-decoupe2.py (personnages, portrait). Une planche absente est sautée.
 Usage : python3 outils/dev/qm27-decoupe7.py <dossier des planches> [dossier images, défaut images/qm27]"""
 import sys, os
@@ -94,7 +96,10 @@ CAVES = ['humeur', 'teinture', 'parole', 'fortune', 'soin', 'chants', 'feu', 'me
 if la('caves-objets.png'):   # rogné à 936 px : la séparation des rangées tombe à 468, au-dessus des étincelles de la fusée
     Image.open(os.path.join(A, 'caves-objets.png')).convert('RGB').crop((0, 0, 1536, 936)).save(os.path.join(A, 'caves-objets-r.png'))
     decouper('caves-objets-r.png', 5, 2, [(f'caves/{k}.webp', 128) for k in CAVES], marge=0.02)
-for pre, nom in (('n', 'afrique'), ('a', 'asie')):
+# v201 : nouvelle série d'Europe (prompt n° 48) et emblème de l'Argentine (n° 40)
+if la('trophees-europe.png'): decouper('trophees-europe.png', 3, 2, [(f'trophees/coupe-{k}.webp', 192) for k in 'bi la sc ce eu ln'.split()], pose=True, poussiere=120)
+if la('embleme-ARG.png'): decouper('embleme-ARG.png', 1, 1, [('emblemes/ARG.webp', 128)], marge=0.02)
+for pre, nom in (('n', 'afrique'), ('a', 'asie'), ('m', 'sud')):
     for i, groupes in ((1, [('f1', 10), ('f2', 10)]), (2, [('h1', 10), ('h2', 10)]), (3, [('h3', 10), ('hs', 5), ('fs', 5)])):
         f = f'visages-{nom}-{i}.png'
         if not la(f): continue
