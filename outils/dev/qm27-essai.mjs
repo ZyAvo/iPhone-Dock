@@ -1,4 +1,4 @@
-// mon-ecran-version: babf0343
+// mon-ecran-version: b3508db6
 // QM27 : vérifie l'équilibrage du moteur. Usage : node outils/dev/qm27-essai.mjs [nb de matchs] [nb de saisons]
 // Référence d'un lot (v199) : 400 1 (environ 10 s). Avec 40 matchs, la moyenne de buts sort parfois de la cible par hasard.
 // Joue des matchs et des saisons complètes sans affichage, puis compare les moyennes aux cibles du GDD
@@ -9,7 +9,7 @@ import vm from 'node:vm';
 const ctx = {console, Date, Math, JSON};
 ctx.globalThis = ctx;
 vm.createContext(ctx);
-for (const f of ['qm27-donnees.js', 'qm27-monde.js', 'qm27-noms-monde.js', 'qm27.js', 'qm27-club.js', 'qm27-carriere.js', 'qm27-domaine.js', 'qm27-vestiaire.js', 'qm27-presse.js', 'qm27-tactique.js', 'qm27-bureau.js', 'qm27-prix.js', 'qm27-europe.js', 'qm27-nations.js', 'qm27-caves.js', 'qm27-mondial.js']) vm.runInContext(readFileSync(new URL('../../' + f, import.meta.url), 'utf8'), ctx, {filename:f});
+for (const f of ['qm27-donnees.js', 'qm27-monde.js', 'qm27-noms-monde.js', 'qm27.js', 'qm27-club.js', 'qm27-carriere.js', 'qm27-domaine.js', 'qm27-vestiaire.js', 'qm27-presse.js', 'qm27-tactique.js', 'qm27-bureau.js', 'qm27-prix.js', 'qm27-europe.js', 'qm27-nations.js', 'qm27-caves.js', 'qm27-mondial.js', 'qm27-etranger.js']) vm.runInContext(readFileSync(new URL('../../' + f, import.meta.url), 'utf8'), ctx, {filename:f});
 const QM = ctx.QM, D = ctx.QMD, QMC = ctx.QMC;
 
 const nbMatchs = +(process.argv[2] || 1000), nbSaisons = +(process.argv[3] || 2);

@@ -1,4 +1,4 @@
-// mon-ecran-version: 62d434a0
+// mon-ecran-version: bcaefc2d
 /* QM27 (v91, lot 8) — écrans du domaine et du bureau. Chargé après qm27-ui.js, dont il reçoit la boîte à outils (window.QMU).
    Carte du domaine (accueil Club) et ses lieux, bureau du président, profil du manager, salle des trophées et records,
    boîte de réception, effectif en colonnes, annuaire des clubs, calendrier par mois et par saison, entraînement programmable, menu Plus. */
@@ -625,7 +625,7 @@ ACT.scJeunes = () => { const e = document.getElementById('jeunes'); if (e) e.scr
 /* v122 : le bureau du recrutement illustré ; sans les images, la liste des écrans du recrutement */
 function vueRecrutement(){
   const c = moi(), scene = sceneDispo('recrutement'), n = M().offres ? M().offres.length : 0;
-  const liens = [['mercato', 'Mercato', 'Recherche, agents libres, suivis, offres et ventes'], ['clubs', 'Clubs et joueurs', 'Tous les clubs et leurs effectifs'], ['staff', 'Staff', 'Adjoints, préparateurs et soigneurs']];
+  const liens = [['mercato', 'Mercato', 'Recherche, agents libres, suivis, offres et ventes'], ['clubs', 'Clubs et joueurs', 'Tous les clubs et leurs effectifs'], ...(window.QMREU ? [['cellule', 'Cellule à l\'étranger', 'Recruteurs et missions sur les autres continents']] : []), ['staff', 'Staff', 'Adjoints, préparateurs et soigneurs']];   // v203
   VUE.innerHTML = `<div><h1 class="grand">Le recrutement</h1><p class="sous">${esc(c.nom)}${n ? ` · ${n} offre${n > 1 ? 's' : ''} en attente` : ''}</p></div>
   ${scene ? sceneHTML('recrutement') : ''}
   <details class="sc-detail"${scene ? '' : ' open'}><summary>Tous les écrans du recrutement</summary><div class="carte"><div class="liste">${liens.map(([v, nm, x]) => `<button class="el" data-act="vue" data-v="${v}"><div class="t"><b>${nm}</b><span>${x}</span></div><span class="d mut">›</span></button>`).join('')}</div></div></details>`;
@@ -1378,7 +1378,7 @@ function MENU(){
   const G_ = [
     ['Mon club', [['accueil', 'Accueil', '🏠'], ['hall', 'Le château', '🏰', '', 1], ['grandesalle', 'La grande salle', '🕯️', '', 1], ['boite', 'Boîte de réception', '✉️', nl || ''], ['calendrier', 'Calendrier', '📅', '', 1]]],
     ['Équipe', [['equipe', 'Le vestiaire', '🚪', '', 1], ['effectif', 'Effectif', '👥', '', 1], ['tactique', 'Tactique', '🧭', '', 1], ['entrainement', 'Entraînement', '🏃', '', 1], ['progression', 'Progression des joueurs', '📈', '', 1], ['vestiaire', 'Vestiaire et mentorat', '🛋️', '', 1], ['formation', 'Poudlard (formation)', '🎓', '', 1], ...(mg.selection ? [['selection', 'Sélection', '🏆']] : [])]],
-    ['Recrutement', [['recrutement', 'Le bureau', '🗂️', '', 1], ['mercato', 'Mercato', '🦉', ouvert ? '●' : '', 1], ['clubs', 'Clubs et joueurs', '🔭'], ['staff', 'Staff', '🧙', '', 1]]],
+    ['Recrutement', [['recrutement', 'Le bureau', '🗂️', '', 1], ['mercato', 'Mercato', '🦉', ouvert ? '●' : '', 1], ['clubs', 'Clubs et joueurs', '🔭'], ['staff', 'Staff', '🧙', '', 1], ...(window.QMREU ? [['cellule', 'Cellule à l\'étranger', '🌍', '', 1]] : [])]],   // v203
     ['Domaine', [['club', 'Carte du domaine', '🏰', '', 1], ['direction', 'Bureau du président', '🏛️', '', 1], ['finances', 'Finances et banque', '💰', '', 1], ['boutique', 'Bazar', '🛍️', '', 1], ['partenaires', 'Partenaires', '🤝', '', 1], ['domaine', 'Bâtiments', '🧱', '', 1], ['trophees', 'Salle des trophées', '🏆', '', 1]]],
     ['Stade', [['entree', 'Entrée du stade', '🎟️', '', 1], ['stade', 'Tribunes', '🏟️', '', 1], ['buvette', 'La buvette', '🍺', '', 1]]],   // v133
     ['Compétitions', [['federation', 'La Fédération', '🏛️'], ['classements', 'Classements', '📊']]],

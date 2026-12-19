@@ -1,4 +1,4 @@
-// mon-ecran-version: 343f27d4
+// mon-ecran-version: 0090855e
 /* QM27 (v83, lot 2 : v84, lot 3 : v85) — écrans : démarrage et emplacements, accueil du club, effectif et fiche joueur, tactique, match en direct,
    calendrier, classements, sauvegardes, aide. Moteur : qm27.js (window.QM) ; données : qm27-donnees.js (window.QMD).
    Sauvegarde : IndexedDB (base « qm27 », une partie par emplacement), sinon localStorage ; résumé des emplacements dans localStorage. */
@@ -223,7 +223,7 @@ function barre(){
   NAV.hidden = !on; document.body.classList.toggle('sans-nav', !on);
   if (!on) return;
   const T = M.manager.club ? [['accueil', 'Accueil'], ['effectif', 'Effectif'], ['tactique', 'Tactique'], ['club', 'Club'], ['plus', 'Plus']] : [['accueil', 'Accueil'], ['plus', 'Plus']];
-  const actif = ['classements', 'sauvegardes', 'aide', 'calendrier', 'carriere', 'boite', 'profil', 'clubs', 'clubFiche'].includes(U.vue) ? 'plus' : ['entrainement', 'mercato', 'finances', 'staff', 'stade', 'formation', 'selection', 'direction', 'vestiaire', 'domaine', 'boutique', 'buvette', 'entree', 'hall', 'bureaux', 'grandesalle', 'soussol', 'partenaires', 'trophees'].includes(U.vue) ? 'club' : U.vue;
+  const actif = ['classements', 'sauvegardes', 'aide', 'calendrier', 'carriere', 'boite', 'profil', 'clubs', 'clubFiche'].includes(U.vue) ? 'plus' : ['entrainement', 'mercato', 'finances', 'staff', 'stade', 'formation', 'selection', 'direction', 'vestiaire', 'domaine', 'boutique', 'buvette', 'entree', 'hall', 'bureaux', 'grandesalle', 'soussol', 'partenaires', 'trophees', 'cellule'].includes(U.vue) ? 'club' : U.vue;
   const nl = M.boite.filter(m => !m.lu).length;
   NAV.querySelector('.in').innerHTML = T.map(([k, n]) => `<button data-act="vue" data-v="${k}" class="${actif === k ? 'on' : ''}" ${actif === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24">${ICO[k]}</svg>${n}${k === 'plus' && nl ? `<i class="pastille-nav" aria-label="${nl} message${nl > 1 ? 's' : ''} non lu${nl > 1 ? 's' : ''}">${nl > 9 ? '9+' : nl}</i>` : ''}</button>`).join('');
 }
@@ -244,7 +244,7 @@ function rendreVue(){
   if (window.QMU && QMU.avantRendu) QMU.avantRendu(MONDE_NEUF);   // v194 : le continent de la partie affichée
   entete(); barre();
   if (!M || !M.manager) return vueDemarrage();
-  const besoinClub = ['buvette', 'entree', 'bureaux', 'grandesalle', 'soussol', 'progression', 'recrutement', 'equipe', 'vestiaire', 'effectif', 'tactique', 'club', 'entrainement', 'mercato', 'finances', 'staff', 'stade', 'formation', 'calendrier', 'domaine', 'boutique', 'partenaires', 'trophees', 'direction'];
+  const besoinClub = ['buvette', 'entree', 'bureaux', 'grandesalle', 'soussol', 'progression', 'recrutement', 'equipe', 'vestiaire', 'effectif', 'tactique', 'club', 'entrainement', 'mercato', 'finances', 'staff', 'stade', 'formation', 'calendrier', 'domaine', 'boutique', 'partenaires', 'trophees', 'direction', 'cellule'];
   if (!M.manager.club && besoinClub.includes(U.vue)) U.vue = 'accueil';
   if (!M.manager.club && U.vue === 'accueil') return vueChomage();
   if (U.vue === 'selection' && !M.manager.selection) U.vue = 'accueil';
@@ -1117,17 +1117,17 @@ function blocContrat(j, mon){
       <div class="btns" style="margin-top:12px"><button class="btn sec" data-act="prolonger" data-j="${j.id}">Prolonger</button><button class="btn sec" data-act="vendre" data-j="${j.id}">${vente ? 'Retirer de la vente' : 'Mettre en vente'}</button>${C.mercatoOuvert(QM.semaine(M)) ? `<button class="btn sec" data-act="preter" data-j="${j.id}">Prêter</button>` : ''}</div>
       <button class="btn sec plein" style="margin-top:8px;color:var(--mauvais)" data-act="liberer" data-j="${j.id}">Résilier le contrat (${eur(C.coutLiberation(M, j))})</button></div>`;
   }
-  const suivi = U.suivi.includes(j.id), libre = !j.club;
+  const suivi = U.suivi.includes(j.id), libre = !j.club, viv = j.viv && window.QMREU ? QMREU.blocFiche(j) : '';   // v203
   if (j.pret && j.pret.de === U.id) return `<div class="carte" style="margin-top:10px"><h2>Prêté par ton club</h2><p style="margin:0">Joue à ${esc(club(j.club).nom)} jusqu'à la fin de la saison, puis revient. ${esc(club(j.club).nom)} paye ${Math.round(j.pret.part * 100)} % de son salaire.</p></div>`;
   if (j.pret) return `<div class="carte" style="margin-top:10px"><h2>En prêt</h2><p style="margin:0">Prêté à ${esc(club(j.club).nom)} par ${esc(club(j.pret.de).nom)} jusqu'à la fin de la saison : pas de transfert possible d'ici là.</p></div>`;
   return `<div class="carte" style="margin-top:10px"><h2>${libre ? 'Agent libre' : 'Contrat'}</h2>
     <div class="stat" style="grid-template-columns:1fr auto">
       ${libre ? '' : `<span style="text-align:left;font-weight:400">Club</span><b>${esc(club(j.club).nom)}</b><span style="text-align:left;font-weight:400">Jusqu'à la fin de la saison</span><b>${lab(j.contrat.fin)}</b>
       <span style="text-align:left;font-weight:400">Salaire actuel</span><b>${eur(j.contrat.sal)} / semaine</b><span style="text-align:left;font-weight:400">Valeur estimée</span><b>${eur(v)}</b>`}
-      <span style="text-align:left;font-weight:400">Salaire demandé chez toi (environ)</span><b>${eur(C.salaireDemande(j, U))} / semaine</b>
+      ${j.viv ? '' : `<span style="text-align:left;font-weight:400">Salaire demandé chez toi (environ)</span><b>${eur(C.salaireDemande(j, U))} / semaine</b>`}
     </div>
     <div class="btns" style="margin-top:12px"><button class="btn sec" data-act="suivre" data-j="${j.id}">${suivi ? 'Ne plus superviser' : 'Superviser'}</button><button class="btn" data-act="offre" data-j="${j.id}">${libre ? 'Proposer un contrat' : 'Faire une offre'}</button></div>
-    ${!libre && !C.mercatoOuvert(QM.semaine(M)) ? '<p class="petit mut" style="margin:8px 0 0">Mercato fermé : les transferts reprennent en août et en janvier.</p>' : ''}</div>`;
+    ${!libre && !C.mercatoOuvert(QM.semaine(M)) ? '<p class="petit mut" style="margin:8px 0 0">Mercato fermé : les transferts reprennent en août et en janvier.</p>' : ''}</div>${viv}`;
 }
 
 /* ---------- v84 : onglet Club ---------- */
@@ -1143,7 +1143,7 @@ function ligneMercato(j, d){
 function vueMercato(){
   const U = club(M.manager.club), S = QM.semaine(M), ouvert = C.mercatoOuvert(S), fen = C.prochaineFenetre(M);
   if (M.offres.length && MERC.onglet === 'recherche' && !MERC.vu){ MERC.onglet = 'offres'; MERC.vu = 1; }
-  const O = [['offres', `Offres${M.offres.length ? ' (' + M.offres.length + ')' : ''}`], ['recherche', 'Recherche'], ['libres', 'Agents libres'], ['suivis', 'Suivis'], ['ventes', 'Mes ventes'], ['actus', 'Transferts']];
+  const O = [['offres', `Offres${M.offres.length ? ' (' + M.offres.length + ')' : ''}`], ['recherche', 'Recherche'], ['libres', 'Agents libres'], ['suivis', 'Suivis'], ...(window.QMREU ? [['etranger', 'Étranger']] : []), ['ventes', 'Mes ventes'], ['actus', 'Transferts']];   // v203 : vivier à l'étranger
   let corps = '';
   const filtres = () => { const pills = filtresActifs();
     return `<div class="recherche"><input class="champ" type="search" id="mercQ" placeholder="Chercher un nom…" value="${esc(MERC.q)}" autocomplete="off" aria-label="Chercher un joueur par son nom"><button class="btn sec" data-act="mercFiltres">Filtres${nbFiltres() ? ' · ' + nbFiltres() : ''}</button></div>
@@ -1155,16 +1155,18 @@ function vueMercato(){
     const contres = h.contres.map(o => { const j = M.joueurs[o.j]; if (!j) return ''; const de = j.club ? club(j.club) : null;
       return `<div class="carte" style="border-color:var(--or)"><div class="ligne">${de ? blason(de.id) : ''}<div style="flex:1;min-width:0"><b>Contre-offre pour ${esc(nomJ(j))}</b><div class="petit mut">${o.type === 'pret' ? 'prêt' : `${eur(o.montant)}, ${eur(o.sal)} / sem., ${o.ans} saison${o.ans > 1 ? 's' : ''}`}</div></div></div>
         <div class="btns" style="margin-top:10px"><button class="btn sec" data-act="refuserContre" data-c="${o.id}">Laisser tomber</button><button class="btn" data-act="accepterContre" data-c="${o.id}">Accepter</button></div></div>`; }).join('');
-    corps = (vols ? `<div class="carte"><h2>Hiboux en vol</h2><div class="liste">${vols}</div></div>` : '') + contres;
+    corps = (vols ? `<div class="carte"><h2>Hiboux en vol</h2><div class="liste">${vols}</div></div>` : '') + (window.QMREU ? QMREU.hiboux() : '') + contres;   // v203 : hiboux vers l'étranger
     corps += M.offres.length ? M.offres.map(o => { const j = M.joueurs[o.j], c = club(o.club);
       return `<div class="carte"><div class="ligne">${blason(c.id)}<div style="flex:1;min-width:0"><b>${esc(c.nom)}</b><div class="petit mut">veut ${esc(nomJ(j))} (${QM.note(j)}) · valeur ${eur(C.valeur(M, j))}</div></div><b>${eur(o.montant)}</b></div>
         <p class="petit mut" style="margin:6px 0 10px">Offre valable jusqu'au ${fmtDate((M.calendrier[o.expire] || QM.semaine(M)).date)}.</p>
         <div class="btns"><button class="btn sec" data-act="refuserOffre" data-o="${o.id}">Refuser</button><button class="btn" data-act="accepterOffre" data-o="${o.id}">Accepter</button></div></div>`; }).join('')
-      : (vols || contres ? '' : '<div class="carte"><p class="mut" style="margin:0">Aucune offre pour l\'instant. Mets des joueurs en vente (fiche du joueur) pour attirer les acheteurs pendant le mercato.</p></div>');
+      : (vols || contres || (window.QMRE && QMRE.hiboux(M).length) ? '' : '<div class="carte"><p class="mut" style="margin:0">Aucune offre pour l\'instant. Mets des joueurs en vente (fiche du joueur) pour attirer les acheteurs pendant le mercato.</p></div>');
   } else if (MERC.onglet === 'recherche'){
     corps = `${filtres()}<div id="mercListe">${listeMercato('recherche', U)}</div><p class="petit mut">Les 60 premiers selon le tri. Notes : estimation de ton recruteur (fourchette tant qu'il ne connaît pas bien le joueur). ★ : potentiel estimé.</p>`;
   } else if (MERC.onglet === 'libres'){
     corps = `${filtres()}<div id="mercListe">${listeMercato('libres', U)}</div><p class="petit mut">Les agents libres signent à tout moment, sans indemnité de transfert.</p>`;
+  } else if (MERC.onglet === 'etranger' && window.QMREU){
+    corps = QMREU.onglet(filtres, U, filtrer);   // v203
   } else if (MERC.onglet === 'suivis'){
     const L = U.suivi.map(id => M.joueurs[id]).filter(j => j && j.club !== U.id), n = U.suivi.length, P = E.scouting.plein;
     /* v166 : capacité du recruteur et offres des autres clubs en attente sur les joueurs suivis */
@@ -1202,6 +1204,7 @@ function filtrerMercato(L, U){
     .sort((a, b) => b.k - a.k).map(x => x.j);
 }
 function listeMercato(onglet, U){
+  if (onglet === 'etranger' && window.QMREU) return QMREU.liste(U);   // v203 : vivier à l'étranger
   const src = onglet === 'libres' ? M.libres.map(id => M.joueurs[id]) : Object.values(M.joueurs).filter(j => j.club && j.club !== U.id);
   const L = filtrerMercato(src, U), n = L.length;
   return `<p class="petit mut" style="margin:0 0 6px">${n} joueur${n > 1 ? 's' : ''}</p><div class="carte"><div class="liste">${L.slice(0, 60).map(j => ligneMercato(j)).join('') || '<p class="mut">Personne avec ces critères.</p>'}</div></div>`;
@@ -1247,21 +1250,22 @@ function ficheOffre(jid, mode){
   const j = M.joueurs[jid], U = club(M.manager.club);
   if (!OFFRE || OFFRE.j !== jid || OFFRE.mode !== mode){
     const libre = !j.club;
-    OFFRE = {j:jid, mode, type:'achat', montant:mode === 'transfert' && !libre ? C.valeur(M, j) : 0, sal:mode === 'prolonger' ? j.contrat.sal : C.salaireDemande(j, U), ans:j.age >= 32 ? 1 : 3, pct:0, clause:0, primeVif:false, part:0.75, option:false, msg:''};
+    const rx = j.viv && window.QMRE ? QMRE.reponse(M, j.id) : null, ex = j.viv && window.QMRE ? QMRE.exigence(M, j, U) : null;   // v203 : joueur du vivier à l'étranger
+    OFFRE = {j:jid, mode, type:'achat', montant:mode === 'transfert' && !libre ? (j.viv && window.QMRE ? (rx ? rx.montant : QMRE.prix(M, j)) : C.valeur(M, j)) : 0, sal:mode === 'prolonger' ? j.contrat.sal : rx && rx.sal ? rx.sal : ex && ex.sal ? ex.sal : C.salaireDemande(j, U), ans:j.age >= 32 ? 1 : 3, pct:0, clause:0, primeVif:false, part:0.75, option:false, msg:''};
   }
   const o = OFFRE, libre = !j.club, place = U.masseMax - C.masse(M, U) + (mode === 'prolonger' ? j.contrat.sal : 0), pret = o.type === 'pret';
   const pas = (k, lib) => `<div class="cons"><b>${lib}</b><div class="ligne"><button class="btn sec" data-act="pasOffre" data-k="${k}" data-d="-1" aria-label="Moins">−</button><b style="flex:1;text-align:center;font-size:1.1rem">${eur(o[k])}${k === 'sal' ? ' / sem.' : ''}</b><button class="btn sec" data-act="pasOffre" data-k="${k}" data-d="1" aria-label="Plus">+</button></div></div>`;
   const seg = (lib, act, L, v, aide) => `<div class="cons"><b>${lib}</b><div class="seg">${L.map(([x, n]) => `<button data-act="${act}" data-v="${x}" class="${String(v) === String(x) ? 'on' : ''}">${n}</button>`).join('')}</div>${aide ? `<span>${aide}</span>` : ''}</div>`;
   const val = C.valeur(M, j), optMontant = Math.round(val * 1.1 / 5000) * 5000;
   feuille(`${teteF(mode === 'prolonger' ? 'Prolonger ' + esc(nomJ(j)) : libre ? 'Contrat pour ' + esc(nomJ(j)) : (pret ? 'Prêt de ' : 'Offre pour ') + esc(nomJ(j)), libre ? 'Agent libre' : mode === 'prolonger' ? `Contrat actuel : fin ${lab(j.contrat.fin)}, ${eur(j.contrat.sal)} / sem.` : `${esc(club(j.club).nom)} · valeur estimée ${eur(val)}`)}
-    ${mode === 'transfert' && !libre ? seg('Type', 'offreType', [['achat', 'Achat'], ['pret', 'Prêt (jusqu\'à la fin de la saison)']], o.type) : ''}
+    ${mode === 'transfert' && !libre && !j.viv ? seg('Type', 'offreType', [['achat', 'Achat'], ['pret', 'Prêt (jusqu\'à la fin de la saison)']], o.type) : ''}
     ${pret ? `${seg('Part du salaire que tu payes', 'offrePart', [[0.5, '50 %'], [0.75, '75 %'], [1, '100 %']], o.part, `Soit ${eur(Math.round(j.contrat.sal * o.part))} par semaine. Un club prête rarement un titulaire, et veut au moins 75 % pour un joueur important.`)}
       ${seg('Option d\'achat', 'offreOption', [['false', 'Sans'], ['true', 'Avec · ' + eur(optMontant)]], o.option, 'Tu pourras l\'acheter à ce prix avant la fin du prêt.')}`
     : `${mode === 'transfert' && !libre ? pas('montant', 'Indemnité de transfert') : ''}
       ${pas('sal', 'Salaire proposé')}
       <div class="cons"><b>Durée</b><div class="seg">${[1, 2, 3, 4].map(n => `<button data-act="ansOffre" data-v="${n}" class="${o.ans === n ? 'on' : ''}">${n} saison${n > 1 ? 's' : ''}</button>`).join('')}</div></div>
       ${mode !== 'prolonger' ? `<details class="clauses"${o.pct || o.clause || o.primeVif ? ' open' : ''}><summary>Clauses du contrat</summary>
-        ${!libre ? seg('Pourcentage à la revente', 'offrePct', [[0, 'Aucun'], [10, '10 %'], [20, '20 %']], o.pct, 'Le club vendeur touchera ce pourcentage si tu revends le joueur ; en échange, il baisse son prix.') : ''}
+        ${!libre && !j.viv ? seg('Pourcentage à la revente', 'offrePct', [[0, 'Aucun'], [10, '10 %'], [20, '20 %']], o.pct, 'Le club vendeur touchera ce pourcentage si tu revends le joueur ; en échange, il baisse son prix.') : ''}
         ${seg('Clause libératoire', 'offreClause', [[0, 'Aucune'], [2, '2 × la valeur'], [3, '3 × la valeur']], o.clause, 'Le joueur demande 5 % de salaire en moins ; un club qui paye la clause l\'emmène sans ton accord.')}
         ${j.poste === 'A' ? seg('Prime au vif d\'or', 'offrePrime', [['false', 'Non'], ['true', 'Oui']], o.primeVif, `Salaire demandé 8 % plus bas ; prime de deux semaines de salaire à chaque vif d'or attrapé.`) : ''}
       </details>` : ''}`}

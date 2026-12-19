@@ -1,8 +1,8 @@
-// mon-ecran-version: be983c8c
+// mon-ecran-version: 7ed30588
 // QM27 (v200) : ce que rapportent quatre façons de répondre à la presse sur une saison (gentil, attentif au contexte, au hasard, esquive). Usage : node outils/dev/qm27-presse-essai.mjs
 import fs from 'fs';import vm from 'vm';
 const R=new URL('../../', import.meta.url).pathname;const c={console,Date,Math,JSON};c.globalThis=c;vm.createContext(c);
-const L=['qm27-donnees.js','qm27-monde.js','qm27-noms-monde.js','qm27.js','qm27-club.js','qm27-carriere.js','qm27-domaine.js','qm27-vestiaire.js','qm27-presse.js','qm27-tactique.js','qm27-bureau.js','qm27-prix.js','qm27-europe.js','qm27-nations.js','qm27-caves.js','qm27-mondial.js'];for(const f of L)vm.runInContext(fs.readFileSync(R+f,'utf8'),c,{filename:f});
+const L=['qm27-donnees.js','qm27-monde.js','qm27-noms-monde.js','qm27.js','qm27-club.js','qm27-carriere.js','qm27-domaine.js','qm27-vestiaire.js','qm27-presse.js','qm27-tactique.js','qm27-bureau.js','qm27-prix.js','qm27-europe.js','qm27-nations.js','qm27-caves.js','qm27-mondial.js', 'qm27-etranger.js'];for(const f of L)vm.runInContext(fs.readFileSync(R+f,'utf8'),c,{filename:f});
 const {QM,QMP}=c;const G=['calme','humble','collectif','elogieux','respectueux','protecteur','confiant','drole','ambitieux','combatif','franc'];
 const som=f=>{const w={eq:2.5,j:.5,aut:1.5,conf:1.5,supp:.7,rep:4,pr:.5};return Object.entries(f).reduce((s,[k,v])=>s+v*(w[k]||0),0)};
 let sujets=0,lib=0;for(const s of Object.values(QMP.SUJETS)){sujets++;if(s.r.some(a=>a[0]!=='evasif'&&Object.keys(a[2]).length&&Object.values(a[2]).every(v=>v>=0)))lib++;}console.log('sujets avec réponse gratuite',lib,'/',sujets);

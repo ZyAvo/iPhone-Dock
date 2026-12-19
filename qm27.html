@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="mon-ecran-version" content="379ecdde">
+<meta name="mon-ecran-version" content="c00af0ea">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>QM27</title>
 <meta name="apple-mobile-web-app-title" content="QM27">
@@ -1385,6 +1385,15 @@ html.desk .er{cursor:grab}
 .pick.r{color:var(--accent);border-color:var(--accent);background:transparent}
 .pick select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px;-webkit-appearance:none;appearance:none}
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+/* v203 : recrutement à l'étranger */
+.badge.x-cont{font-size:.6rem;padding:1px 5px;letter-spacing:.03em;vertical-align:1px}
+.badge.x-am{background:#2f7d5b1f;color:#2f7d5b;border-color:#2f7d5b55}.badge.x-af{background:#b3661a1f;color:#a35a12;border-color:#b3661a55}
+.badge.x-ao{background:#b0303a1f;color:#a3283a;border-color:#b0303a55}.badge.x-eu{background:#2d5aa01f;color:#2d5aa0;border-color:#2d5aa055}
+:root[data-theme="dark"] .badge.x-am{color:#7fd1a8}:root[data-theme="dark"] .badge.x-af{color:#f0b06a}:root[data-theme="dark"] .badge.x-ao{color:#f08a94}:root[data-theme="dark"] .badge.x-eu{color:#8fb4ee}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .badge.x-am{color:#7fd1a8}:root:not([data-theme="light"]) .badge.x-af{color:#f0b06a}:root:not([data-theme="light"]) .badge.x-ao{color:#f08a94}:root:not([data-theme="light"]) .badge.x-eu{color:#8fb4ee}}
+.x-lignes{display:grid;gap:4px}.x-lignes>span{display:block;line-height:1.35}
+.x-rec .btns{flex-wrap:wrap}.x-rec .btns .btn{flex:1 1 auto}
+.x-renvoi{margin-top:10px;color:var(--mauvais)}
 </style>
 </head>
 <body>
@@ -1417,15 +1426,17 @@ html.desk .er{cursor:grab}
 <script src="qm27-nations.js?v=32ea3ecd"></script>
 <script src="qm27-caves.js?v=4140e2a4"></script>
 <script src="qm27-mondial.js?v=81cc52d0"></script>
+<script src="qm27-etranger.js?v=895db474"></script>
 <script src="qm27-visuel.js?v=6a327e9d"></script>
-<script src="qm27-ui.js?v=343f27d4"></script>
-<script src="qm27-fiche.js?v=d3041010"></script>
+<script src="qm27-ui.js?v=0090855e"></script>
+<script src="qm27-fiche.js?v=821c1900"></script>
 <script src="qm27-lieux.js?v=a231ea96"></script>
 <script src="qm27-direct.js?v=52a847dd"></script>
-<script src="qm27-ecrans.js?v=62d434a0"></script>
+<script src="qm27-ecrans.js?v=bcaefc2d"></script>
 <script src="qm27-caves-ui.js?v=147273f2"></script>
 <script src="qm27-stats.js?v=d5f7a860"></script>
 <script src="qm27-monde-ui.js?v=ab6990d2"></script>
+<script src="qm27-etranger-ui.js?v=eea4fdff"></script>
 <script src="commun.js?v=fc411b5f"></script>
 </body>
 </html>

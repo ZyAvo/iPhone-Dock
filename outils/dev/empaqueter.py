@@ -1,4 +1,4 @@
-# mon-ecran-version: 2f5a82fc
+# mon-ecran-version: 7fafc5a6
 # Prépare un lot : marque chaque page/script avec l'empreinte de son contenu, écrit lot.json, fait le zip.
 # Usage : python3 empaqueter.py <dossier> <nom du lot> <zip de sortie> [--sans-essai] [--base <dossier déjà déposé>]
 # v145 : --base <dossier> (par exemple une copie de origin/main) : le zip ne contient que les fichiers nouveaux ou différents de ce dossier,
@@ -48,6 +48,9 @@ SUPPRIMER += [f'images/qm27/scenes/{n}.webp' for n in """
     bureau-piece equipe-balais-B equipe-couloir-B equipe-journal-B equipe-malle-B equipe-potions-B equipe-robes-A-seule equipe-robes-B-seule
     equipe-souaffle-B equipe-tableau-B equipe-tableau-C hall-calendrier-B hall-fond hall-hiboux-B hall-livre-B salon-fond""".split()]
 SUPPRIMER += [f'images/qm27/stade/{p}-{m}.webp' for p in ('angle-avant', 'angle-fond', 'avant', 'fond', 'virage') for m in ('bois', 'chantier', 'grande', 'pierre')] + ['images/qm27/stade/terrain.webp']
+# v203 : la 2e partie du zip v202 (images seules, sans lot.json) a été posée à la racine (qm27/stade/…) : la tâche « Mise à jour » retire le dossier
+# unique d'un zip sans lot.json. Les images sont remises à leur place par la v203 ; d'où la règle : chaque partie d'un zip coupé contient lot.json.
+SUPPRIMER += ['qm27/stade']
 STAMP_RE = re.compile(r'(<meta name="mon-ecran-version" content="[^"]*">\n?|^(//|#) mon-ecran-version: [\w.-]+\n)', re.M)
 def stamp(path, text):
     base = STAMP_RE.sub('', text)

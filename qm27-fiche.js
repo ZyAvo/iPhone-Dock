@@ -1,4 +1,4 @@
-// mon-ecran-version: d3041010
+// mon-ecran-version: 821c1900
 /* QM27 (v161, v164) — la fiche joueur en page entière : onglets, tuiles, attributs, moral, carrière, flèches et glisser.
    Chargé après qm27-ui.js, dont il reçoit la boîte à outils (window.QMU) ; ses fonctions sont publiées dans window.QMF (v164 : découpage de qm27-ui.js). */
 (() => {
@@ -136,11 +136,11 @@ function listeDepuis(el){
 }
 /* v199 : menu ⋯ de l'en-tête : les actions des onglets réunies, [data-act, libellé, classe] ; mêmes conditions que blocContrat et blocJeune (qm27-ui.js) */
 function actionsFJ(j){
-  const moi = QU.M.manager.club; if (!moi || j.etr) return [];
+  const moi = QU.M.manager.club; if (!moi || (j.etr && !j.viv)) return [];   // v203 : un joueur du vivier à l'étranger s'achète
   const U_ = club(moi);
   if (j.acad) return (U_.academie || []).includes(j.id) ? [['promouvoir', 'Promouvoir en équipe première'], ['libererJeune', 'Libérer', 'rouge']] : [];
   if (j.pret) return j.club === moi && j.pret.vers === moi && j.pret.option ? [['leverOption', `Lever l'option d'achat · ${eur(j.pret.option)}`]] : [];
-  if (j.club !== moi) return [['offre', j.club ? 'Faire une offre' : 'Proposer un contrat'], ['suivre', U_.suivi.includes(j.id) ? 'Ne plus superviser' : 'Superviser']];
+  if (j.club !== moi) return [['offre', j.club ? 'Faire une offre' : 'Proposer un contrat'], ['suivre', U_.suivi.includes(j.id) ? 'Ne plus superviser' : 'Superviser'], ...(j.viv ? [['xRetirer', 'Retirer du vivier', 'rouge']] : [])];
   return [['prolonger', 'Prolonger'], ['vendre', U_.aVendre.includes(j.id) ? 'Retirer de la vente' : 'Mettre en vente'],
     C.mercatoOuvert(window.QM.semaine(QU.M)) ? ['preter', 'Prêter'] : null, ['focusJ', 'Choisir ses focus'],
     B.a(U_, 'apothicaire') ? ['potion', 'Potion de forme (+2)'] : null, ['liberer', `Résilier (${eur(C.coutLiberation(QU.M, j))})`, 'rouge']].filter(Boolean);
@@ -148,7 +148,7 @@ function actionsFJ(j){
 const menuFJ = j => { const L = actionsFJ(j); return L.length ? `<button class="fj-plus" data-act="fjMenu" aria-label="Actions" aria-expanded="false" aria-controls="fj-menu">⋯</button><div class="fj-menu" id="fj-menu" hidden>${L.map(([a, t, c]) => `<button data-act="${a}" data-j="${j.id}"${c ? ` class="${c}"` : ''}>${t}</button>`).join('')}</div>` : ''; };
 function ouvrirMenuFJ(oui){ const m = document.getElementById('fj-menu'), b = document.querySelector('.fj-plus'); if (!m || !b || m.hidden === !oui) return false; m.hidden = !oui; b.setAttribute('aria-expanded', String(!!oui)); if (oui) m.querySelector('button').focus({preventScroll:true}); else if (m.contains(document.activeElement)) b.focus({preventScroll:true}); return true; }
 function ficheJoueur(id, garder){
-  { const x = QU.M.joueurs[id]; if (x && x.etr){   // v194 : joueur d'une sélection lointaine (Coupe du monde) : ni club, ni contrat, ni offre possible dans cette partie
+  { const x = QU.M.joueurs[id]; if (x && x.etr && !x.viv){   // v194 : joueur d'une sélection lointaine (Coupe du monde) : ni club, ni contrat, ni offre possible dans cette partie
     return feuille(`${QU.teteF(esc(nomJ(x)), `${flag(x.nat)} ${esc(D.POSTES[x.poste].nom)} · ${x.age} ans`, `<span class="av-loin">${avatarDe(x, '', null)}</span>`)}<div class="carte"><div class="ligne" style="justify-content:space-between"><span>Note</span><b>${window.QM.note(x)}</b></div><p class="petit mut" style="margin:8px 0 0">Il joue sur un autre continent : on ne le voit qu'en Coupe du monde ou au Mondial des clubs.</p></div>`); } }
   const j = QU.M.joueurs[id]; if (!j) return;
   if (!FJ || FJ.id !== id) FJ = {id, p:j.poste, role:roleCompo(j), onglet:FJ ? FJ.onglet : 'gen', liste:FJ ? FJ.liste : null};
