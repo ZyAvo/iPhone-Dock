@@ -1,4 +1,4 @@
-// mon-ecran-version: 59d0f8f6
+// mon-ecran-version: 343f27d4
 /* QM27 (v83, lot 2 : v84, lot 3 : v85) — écrans : démarrage et emplacements, accueil du club, effectif et fiche joueur, tactique, match en direct,
    calendrier, classements, sauvegardes, aide. Moteur : qm27.js (window.QM) ; données : qm27-donnees.js (window.QMD).
    Sauvegarde : IndexedDB (base « qm27 », une partie par emplacement), sinon localStorage ; résumé des emplacements dans localStorage. */
@@ -1016,7 +1016,8 @@ function afficheMatch(m, s){
   const eu = m.ligue === 'eu', QE = window.QME, moiId = M.manager.club;
   const eq = id => { const c = club(id), r = rangLigue(id), pe = eu ? placeEurope(id) : '', T = (M.tables[c.ligue] || {})[id] || {};
     return `<div class="eq${id === moiId ? ' moi' : ''}">${blason(id, 'g')}<b>${esc(c.nom)}</b><span>${r ? `${ordF(r)} ${eu ? 'en ' + esc(M.ligues[c.ligue].court) : 'du championnat'} · ${T.pts} pt${T.pts > 1 ? 's' : ''}` : loinDe(id) || 'pas encore classé'}</span>${formeLigue(id) ? `<span class="forme">${formeLigue(id)}</span>` : ''}${pe ? `<span class="eu-pl">${esc(QE.COURT || QE.NOM)} : <i>${esc(pe)}</i></span>` : ''}</div>`; };
-  const comp = eu && QE ? `${QE.nomComp(m)} · ${QE.nomTour(m)}` : `${M.ligues[m.ligue].court} · journée ${s.journee}`;
+  const rv = window.QMP && QMP.rivalite ? QMP.rivalite(M, m.dom, m.ext) : {i:0}, rvT = rv.type === 'derby' ? 'Derby' : rv.type === 'classique' ? 'Classique' : rv.i >= 40 ? 'Rivalité' : '';   // v202
+  const comp = (eu && QE ? `${QE.nomComp(m)} · ${QE.nomTour(m)}` : `${M.ligues[m.ligue].court} · journée ${s.journee}`) + (rvT ? ` · ${rvT}${rv.raisons[0] && rv.type === 'derby' ? ' (' + rv.raisons[0].replace(/^Derby /, '') + ')' : ''}` : '');
   return `<div class="carte affiche-j${eu ? ' eu' : ''}"><div class="petit mut" style="text-align:center">${esc(comp)} · ${fmtDate(m.date || s.date)}${m.res ? ` · <b>${m.res.score.join('–')}</b>` : ''}</div>
     <div class="affiche">${eq(m.dom)}<div class="vs">${m.res ? m.res.score.join('–') : 'VS'}</div>${eq(m.ext)}</div><p class="petit mut" style="margin:4px 0 0;text-align:center">Forme : les 5 derniers matchs de championnat (le plus récent à droite).</p></div>`;
 }
@@ -1377,7 +1378,7 @@ function parisHTML(){
 }
 /* v94 : conférence de presse en plusieurs questions (qm27-presse.js) */
 const QP = () => window.QMP;
-const puceFx = ([l, v]) => `<span class="pr-fx ${v > 0 ? 'plus' : 'moins'}">${esc(l)} ${v > 0 ? '+' : '−'}${String(Math.abs(v)).replace('.', ',')}</span>`;
+const puceFx = ([l, v]) => `<span class="pr-fx ${/^Rivalité/.test(l) ? '' : v > 0 ? 'plus' : 'moins'}">${esc(l)} ${v > 0 ? '+' : '−'}${String(Math.abs(v)).replace('.', ',')}</span>`;
 function presseHTML(){
   if (!X || !X.fini || !QP() || !X.presse && REG.presse === false) return '';
   const P = QP().conference(M, X, REG.presseN || 3), TONS = QP().TONS;
@@ -1624,6 +1625,7 @@ document.addEventListener('change', e => {
   if (t.dataset.chg === 'pause'){ REG.pauses[t.dataset.k] = t.checked; regler(); }
   if (t.dataset.chg === 'policeJeu'){ Themes.choisirPoliceJeu(t.value); return; }   // v126
   if (t.dataset.chg === 'modeJeu'){ Themes.choisirModeJeu(t.value); return; }   // v169
+  if ((t.dataset.chg === 'couleurClub' || t.dataset.chg === 'styleStade') && Z_().apparenceClub){ Z_().apparenceClub(t); return; }   // v202
   if (t.dataset.chg === 'progTri'){ (U.progF = U.progF || {poste:'', jeunes:false, tri:'note'}).tri = t.value; rendre(); return; }   // v175
   if (t.dataset.chg === 'noms'){ REG.noms = QM.langueNoms(t.value); regler(); if (M){ QM.nommer(M); sauver(); } if (MONDE_NEUF) QM.nommer(MONDE_NEUF); entete(); toast({local:'Noms dans la langue de chaque pays', en:'Noms en anglais', fr:'Noms en français'}[REG.noms]); }
   if (t.dataset.chg === 'resumes'){ REG.resumes = t.checked ? 'enjeu' : 'tout'; regler(); }

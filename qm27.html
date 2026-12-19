@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="mon-ecran-version" content="8d721db0">
+<meta name="mon-ecran-version" content="379ecdde">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>QM27</title>
 <meta name="apple-mobile-web-app-title" content="QM27">
@@ -20,7 +20,7 @@ body{margin:0;font-size:14px}
 [hidden]{display:none!important}
 </style>
 <!-- v169 : QM27 n'est plus une page de KiosK : ni config/config.js, ni noyau.js, ni garde « page désactivée » -->
-<script src="themes.js?v=43571387"></script>
+<script src="themes.js?v=99d8b346"></script>
 <link rel="preload" href="polices/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="commun.css?v=5b436a95">
 <style>
@@ -46,6 +46,7 @@ body{margin:0;font-size:14px}
   color-scheme:dark;
 }
 *,*::before,*::after{box-sizing:border-box}
+input[type=radio],input[type=checkbox]{accent-color:var(--or)}   /* v202 : cases cochées à l'or du Grimoire (elles restaient bleues) */
 body{margin:0;padding-top:env(safe-area-inset-top, 0px);font:14px/1.45 var(--f-ui);color:var(--ink);background-color:var(--base);-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased;
   font-variant-numeric:tabular-nums;overflow-x:hidden;padding-bottom:calc(var(--nav) + env(safe-area-inset-bottom, 0px))}
 body.sans-nav{padding-bottom:env(safe-area-inset-bottom, 0px)}
@@ -1400,15 +1401,15 @@ html.desk .er{cursor:grab}
 <nav class="qm-nav" id="nav" hidden aria-label="Menus du jeu"><div class="in"></div></nav>
 <input type="file" id="fichier" accept=".json,application/json" hidden>
 <script src="synchro.js?v=848eea30"></script>
-<script src="qm27-donnees.js?v=1bd92e23"></script>
+<script src="qm27-donnees.js?v=83958d2b"></script>
 <script src="qm27-monde.js?v=200a6205"></script>
 <script src="qm27-noms-monde.js?v=7fba8c3a"></script>
-<script src="qm27.js?v=a59bb636"></script>
-<script src="qm27-club.js?v=518c1743"></script>
+<script src="qm27.js?v=ccc84b0b"></script>
+<script src="qm27-club.js?v=6b8c49b4"></script>
 <script src="qm27-carriere.js?v=825a377b"></script>
-<script src="qm27-domaine.js?v=219e3e42"></script>
+<script src="qm27-domaine.js?v=b57003db"></script>
 <script src="qm27-vestiaire.js?v=2df82019"></script>
-<script src="qm27-presse.js?v=eca3b5e6"></script>
+<script src="qm27-presse.js?v=b469af4b"></script>
 <script src="qm27-tactique.js?v=82a3b71f"></script>
 <script src="qm27-bureau.js?v=cf52c8ed"></script>
 <script src="qm27-prix.js?v=aa5e2f34"></script>
@@ -1416,12 +1417,12 @@ html.desk .er{cursor:grab}
 <script src="qm27-nations.js?v=32ea3ecd"></script>
 <script src="qm27-caves.js?v=4140e2a4"></script>
 <script src="qm27-mondial.js?v=81cc52d0"></script>
-<script src="qm27-visuel.js?v=c5774f7c"></script>
-<script src="qm27-ui.js?v=59d0f8f6"></script>
-<script src="qm27-fiche.js?v=43280e4d"></script>
-<script src="qm27-lieux.js?v=531bb27f"></script>
-<script src="qm27-direct.js?v=e185458c"></script>
-<script src="qm27-ecrans.js?v=52ed1bc8"></script>
+<script src="qm27-visuel.js?v=6a327e9d"></script>
+<script src="qm27-ui.js?v=343f27d4"></script>
+<script src="qm27-fiche.js?v=d3041010"></script>
+<script src="qm27-lieux.js?v=a231ea96"></script>
+<script src="qm27-direct.js?v=52a847dd"></script>
+<script src="qm27-ecrans.js?v=62d434a0"></script>
 <script src="qm27-caves-ui.js?v=147273f2"></script>
 <script src="qm27-stats.js?v=d5f7a860"></script>
 <script src="qm27-monde-ui.js?v=ab6990d2"></script>

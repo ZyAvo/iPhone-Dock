@@ -1,4 +1,4 @@
-// mon-ecran-version: 1bd92e23
+// mon-ecran-version: 83958d2b
 /* QM27 (v83, lot 2 : v84, lot 3 : v85) — données du jeu : nations, clubs, banques de noms, balais, commentaires, équilibrage.
    Tout est inventé (clubs, joueurs, balais) ; seul le vocabulaire du sport est gardé. Pas d'affichage ici : window.QMD.
    Ajouter une nation : une entrée dans NATIONS (+ ses noms dans NOMS), ses clubs dans CLUBS avec une ligue de LIGUES. */
@@ -354,7 +354,7 @@ const TEXTES = {
   cognard:['{j} frappe un cognard monstrueux : {a} perd le souaffle.', 'Cognard bien placé de {j}, l\'attaque adverse s\'écroule.', '{j} détourne la trajectoire d\'un poursuiveur adverse d\'un revers sec.', 'Le cognard de {j} siffle aux oreilles de {a}. Ballon perdu !'],
   cognard_att:['{j} envoie un cognard sur l\'attrapeur adverse, qui doit plonger pour l\'éviter.', 'L\'attrapeur adverse est sonné par un cognard de {j} !'],
   cognard_gar:['{j} vise les anneaux : le gardien adverse est bousculé.', 'Cognard sur le gardien adverse, signé {j}. Les anneaux sont exposés.'],
-  blessure:['Aïe. {j} reste au sol après le choc : {b}.', '{j} grimace et se tient le bras… {b}.', 'Mauvaise nouvelle pour {c} : {j} est touché ({b}).'],
+  blessure:['Aïe. {j} ({c}) reste au sol après le choc : {b}.{r}', '{j} ({c}) grimace et se tient le bras… {b}.{r}', 'Mauvaise nouvelle pour {c} : {j} est touché ({b}).{r}'],   // v202 : club et remplaçant
   faute:['Faute de {j} qui accroche le balai adverse dans la zone : penalty !', 'Coup de coude de {j} devant les anneaux, l\'arbitre siffle un penalty.', '{j} bloque le passage en croisant : penalty.'],
   faute_cf:['Faute de {j} au milieu du terrain : coup franc.', '{j} accroche un manche, {r} siffle. Coup franc.', '{j} coupe la trajectoire de trop près : coup franc pour {a}.', 'Petit coup d\'épaule de {j}, {r} ne laisse rien passer : coup franc.'],
   faute_grave:['FAUTE GRAVE de {j} ! Charge dangereuse, {r} est furieux. Penalty.', '{j} percute volontairement un adversaire : faute grave et penalty.'],

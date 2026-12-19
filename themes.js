@@ -1,4 +1,4 @@
-// mon-ecran-version: 43571387
+// mon-ecran-version: 99d8b346
 /* Mon Écran — thèmes de couleurs (v42), communs à toutes les pages.
    Chargé dans <head> juste après noyau.js : applique le thème et le mode choisis dans État avant l'affichage,
    écrit les couleurs du thème et le fond dégradé (calque fixe : sur iPhone, Safari ignore « background-attachment:fixed »
@@ -175,7 +175,7 @@ function ecrireCSS(){
 const DEF = () => CFGv('apparence.palette', 'bleu');
 /* v169 : QM27 est une appli à part (qm27.html) : thème Grimoire imposé, clair ou sombre selon son propre réglage (« qm27:mode »),
    ses propres icônes (manifest-qm27.json) ; le choix de thème de KiosK ne s'y applique plus */
-const JEU = () => (location.pathname.match(/(qm27|dm27)\.html$/) || [])[1] || null;   // v184 : DM27 (District Manager 27), appli à part au même thème
+const JEU = () => (location.pathname.match(/(?:^|\/)(qm27|dm27)(?:\.html)?\/?$/) || [])[1] || null;   // v202 : aussi …/qm27 sans « .html » (GitHub Pages sert la page sous les deux adresses)   // v184 : DM27 (District Manager 27), appli à part au même thème
 const dansJeu = () => !!JEU();
 const JEU_THEME = 'grimoire', MODES = ['clair', 'sombre'];
 const modeJeu = () => { const m = LS.lire((JEU() || 'qm27') + ':mode'); return MODES.includes(m) ? m : 'auto'; };

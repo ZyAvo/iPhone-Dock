@@ -1,4 +1,4 @@
-// mon-ecran-version: 219e3e42
+// mon-ecran-version: b57003db
 /* QM27 (v88, lot 5) — le domaine du club : bâtiments sorciers (niveaux 1 à 5 et améliorations au choix aux niveaux 3 et 5),
    stade en quatre tribunes, Bazar (produits et prix), sponsor maillot et panneaux à négocier, supporters, emprunt à la Banque des Gobelins,
    salle des trophées et palmarès, petits événements. Sans affichage : expose window.QMB (bonus lus par le moteur) et complète window.QMC.
@@ -283,7 +283,8 @@ function supportersSemaine(M, c, S){
   const d = c.dom, m = S.matchs.find(x => x.res && (x.dom === c.id || x.ext === c.id) && x.ligue !== 'sixn');
   let v = (EQ.supporters.equilibre - d.supp) * 0.04;
   if (m){ const k = m.dom === c.id ? 0 : 1, g = Math.sign(m.res.score[k] - m.res.score[1 - k]), adv = club(M, k ? m.dom : m.ext);
-    v += g > 0 ? 2.5 + (adv.rep - c.rep) / 25 : g < 0 ? -2.5 + (adv.rep - c.rep) / 30 : 0;
+    const kr = root.QMP && root.QMP.rivalite ? 1 + root.QMP.rivalite(M, c.id, adv.id).i / 100 : 1;   // v202 : gagner ou perdre contre un rival pèse jusqu'à deux fois plus
+    v += kr * (g > 0 ? 2.5 + (adv.rep - c.rep) / 25 : g < 0 ? -2.5 + (adv.rep - c.rep) / 30 : 0);
     if (m.res.vif === k) v += 0.5; }
   const ref = Math.round(6 + c.rep / 10); v -= Math.max(0, c.prix / ref - 1) * 3; v += Math.max(0, 1 - c.prix / ref) * 1.5;
   for (const [id, st] of Object.entries(d.produits)) if (st.actif && D.PRODUITS.some(p => p[0] === id)) v += PRIX[st.prix].supp;

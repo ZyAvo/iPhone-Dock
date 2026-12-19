@@ -1,4 +1,4 @@
-// mon-ecran-version: e185458c
+// mon-ecran-version: 52a847dd
 /* QM27 (v86, v89, v164) — le match en direct : terrain vu du dessus, radio, adjoint, temps forts, sons, temps mort, fin du match.
    Chargé après qm27-ui.js, dont il reçoit la boîte à outils (window.QMU) ; ses fonctions sont publiées dans window.QMF (v164 : découpage de qm27-ui.js). */
 (() => {
@@ -207,7 +207,9 @@ function avantMatchHTML(){
   const ch = (QU.X.changements || []).filter(([a, b]) => QU.M.joueurs[b]).map(([a, b]) => QU.M.joueurs[a] ? `${court(QU.M.joueurs[a])} → ${court(QU.M.joueurs[b])}` : `${court(QU.M.joueurs[b])} (poste vide)`).join(', ');
   const A = TT() ? TT().adequationCompo(QU.M, {P:e.P, B:e.B, A:e.A, G:e.G, roles:e.roles || {}}, QM.completerTactique(T)) : {};
   let R = null, P = null; if (!QU.X.sixn && TT()) try { const m = QM.matchDuJoueur(QU.M); R = TT().rapport(QU.M, m); P = prevoirLive(QU.X.joueur, true); } catch (er){ console.warn('QM27 avant-match', er); }
-  return `${divinationHTML()}${R ? adversaireHTML(R, QM.completerTactique(T)).replace(/data-act="consigne"/g, 'data-act="consigneAvant"') : ''}${!QU.X.sixn ? plansHTML(true) : ''}${P ? previsionHTML(P, R, 'consigneAvant') : ''}${causerieHTML('avant')}${parisHTML()}<div class="carte"><h2>Ta composition <button data-act="vue" data-v="${QU.X.sixn ? 'selection' : 'tactique'}">Modifier</button></h2>
+  const rvM = !QU.X.sixn && window.QMP && QMP.rivalite ? QMP.rivalite(QU.M, QU.X.e[0].id, QU.X.e[1].id) : null;   // v202 : derby ou rivalité
+  const rvH = rvM && rvM.i >= 40 ? `<div class="carte"><h2>${rvM.type === 'derby' ? 'Jour de derby' : rvM.type === 'classique' ? 'Le classique' : 'Match de rivalité'}</h2><p class="petit" style="margin:0">${esc(rvM.raisons.slice(-2).join(' · '))}</p><p class="petit mut" style="margin:6px 0 0">Stade plus plein, joueurs sous pression : les grands matchs révèlent ceux qui aiment l'enjeu. Gagner ou perdre pèsera double auprès des supporters.</p></div>` : '';
+  return `${rvH}${divinationHTML()}${R ? adversaireHTML(R, QM.completerTactique(T)).replace(/data-act="consigne"/g, 'data-act="consigneAvant"') : ''}${!QU.X.sixn ? plansHTML(true) : ''}${P ? previsionHTML(P, R, 'consigneAvant') : ''}${causerieHTML('avant')}${parisHTML()}<div class="carte"><h2>Ta composition <button data-act="vue" data-v="${QU.X.sixn ? 'selection' : 'tactique'}">Modifier</button></h2>
     ${ch ? `<p class="petit" style="margin:0 0 8px;color:var(--moyen)">Remplacés (blessure ou sélection) : ${esc(ch)}</p>` : ''}
     <div class="liste">${['P', 'B', 'A', 'G'].flatMap(p => e[p].map(id => { const j = QU.M.joueurs[id], a = A[id]; return `<div class="el">${posteB(p)}<div class="t"><b>${pastille(a)} ${flag(j.nat)} ${esc(nomJ(j))}</b><span>Forme ${j.forme} · fatigue ${j.fat} %${a && a.raisons.length ? ' · ' + esc(a.raisons[0]) : ''}</span></div><span class="note ${classeNote(QM.note(j, p))}">${QM.note(j, p)}</span></div>`; })).join('')}</div>
     <p class="petit mut" style="margin:8px 0 0">Attrapeur : ${esc(nomOpt('attrapeur', T.attrapeur))} · rythme ${esc(nomOpt('rythme', T.rythme))} · avec le souafle : ${esc(nomOpt('avec', T.avec).toLowerCase())}, par ${esc(nomOpt('zone', T.zone).toLowerCase())} · sans : ${esc(nomOpt('sans', QM.sansDe(T)).toLowerCase())}</p></div>

@@ -1,4 +1,4 @@
-// mon-ecran-version: a59bb636
+// mon-ecran-version: ccc84b0b
 /* QM27 (v83, lot 2 : v84, lot 3 : v85) — moteur du jeu, sans affichage : window.QM.
    Monde (ligues, clubs, joueurs), calendrier de la saison, simulation des matchs pas à pas (15 s de jeu par pas),
    classements, fin de saison, sauvegarde. Le même code tourne dans la page et dans outils/dev/qm27-essai.mjs.
@@ -337,7 +337,7 @@ function classement(M, ligue){
 function equipeClub(M, clubId){
   const club = M.clubs[clubId]; if (!club.compo) club.compo = compoAuto(M, clubId);
   const c = club.compo; if (!c.roles) rolesAuto(M, c, true);
-  return {id:clubId, nom:club.nom, sigle:club.sigle, couleurs:club.couleurs, tactique:completerTactique({...club.tactique}), balai:root.QMB ? root.QMB.balaiDe(club) : D.BALAIS.find(b => b.id === club.balai) || D.BALAIS[0],
+  return {id:clubId, nom:club.nom, sigle:club.sigle, couleurs:club.couleurs, ...(club.maillot ? {maillot:club.maillot} : {}), tactique:completerTactique({...club.tactique}), balai:root.QMB ? root.QMB.balaiDe(club) : D.BALAIS.find(b => b.id === club.balai) || D.BALAIS[0],
           P:c.P.slice(), B:c.B.slice(), A:c.A.slice(), G:c.G.slice(), banc:c.banc.slice(), rep:club.rep, roles:{...c.roles}, cap:c.cap, pen:c.pen,
           cohesion:club.cohesion ?? 70, usure:club.usure ?? 100, ...(root.QMG && root.QMG.bonusMatch ? root.QMG.bonusMatch(M, club) : {})};   // v127 : maîtrise tactique, mise en place
 }
@@ -673,14 +673,14 @@ function tirerBlessure(r){ const b = r.pondere(D.BLESSURES.map(x => [x, x[3]]));
 function blesser(X, eq, id){
   const b = tirerBlessure(X.r), j = J(X, id);
   X.bless.push({id, eq, ...b});
-  dire(X, 'blessure', eq, {j:nomJ(j), b:b.nom.toLowerCase()}, true, {blesse:id});
   /* remplacement sur blessure (hors des 3 libres) : premier remplaçant du même poste, sinon le meilleur */
   const e = X.e[eq], poste = ['P', 'B', 'A', 'G'].find(p => e[p].includes(id));
   const sorti = new Set(X.sortis || []);
-  const cand = (e.banc || []).filter(x => !sorti.has(x) && J(X, x) && !X.bless.some(bb => bb.id === x));
-  if (!cand.length) return;
-  const n = cand.slice().sort((a, b) => note20(J(X, b), poste) - note20(J(X, a), poste))[0];
-  remplacer(X, eq, id, n, true);
+  const cand = poste ? (e.banc || []).filter(x => !sorti.has(x) && J(X, x) && !X.bless.some(bb => bb.id === x)) : [];
+  const n = cand.length ? cand.slice().sort((a, b) => note20(J(X, b), poste) - note20(J(X, a), poste))[0] : null;
+  /* v202 : l'annonce donne le club du blessé et son remplaçant */
+  dire(X, 'blessure', eq, {j:nomJ(j), b:b.nom.toLowerCase(), r:n ? ` Remplacé par ${nomJ(J(X, n))}.` : ` Personne sur le banc : ${X.e[eq].nom} doit finir sans lui.`}, true, {blesse:id});
+  if (n) remplacer(X, eq, id, n, true);
 }
 function remplacer(X, eq, sort, entre, blessure){
   const e = X.e[eq], poste = ['P', 'B', 'A', 'G'].find(p => e[p].includes(sort));
@@ -816,6 +816,7 @@ function preparerMatch(M, m){
 /* v153 : un match à enjeu (attribut caché « matchs importants ») : phase finale d'une coupe, finale, ou choc entre deux des quatre premiers après la 10e journée */
 function enjeuDe(M, m){
   if (m.neutre || (m.tour && !/^g/.test(m.tour))) return true;
+  if (root.QMP && root.QMP.rivalite && root.QMP.rivalite(M, m.dom, m.ext).i >= 50) return true;   // v202 : derby et grande rivalité
   const L = M.ligues[m.ligue]; if (!L || M.semaine < 14) return false;
   const T = M.tables[m.ligue]; if (!T) return false; const CL = classement(M, m.ligue), rg = id => CL.findIndex(x => x.id === id);
   return rg(m.dom) >= 0 && rg(m.dom) < 4 && rg(m.ext) >= 0 && rg(m.ext) < 4;
@@ -970,6 +971,7 @@ function terminerSemaine(M, X){
   if (S.comp === 'mc'){ if (root.QMW && root.QMW.semaineMc) root.QMW.semaineMc(M, S); }   // v195 : mercredi et samedi d'une semaine sans championnat : ni paie ni entraînement en plus
   else if (C() && !(S.type === 'sixn' && S.comp)) C().semaine(M, S);   // v84 : entraînement, finances, mercato, contrats ; v106 : pas pendant une trêve internationale
   if (root.QMN) root.QMN.apresSemaine(M, S);          // v106 : amicaux, Ligue des nations (tableau final)
+  if (root.QMP && root.QMP.semaineAffaires) root.QMP.semaineAffaires(M, S);   // v202 : rivalités, avis des joueurs, affaires de la semaine
   const prochaine = M.calendrier[M.semaine + 1];
   const jours = prochaine ? Math.round((prochaine.date - S.date) / 864e5) : 7;
   recuperer(M, jours);
@@ -996,6 +998,7 @@ function apresMatchManager(M, m){
   mg.confiance = Math.round(borne(mg.confiance + (res - att) * 10, 0, 100));
   mg.rep = Math.round(borne(mg.rep + (res - att) * 1.6, 1, 100) * 10) / 10;
   mg.bilan = mg.bilan || {g:0, n:0, p:0}; mg.bilan[res === 1 ? 'g' : res === 0 ? 'p' : 'n']++;
+  if (root.QMP && root.QMP.apresMatchRivalite) root.QMP.apresMatchRivalite(M, m);   // v202 : rivalités nées des matchs
   if (C() && C().verifierLicenciement) C().verifierLicenciement(M);   // v85
 }
 
@@ -1164,7 +1167,7 @@ function nommer(M, mode){
     const def = D.CLUBS.find(x => x[0] === c.id); if (!def) continue;
     c.nom = k >= 0 && D.NOMS_CLUBS[c.id] ? D.NOMS_CLUBS[c.id][k] : def[1];
     c.ville = k >= 0 && D.VILLES_LANGUES[c.id] && D.VILLES_LANGUES[c.id][k] || def[2];
-    c.couleurs = [def[6], def[7]];   // v193 : les couleurs suivent toujours les données (avant : COULEURS_REVUES, v130)
+    c.couleurs = c.couleursPerso || [def[6], def[7]];   // v193 : les couleurs suivent toujours les données (avant : COULEURS_REVUES, v130) ; v202 : sauf celles choisies dans la fiche du club
   }
   const nomL = (L, cible) => { const n = L.noms && L.noms[mode] || L.noms && L.noms.local; if (n){ cible.nom = n[0]; cible.court = n[1]; } };
   for (const L of (root.QMW && root.QMW.TOUTES_LIGUES) || D.LIGUES){ nomL(L, L); if (M.ligues && M.ligues[L.id]) nomL(L, M.ligues[L.id]); }

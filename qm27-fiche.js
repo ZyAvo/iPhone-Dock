@@ -1,4 +1,4 @@
-// mon-ecran-version: 43280e4d
+// mon-ecran-version: d3041010
 /* QM27 (v161, v164) — la fiche joueur en page entière : onglets, tuiles, attributs, moral, carrière, flèches et glisser.
    Chargé après qm27-ui.js, dont il reçoit la boîte à outils (window.QMU) ; ses fonctions sont publiées dans window.QMF (v164 : découpage de qm27-ui.js). */
 (() => {
@@ -113,6 +113,9 @@ function ongletMoral(j){
   if (j.contrat && j.contrat.fin <= QU.M.saison && j.club) L.push(['m', 'Son contrat se termine cet été.']);
   if (j.bless) L.push(['m', 'Blessé : il ronge son frein.']);
   if (j.forme >= 8) L.push(['b', 'En grande forme.']); else if (j.forme <= 4) L.push(['m', 'En petite forme.']);
+  { const P_ = window.QMP, mg_ = QU.M.manager; if (P_ && P_.avis && mg_ && mg_.club && (mon || connu(j) >= 50)){ const av = P_.avis(QU.M, j);   // v202 : avis sur le manager, rêves
+      L.push([av >= 15 ? 'b' : av <= -15 ? 'm' : '', `Son avis sur toi : ${P_.avisTexte(av).toLowerCase()}.`]); }
+    const rc = j.reve && club(j.reve.club); if (rc) L.push([j.reve.rival === (j.club === mg_.club) && j.reve.rival ? 'm' : 'b', `Rêve de jouer pour ${esc(rc.nom)}${j.reve.porte ? (j.reve.rival ? ' : tu lui as ouvert la porte' : ' : ta porte lui est ouverte') : ''}.`]); }
   const vu = mon || connu(j) >= 80, perso = vu ? ['pro', 'amb', 'reg', 'gm', 'ada', 'loy'].filter(x => j.cache[x] != null).map(x => `<div class="el"><div class="t"><b>${esc(traitCache(x, j.cache[x]))}</b><span>${esc((D.CACHES.find(y => y[0] === x) || [, x])[1])}</span></div></div>`).join('') : '';
   return `<div class="carte fj-moral"><div class="fj-moral-h">${visageMoral(j.moral, 54)}<div><b>${Math.round(j.moral)} / 100</b><span>${MORAUX[k][1]}</span></div></div>
       ${mon && j.mh && j.mh.length > 1 ? `${sparkMoral(j.mh)}<p class="petit mut" style="margin:2px 0 0">Les ${j.mh.length} dernières semaines.</p>` : mon ? '<p class="petit mut" style="margin:6px 0 0">La courbe se remplit semaine après semaine (16 semaines gardées).</p>' : ''}</div>

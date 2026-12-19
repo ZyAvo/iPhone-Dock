@@ -1,4 +1,4 @@
-// mon-ecran-version: c5774f7c
+// mon-ecran-version: 6a327e9d
 /* QM27 (v87) — graphismes dessinés par le code, sans image : blasons des clubs, maillots, avatars, radar du profil.
    Tout est déterministe : un club ou une personne a toujours le même dessin (graine = identifiant).
    window.QMV = {blason, maillot, avatar, radar, couleursNation, emblemeDe}. Aucune dépendance (QMD seulement pour les prénoms). */
@@ -138,15 +138,17 @@ const MOTIFS = {
 };
 /* v99 : maillots illustrés (images/qm27/maillots/<id>-d|e.webp, recolorés aux couleurs de chaque club et nation) */
 const aMaillot = id => !!(D() && id && (D().CLUBS.some(x => x[0] === id) || !!D().NATIONS[id]));
+/* v202 : couleurs choisies dans la fiche du club : le maillot illustré (teint d'avance aux couleurs d'origine) laisse place au maillot dessiné */
+const couleursOrigine = c => { const d = D() && c && D().CLUBS.find(x => x[0] === c.id); return !d || !c.couleurs || (String(c.couleurs[0]).toLowerCase() === String(d[6]).toLowerCase() && String(c.couleurs[1]).toLowerCase() === String(d[7]).toLowerCase()); };
 function maillot(c, num, cls, sponsor){   // v88 : nom du sponsor sur la poitrine
-  if (c && aMaillot(c.id) && !c.dessin){
+  if (c && aMaillot(c.id) && !c.dessin && (!c.maillot || c.maillot === 'illus') && couleursOrigine(c)){   // v202 : modèle choisi dans la fiche du club (c.maillot)
     const sp = sponsor ? sponsor.split(' ')[0].toUpperCase().replace(/[<&>]/g, '') : '', aNum = num !== undefined && num !== null && num !== '';
     return `<svg class="mt img ${cls || ''}" viewBox="0 0 40 40" aria-hidden="true"><image href="${IMAGES}maillots/${c.id}-${c.ext ? 'e' : 'd'}.webp" x="0" y="0" width="40" height="40" preserveAspectRatio="xMidYMid meet"/>
       ${sp ? `<rect x="12.4" y="13.2" width="15.2" height="5" rx="1.1" fill="#ffffff" opacity=".93"/><text x="20" y="17" text-anchor="middle" font-size="${Math.min(3.4, 24 / Math.max(6, sp.length + 1))}" font-weight="800" font-family="system-ui,-apple-system,sans-serif" fill="#16202c">${sp}</text>` : ''}
       ${aNum ? `<text x="20" y="${sp ? 28.4 : 26.4}" text-anchor="middle" font-size="${String(num).length > 1 ? 12 : 13}" font-weight="900" font-family="system-ui,-apple-system,sans-serif" fill="#ffffff" stroke="#14181f" stroke-width="2.6" stroke-linejoin="round" paint-order="stroke">${num}</text>` : ''}</svg>`;
   }
   const r = rng('maillot' + c.id), [c1, c2] = c.couleurs || ['#445', '#ddd'];
-  const motif = c.motif || pondere(r, [['uni', 2.2], ['rayures', 1.2], ['cerceaux', 1], ['chevron', 1.2], ['echarpe', 1], ['moitie', 0.7], ['manches', 1], ['epaules', 1]]);
+  const motif = (c.maillot && MOTIFS[c.maillot] ? c.maillot : c.motif) || pondere(r, [['uni', 2.2], ['rayures', 1.2], ['cerceaux', 1], ['chevron', 1.2], ['echarpe', 1], ['moitie', 0.7], ['manches', 1], ['epaules', 1]]);
   const t = contraste(c1, c2) >= 1.4 ? c2 : ton(c1, 0.35), id = uid();
   const cn = motif === 'uni' || motif === 'epaules' || motif === 'manches' ? lisible(c1, c2) : (lum(c1) > 0.55 ? '#16202c' : '#ffffff');
   return `<svg class="mt ${cls || ''}" viewBox="0 0 40 40" aria-hidden="true"><defs><clipPath id="${id}"><path d="${MAILLOT}"/></clipPath></defs>
@@ -469,5 +471,5 @@ function trophee(k, titre){
     <rect x="18" y="22" width="4" height="10" fill="${or}"/><path d="M12 32h16l2 6H10z" fill="${melange(or, '#000000', 0.2)}"/><rect x="9" y="38" width="22" height="7" rx="1" fill="#4a3a2a"/><path d="M14 9c0 4 1 7 4 8" stroke="#fff" stroke-width="1.2" opacity=".55" fill="none"/></svg>`;
 }
 
-root.QMV = {contCoupe, coupeSrc, posteImg, entrImg, logoSponsor, BAT_IMG, coupeImg, prixImg, produitImg, colorierProduits, IMAGES, VISAGES, visageDe, attribuerVisages, blasonDessin, batimentDessin, embleme, EMBL, blason, maillot, avatar, radar, couleursNation, emblemeDe, feminin, EMB, EMBLEMES, lisible, melange, batiment, trophee};
+root.QMV = {aMaillot, couleursOrigine, MOTIFS_MAILLOT:Object.keys(MOTIFS), contCoupe, coupeSrc, posteImg, entrImg, logoSponsor, BAT_IMG, coupeImg, prixImg, produitImg, colorierProduits, IMAGES, VISAGES, visageDe, attribuerVisages, blasonDessin, batimentDessin, embleme, EMBL, blason, maillot, avatar, radar, couleursNation, emblemeDe, feminin, EMB, EMBLEMES, lisible, melange, batiment, trophee};
 })(typeof window !== 'undefined' ? window : globalThis);

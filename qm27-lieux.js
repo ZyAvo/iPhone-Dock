@@ -1,4 +1,4 @@
-// mon-ecran-version: 531bb27f
+// mon-ecran-version: a231ea96
 /* QM27 (v88…v163, v164) — les lieux du club : domaine et bâtiments, stade, Bazar, buvette et carnet de recettes, partenaires, salle des trophées, banque, divination.
    Chargé après qm27-ui.js, dont il reçoit la boîte à outils (window.QMU) ; ses fonctions sont publiées dans window.QMF (v164 : découpage de qm27-ui.js). */
 (() => {
@@ -108,12 +108,17 @@ function ficheBat(k){
 /* v176 : le stade illustré en une seule image (images/qm27/stade/<style>-<palier>.webp, 1536 × 1024) : le style suit le championnat,
    le palier la capacité (moins de 12 000 places, 25 000, 40 000, puis l'arène). Remplace le stade façon FM98 en pièces (v112), dont les images ont été retirées en v199.
    L'agrandissement se fait tribune par tribune depuis la liste « Tribunes » ; un chantier est signalé sur l'image. */
-const STADE_STYLE = {bi:'avalon', la:'circe', sc:'yggdrasil', ce:'walpurgis',   // v194 : les championnats du monde empruntent un style en attendant leurs images
-  ja:'avalon', qu:'circe', ed:'circe', lu:'circe', dj:'circe', an:'circe', mo:'yggdrasil', im:'avalon', lo:'yggdrasil', na:'circe', si:'walpurgis', bu:'avalon'};
+const STADE_STYLE = {bi:'avalon', la:'circe', sc:'yggdrasil', ce:'walpurgis',   // v202 : les six styles du monde, chacun pour deux championnats
+  ja:'jackalope', lu:'jackalope', qu:'quetzal', ed:'quetzal', dj:'djinn', an:'djinn', mo:'baobab', im:'baobab', lo:'soie', si:'soie', na:'lagon', bu:'lagon'};
+/* v202 : style forcé depuis la fiche du club (c.stadeStyle) ; seuls les styles aux quatre paliers dessinés sont proposés */
+const STADES_COMPLETS = {avalon:'Avalon (îles brumeuses)', circe:'Circé (Méditerranée)', yggdrasil:'Yggdrasil (Nord)', walpurgis:'Walpurgis (forêts d\'Europe centrale)',
+  jackalope:'Grands espaces (Amérique du Nord)', quetzal:'Pyramides et volcans (Amérique latine)', djinn:'Ocre et palmiers (Afrique du Nord et de l\'Ouest)',
+  baobab:'Chutes et savane (Afrique australe et de l\'Est)', soie:'Route de la soie (Asie)', lagon:'Lagon et bois sculpté (Asie du Sud-Est et Océanie)'};
+const styleStade = c => (c.stadeStyle && STADES_COMPLETS[c.stadeStyle] ? c.stadeStyle : STADE_STYLE[c.ligue]) || 'avalon';
 const STADE_PALIERS = [12000, 25000, 40000], NOM_PALIER = ['Terrain de village', 'Stade de ville', 'Grand stade', 'Arène majestueuse'];
 const palierStade = cap => 1 + STADE_PALIERS.filter(x => cap >= x).length;
 function stadeIllustre(c){
-  const st = STADE_STYLE[c.ligue] || 'avalon', p = palierStade(c.stade), suiv = STADE_PALIERS[p - 1], tr = c.travaux.find(x => x.type === 'stade');
+  const st = styleStade(c), p = palierStade(c.stade), suiv = STADE_PALIERS[p - 1], tr = c.travaux.find(x => x.type === 'stade');
   const cote = {N:'nord', S:'sud', E:'est', O:'ouest'}[c.dom.cote] || '';
   return `<figure class="stade-ill"><img src="${V.IMAGES}stade/${st}-${p}.webp" alt="${NOM_PALIER[p - 1]} de ${esc(c.nom)} : ${c.stade.toLocaleString('fr-FR')} places" decoding="async">
     <figcaption><span class="badge">${NOM_PALIER[p - 1]}</span>${suiv ? `<span class="badge">palier suivant à ${suiv.toLocaleString('fr-FR')} places</span>` : '<span class="badge tit">Palier maximal</span>'}${tr ? `<span class="badge chantier">🔨 Travaux${cote ? ' · tribune ' + cote : ''} · ${tr.fin - (QU.M.tic || 0)} sem.</span>` : ''}</figcaption></figure>`;
@@ -277,5 +282,5 @@ function divinationHTML(){
 }
 
 
-Object.assign(window.QMF = window.QMF || {}, {POS_DOM, VUE_BAT, nomBat, pips, coutEntretien, stadePlan, batPlan, CLAIRIERES, COURT_BAT, planIllustre, planDomaine, vueDomaine, ficheBat, palierStade, STADE_STYLE, stadeIllustre, stadeVue, vueStade, vueBoutique, carnetRecettes, vueBuvette, vuePartenaires, VITRINE, vitrineHTML, vueTrophees, banqueHTML, divinationHTML});
+Object.assign(window.QMF = window.QMF || {}, {POS_DOM, VUE_BAT, nomBat, pips, coutEntretien, stadePlan, batPlan, CLAIRIERES, COURT_BAT, planIllustre, planDomaine, vueDomaine, ficheBat, palierStade, STADES_COMPLETS, styleStade, STADE_STYLE, stadeIllustre, stadeVue, vueStade, vueBoutique, carnetRecettes, vueBuvette, vuePartenaires, VITRINE, vitrineHTML, vueTrophees, banqueHTML, divinationHTML});
 })();

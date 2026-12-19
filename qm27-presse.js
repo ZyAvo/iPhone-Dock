@@ -1,4 +1,4 @@
-// mon-ecran-version: eca3b5e6
+// mon-ecran-version: b469af4b
 /* QM27 (v94) — conférences de presse, sans affichage. Expose window.QMP. Chargé après qm27-vestiaire.js.
    Après chaque match : 1 à 3 questions (réglage), posées par des médias différents et tirées selon le contexte
    (résultat, vif d'or, joueurs du match, blessures, série, classement, objectif, mercato, vestiaire, supporters, finances,
@@ -34,6 +34,11 @@ const TONS = {
   respectueux:['Respectueux', ['{m} salue {adv}', 'Fair-play à {c}']],
   franc:['Franc', ['{m} joue cartes sur table', 'Le constat lucide de {m}']],
   polemique:['Polémique', ['{m} s\'en prend à l\'arbitre', 'Polémique après {c} – {adv}']],
+  ferme:['Ferme', ['{m} remet les choses à leur place', '{m} répond du tac au tac']],   // v202 : tons des affaires
+  accueillant:['Accueillant', ['{m} ouvre sa porte à {j}', '{j} attendu à {c} ?']],
+  prudent:['Prudent', ['{m} reste prudent au sujet de {j}', 'Pas de rumeur, assure {m}']],
+  froid:['Froid', ['{m} ferme la porte à {j}', 'Glacial, {m} ignore {j}']],
+  comprehensif:['Compréhensif', ['{m} comprend {j}', 'Porte entrouverte pour {j}']],
 };
 /* effets : eq = moral de tout le groupe, j = moral du joueur visé, aut = les autres, conf = président, supp = supporters, rep = réputation, pr = relation presse */
 const SUJETS = {
@@ -279,27 +284,39 @@ const SUJETS = {
     ['drole', 'Elle porte chance, je ne la change plus.', {pr:2}],
     ['calme', 'Je laisse la mode à Sorcière Hebdo.', {pr:1}],
     ['evasif', 'On parle de Quidditch, ici ?', {pr:-2}]]},
+  /* ---- v202 : rivalités (derby, classique, rivalité née des matchs) ; riv = intensité de la rivalité avec l'adversaire ---- */
+  rivalV:{w:x => x.riv && x.riv.i >= 40 && x.res > 0 ? 7 : 0, m:'local', club:x => x.advId, q:['Victoire dans {rivNom} ! Que représente ce succès ?', 'Battre {adv}, ça a une saveur particulière ?'],
+    r:[
+    ['collectif', 'C\'est pour les supporters. Ils attendaient ce match depuis des semaines.', {supp:3, eq:1}],
+    ['provocateur', '{adv} a jusqu\'au match retour pour s\'en remettre.', {supp:4, riv:8, rep:-0.2}],
+    ['respectueux', 'Un grand rival mérite le respect, même battu.', {riv:-6, rep:0.3, pr:1, supp:-1}],
+    ['humble', 'Trois points, comme les autres. On ne s\'enflamme pas.', {eq:1, supp:-1}]]},
+  rivalD:{w:x => x.riv && x.riv.i >= 40 && x.res < 0 ? 7 : 0, m:'local', club:x => x.advId, q:['Défaite face à {adv}. La plus dure à avaler de la saison ?', 'Perdre {rivNom}, ça laisse des traces ?'],
+    r:[
+    ['humble', 'Je m\'excuse auprès des supporters. Ce match-là, on n\'a pas le droit de le perdre.', {supp:3, conf:-1}],
+    ['combatif', 'Le match retour arrive. On s\'en souviendra.', {eq:2, supp:2, riv:5}],
+    ['respectueux', 'Ils ont été meilleurs, je les félicite.', {rep:0.3, riv:-4, supp:-2}],
+    ['polemique', 'On nous a volé ce match.', {supp:2, riv:8, rep:-0.4}]]},
+  rivalProchain:{w:x => x.rivProchain && x.rivProchain.i >= 40 ? 3 : 0, m:'radio', club:x => x.prochainId, q:['Prochain match : {prochain}. On sent déjà la tension en ville ?', '{prochain} arrive. Un match comme les autres ?'],
+    r:[
+    ['calme', 'Un match à trois points. On le prépare comme les autres.', {eq:1, riv:-3}],
+    ['combatif', 'Non. Celui-là, tout le monde l\'attend, nous les premiers.', {supp:2, eq:1, riv:4}],
+    ['provocateur', 'Qu\'ils viennent. Notre stade va leur sembler très petit.', {supp:3, riv:8, rep:-0.2}]]},
 };
 const PAS_DE_COMMENTAIRE = {pr:-2}, QUITTER = {pr:-5, rep:-0.2};
 
-/* v200 : plus de réponse gratuite. 39 sujets sur 41 proposaient une réponse sans aucun effet négatif : chaque ton a maintenant un prix, ajouté aux réponses qui n'en avaient pas
-   (premier effet de la liste que la réponse ne donne pas déjà). Les réponses évasives coûtaient déjà (presse). */
-const PRIX = {
-  calme:[['supp', -1], ['conf', -1], ['pr', -1]], humble:[['supp', -1], ['conf', -1], ['eq', -1]], respectueux:[['supp', -1], ['eq', -1]], collectif:[['supp', -1], ['pr', -1], ['conf', -1]],
-  elogieux:[['aut', -2], ['conf', -1]], protecteur:[['aut', -1, 1], ['supp', -1], ['pr', -1]], ambitieux:[['eq', -1], ['pr', -1], ['rep', -0.2]], confiant:[['pr', -1], ['rep', -0.2]], combatif:[['pr', -1], ['conf', -1]],
-  drole:[['conf', -1], ['supp', -1]], franc:[['conf', -1], ['supp', -1]], exigeant:[['j', -2, 1], ['eq', -1]], provocateur:[['rep', -0.3], ['conf', -1]], critique:[['eq', -2]], polemique:[['rep', -0.4]] };
-for (const [k, S] of Object.entries(SUJETS)) for (const a of S.r){ if (Object.values(a[2]).some(v => v < 0) || !Object.keys(a[2]).length) continue;
-  const p = (PRIX[a[0]] || []).find(([c, , cible]) => !(c in a[2]) && !(cible && !S.cible) && !(c === 'aut' && !S.cible) && !(k === 'selection' && ['supp', 'conf'].includes(c))) || ['pr', -1]; a[2] = {...a[2], [p[0]]:(a[2][p[0]] || 0) + p[1]}; }
-
+/* v202 : les « prix » ajoutés d'office en v200 (un malus pris dans une table selon le ton, quelle que soit la question) sont retirés : ils donnaient
+   des effets sans logique (préserver un joueur fâchait les supporters). Chaque réponse garde ses effets écrits, et tout effet négatif est expliqué (RAISONS). */
 /* le contexte, l'usure d'un ton et le caractère du joueur visé changent les effets d'une réponse ; renvoie {fx, note} */
 const TONS_DOUX = ['calme', 'drole', 'confiant', 'collectif', 'humble'], TONS_DURS = ['exigeant', 'critique'];
 function ajuster(M, P, q, ton, fx0){
   const mg = M.manager, cx = P.ctx, fx = {...fx0}, notes = []; if (!mg || ton === 'evasif') return {fx, note:''};
   const plus = (k, v) => { fx[k] = Math.round(((fx[k] || 0) + v) * 10) / 10; };
-  if (cx.crise && ['calme', 'drole', 'confiant'].includes(ton)){ plus('conf', -1); plus('supp', -1); notes.push('Après un tel résultat, la réponse passe mal.'); }
-  if (cx.crise && TONS_DURS.includes(ton)){ plus('conf', 1); if (fx.eq < 0 && cx.ambiance >= 60) fx.eq = Math.round(fx.eq / 2 * 10) / 10; notes.push('Après un tel résultat, la fermeté est attendue.'); }
-  if (cx.res > 0 && ['critique', 'polemique'].includes(ton)){ plus('eq', -1); notes.push('Se plaindre après une victoire agace le groupe.'); }
-  if (cx.serieV && ton === 'exigeant'){ plus('eq', 1.5); notes.push('En pleine série, l\'exigence garde le groupe éveillé.'); }
+  const hors = !!q.affaire;   // v202 : une affaire ne parle pas du match : les règles liées au résultat ne s'y appliquent pas
+  if (!hors && cx.crise && ['calme', 'drole', 'confiant'].includes(ton)){ plus('conf', -1); plus('supp', -1); notes.push('Après un tel résultat, la réponse passe mal.'); }
+  if (!hors && cx.crise && TONS_DURS.includes(ton)){ plus('conf', 1); if (fx.eq < 0 && cx.ambiance >= 60) fx.eq = Math.round(fx.eq / 2 * 10) / 10; notes.push('Après un tel résultat, la fermeté est attendue.'); }
+  if (!hors && cx.res > 0 && ['critique', 'polemique'].includes(ton)){ plus('eq', -1); notes.push('Se plaindre après une victoire agace le groupe.'); }
+  if (!hors && cx.serieV && ton === 'exigeant'){ plus('eq', 1.5); notes.push('En pleine série, l\'exigence garde le groupe éveillé.'); }
   const j = q.cible && M.joueurs[q.cible]; if (j && fx.j < 0 && j.cache){ const p = j.cache.pro || 11; fx.j = Math.round(fx.j * Math.max(0.4, Math.min(1.5, 1.6 - p / 18))); if (p >= 15) notes.push('Un vrai professionnel : il l\'accepte.'); else if (p <= 7) notes.push('Il le prend très mal.'); }
   const T = mg.tons || [], n = T.filter(t => t === ton).length;   // les neuf dernières réponses, trois conférences
   if (n >= 2){ for (const k in fx) if (fx[k] > 0) fx[k] = n >= 4 ? 0 : Math.round(fx[k] * 5) / 10; if (n >= 4) plus('pr', -2); notes.push(n >= 4 ? 'Toujours la même chanson : les journalistes n\'écoutent plus.' : 'Déjà entendu : l\'effet s\'use.'); }
@@ -324,6 +341,210 @@ function verifierPromesses(M, X, x){
 /* relance d'un journaliste après une esquive, ou quand la relation est mauvaise (une fois par conférence) */
 const RELANCE = {q:['Vous n\'avez pas répondu. Nos lecteurs attendent autre chose.', 'Permettez-moi d\'insister : que se passe-t-il vraiment ?', 'On a l\'impression que vous cachez quelque chose. On se trompe ?'],
   r:[['franc', 'Très bien. Ce soir, je ne suis pas satisfait de mon propre travail.', {pr:3, conf:-2}], ['calme', 'Je vous ai dit ce que j\'avais à dire, avec tout le respect que je vous dois.', {pr:-1, conf:1}], ['provocateur', 'Écrivez ce que vous voulez, vous le ferez de toute façon.', {pr:-4, supp:2}]]};
+
+/* ---------- v202 : rivalités, caractère du manager, avis des joueurs, affaires de la semaine ----------
+   Rivalités : de proximité (deux clubs d'une même ville = derby ; deux grands d'un même pays = classique), calculées sans rien enregistrer,
+   plus celles nées des matchs du manager (finale, élimination directe, humiliation, match houleux, lutte pour le titre) et des affaires,
+   gardées dans M.rivalites {clé triée « a|b » : {i, r:[raisons]}}, qui retombent de 30 % chaque saison.
+   Caractère : trois axes (-100 à 100) nourris par chaque réponse à la presse : dip (diplomate − / provocateur +), exi (protecteur − / exigeant +),
+   fla (discret − / flamboyant +). Avis d'un joueur sur le manager : sa personnalité (attributs cachés) face à ce caractère, la réputation du manager
+   et ce qu'il a vécu (j.avMg : éloges ou critiques publiques, affaires). Il joue sur le salaire demandé, les refus, les prolongations et un peu sur le moral.
+   Affaires : rares (au moins 6 semaines d'écart, environ trois par saison), annoncées par hibou et posées à la conférence suivante. */
+const saisonTxt = M => `${M.saison}-${String((M.saison + 1) % 100).padStart(2, '0')}`;
+const clubDe = (M, id) => (M.clubs && M.clubs[id]) || (M.reserve && M.reserve[id]) || null;
+const cleRiv = (a, b) => a < b ? a + '|' + b : b + '|' + a;
+/* derbys de proximité (aucun club ne partage sa ville) : deux voisins ou deux rivaux historiques par pays ; nom propre facultatif après « = » */
+const DERBYS = Object.fromEntries(('liverpool-york,london-oxford=Derby de la Tamise,canterbury-norwich,aberdeen-inverness=Derby des Highlands,edinburgh-stirling,cardiff-swansea=Derby du pays de Galles,'
+  + 'dublin-cork,rennes-brest=Derby breton,nantes-rennes=Derby de l\'Ouest,bordeaux-toulouse=Derby de la Garonne,marseille-montpellier=Derby de la Méditerranée,lyon-grenoble=Derby des Alpes,'
+  + 'strasbourg-besancon=Derby de l\'Est,lille-reims=Derby du Nord,paris-marseille=Le Classique,milano-torino=Derby d\'Italie,roma-napoli=Derby du Soleil,bologna-firenze=Derby de l\'Apennin,'
+  + 'venezia-verona=Derby de Vénétie,trieste-venezia,bari-benevento=Derby du Sud,genova-torino,bergamo-milano,palermo-napoli,madrid-barcelona=El Clásico,sevilla-toledo,stockholm-goteborg,uppsala-stockholm,'
+  + 'malmo-kobenhavn=Derby de l\'Øresund,oslo-bergen,trondheim-tromso,helsinki-turku,tampere-helsinki,aarhus-odense,reykjavik-akureyri,berlin-hamburg=Nordderby,munchen-koln,krakow-warszawa,'
+  + 'amsterdam-rotterdam=De Klassieker,utrecht-amsterdam,bruxelles-antwerpen,wien-salzburg,praha-brno,newyork-salem,neworleans-seattle,montreal-quebec=Derby de la Belle Province,toronto-montreal,'
+  + 'habana-santiagocuba,santodomingo-santiagodom,kingston-montegobay,portofspain-sanfernando,mexico-guadalajara=Clásico de México,oaxaca-merida,guatemala-xela,sanjose-cartago=Clásico tico,'
+  + 'copan-yoro,sansalvador-izalco,panama-colon,bogota-medellin,cali-barranquilla,caracas-maracaibo,quito-guayaquil,cusco-nazca,lapaz-potosi,saopaulo-rio=Clássico Rio–São Paulo,'
+  + 'buenosaires-rosario,santiago-valparaiso,montevideo-salto,asuncion-ciudaddeleste,casablanca-fes,alger-oran,carthage-sousse,cairo-alexandria,lagos-benincity,accra-kumasi,dakar-thies,'
+  + 'abidjan-yamoussoukro,bamako-tombouctou,douala-yaounde,kinshasa-lubumbashi,libreville-portgentil,brazzaville-pointenoire,luanda-malanje,johannesburg-capetown,nairobi-mombasa,addisabeba-harar,'
+  + 'zanzibar-arusha,harare-victoriafalls,lusaka-livingstone,beijing-xian,tokyo-osaka=Derby Tokyo–Osaka,seoul-busan,ulaanbaatar-dalanzadgad,hanoi-danang,bangkok-chiangmai,jakarta-surabaya,'
+  + 'kualalumpur-penang,manila-cebu,singapore-jurong,mumbai-delhi,tehran-isfahan,dubai-sharjah,riyadh-jeddah,doha-alrayyan,melbourne-sydney,auckland-wellington,suva-lautoka')
+  .split(',').map(x => { const [p, n] = x.split('='), [a, b] = p.split('-'); return [cleRiv(a, b), n || '']; }));
+function baseRivalite(M, a, b){
+  const A = clubDe(M, a), B = clubDe(M, b); if (!A || !B || a === b) return {i:0};
+  const d = DERBYS[cleRiv(a, b)]; if (d != null) return {i:55, type:'derby', txt:d || `Derby ${A.ville}–${B.ville}`};
+  if (A.nat && A.nat === B.nat && A.rep >= 70 && B.rep >= 70){
+    const top = Object.values(M.clubs).filter(c => c.nat === A.nat).sort((p, q) => q.rep - p.rep).slice(0, 3).map(c => c.id);
+    if (top.includes(a) && top.includes(b)) return {i:30, type:'classique', txt:'Le classique du pays'};
+  }
+  return {i:0};
+}
+function rivalite(M, a, b){
+  if (!M || !a || !b || a === b) return {i:0, type:null, raisons:[]};
+  const base = baseRivalite(M, a, b), e = (M.rivalites || {})[cleRiv(a, b)], i = Math.min(100, Math.round(base.i + (e ? e.i : 0)));
+  return {i, type:base.type || (i >= 40 ? 'rivalite' : null), raisons:[...(base.txt ? [base.txt] : []), ...(e ? e.r : [])]};
+}
+function ajouterRivalite(M, a, b, v, raison){
+  if (!a || !b || a === b) return 0; const R = M.rivalites || (M.rivalites = {}), k = cleRiv(a, b), e = R[k] || (R[k] = {i:0, r:[]}), avant = e.i;
+  e.i = Math.round(borne(e.i + v, 0, 100)); if (raison && !e.r.includes(raison)) e.r = [...e.r, raison].slice(-3);
+  if (!e.i && !e.r.length) delete R[k];
+  return e.i - avant;
+}
+function rivalitesDe(M, id){ return Object.values(M.clubs).filter(c => c.id !== id).map(c => ({club:c.id, ...rivalite(M, id, c.id)})).filter(x => x.i >= 20).sort((p, q) => q.i - p.i); }
+const TOURS_TXT = {qf1:'quart de finale', qf2:'quart de finale', sf1:'demi-finale', sf2:'demi-finale', f:'finale'};
+function apresMatchRivalite(M, m){
+  const mg = M.manager, U = mg && mg.club && M.clubs[mg.club]; if (!U || !m || !m.res || m.ligue === 'sixn' || (m.dom !== U.id && m.ext !== U.id)) return;
+  const k = m.dom === U.id ? 0 : 1, adv = k ? m.dom : m.ext, A = M.clubs[adv]; if (!A) return;
+  const sc = m.res.score, d = sc[k] - sc[1 - k], st = saisonTxt(M), L = [];
+  if (m.tour && !/^g/.test(m.tour)){ const t = TOURS_TXT[m.tour] || 'match à élimination';
+    L.push(m.tour === 'f' ? [20, `Finale ${st} ${d > 0 ? 'gagnée' : 'perdue'}`] : [/2$/.test(m.tour) || m.comp === 'mc' ? 10 : 4, `${t[0].toUpperCase() + t.slice(1)} ${st}`]); }
+  if (Math.abs(d) >= 250) L.push([8, `${d > 0 ? 'Victoire écrasante' : 'Humiliation'} ${sc[k]}–${sc[1 - k]} (${st})`]);
+  if ((m.res.ca || []).some(c => c[2] !== 'j')) L.push([4, `Match houleux (${st})`]); else if ((m.res.bless || []).length >= 2) L.push([3, `Match rugueux (${st})`]);
+  if (m.ligue === U.ligue && M.ligues[U.ligue]){ const CL = Q().classement(M, U.ligue), rg = id => CL.findIndex(x => x.id === id), S = Q().semaine(M) || {};
+    const der = Math.max(0, ...M.calendrier.map(s => s.journee || 0)); if (rg(U.id) <= 1 && rg(adv) >= 0 && rg(adv) <= 1 && (S.journee || 0) >= der - 5) L.push([10, `Lutte pour le titre ${st}`]); }
+  for (const [v, t] of L) ajouterRivalite(M, U.id, adv, v, t);
+}
+
+/* caractère du manager */
+const CARAC_TON = {provocateur:{dip:6, fla:3}, polemique:{dip:5}, critique:{dip:2, exi:6}, respectueux:{dip:-5}, calme:{dip:-2, fla:-3}, humble:{dip:-3, fla:-3},
+  drole:{fla:4, dip:-1}, combatif:{dip:1, fla:1}, exigeant:{exi:5}, protecteur:{exi:-6}, elogieux:{exi:-2, fla:1}, collectif:{exi:-2}, franc:{exi:2}, ambitieux:{fla:4},
+  confiant:{fla:2}, evasif:{fla:-4}, ferme:{dip:2, exi:2}, accueillant:{fla:3}, prudent:{dip:-2, fla:-2}, froid:{fla:-2}, comprehensif:{exi:-4, dip:-2}};
+const caractere = M => { const mg = M.manager || {}; return mg.carac || (mg.carac = {dip:0, exi:0, fla:0}); };
+function marquerCaractere(M, d){ if (!M.manager || !d) return; const k = caractere(M); for (const x of ['dip', 'exi', 'fla']) k[x] = Math.round(borne(k[x] * 0.96 + (d[x] || 0), -100, 100) * 10) / 10; }
+const AXES = [['exi', 'Protecteur', 'Exigeant'], ['dip', 'Diplomate', 'Provocateur'], ['fla', 'Discret', 'Flamboyant']];
+function caracTexte(M){
+  const k = caractere(M), t = (v, pos, neg) => v >= 60 ? 'très ' + pos : v >= 25 ? pos : v <= -60 ? 'très ' + neg : v <= -25 ? neg : null;
+  const L = [t(k.exi, 'exigeant', 'protecteur'), t(k.dip, 'provocateur', 'diplomate'), t(k.fla, 'flamboyant', 'discret')].filter(Boolean);
+  return L.length ? `La presse te décrit comme un manager ${L.length > 1 ? L.slice(0, -1).join(', ') + ' et ' + L[L.length - 1] : L[0]}.` : 'Ton style reste neutre : la presse ne t\'a pas encore cerné.';
+}
+function caracHTML(M){
+  const k = caractere(M);
+  return `<div class="carte"><h2>Caractère</h2><p style="margin:0 0 10px">${caracTexte(M)}</p>${AXES.map(([x, g, d]) => { const v = k[x] || 0, l = Math.abs(v) / 2;
+    return `<div style="display:grid;grid-template-columns:5.6em 1fr 5.6em;gap:8px;align-items:center;margin:6px 0"><span class="petit" style="text-align:right">${g}</span><div style="position:relative;height:8px;border-radius:4px;background:var(--card-2);border:1px solid var(--line)"><i style="position:absolute;top:-1px;bottom:-1px;${v < 0 ? `right:50%;width:${l}%` : `left:50%;width:${l}%`};background:var(--or);border-radius:4px"></i><i style="position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:var(--ink-faint)"></i></div><span class="petit">${d}</span></div>`; }).join('')}
+    <p class="petit mut" style="margin:8px 0 0">Il se forge réponse après réponse devant la presse. Les fragiles aiment être protégés, les ambitieux aiment l'exigence, les grands professionnels n'aiment pas les provocations : leur avis sur toi pèse sur les salaires, les transferts et les prolongations.</p></div>`;
+}
+/* avis d'un joueur sur le manager, de -100 à 100 */
+function avis(M, j){
+  const mg = M.manager; if (!mg || !j) return 0; const k = caractere(M), C = j.cache || {}, c = x => C[x] ?? 11;
+  let v = 0;
+  v += k.dip > 0 ? k.dip / 100 * (-(c('pro') - 9) * 2 + (c('gm') - 11) * 0.8) : -k.dip / 100 * (c('pro') - 9) * 1.2;
+  v += k.exi > 0 ? k.exi / 100 * ((c('amb') - 10) * 1.2 + (c('pro') - 10) * 1.2 - (c('frag') - 9) * 1.8) : -k.exi / 100 * ((c('frag') - 8) * 1.6 + (c('loy') - 10) - (c('amb') - 12) * 0.8);
+  v += k.fla > 0 ? k.fla / 100 * (c('amb') - 10) * 1.5 : -k.fla / 100 * (c('pro') - 10);
+  v = v * 2.5 + (mg.rep - 50) / 2.5 + (j.avMg || 0);
+  if (j.reve && !j.reve.rival && j.reve.club === mg.club) v += 15;
+  return Math.round(borne(v, -100, 100));
+}
+const avisTexte = v => v >= 40 ? 'T\'apprécie beaucoup' : v >= 15 ? 'T\'apprécie' : v > -15 ? 'Neutre à ton égard' : v > -40 ? 'Réservé à ton égard' : 'Ne t\'aime pas';
+function facteurAvis(M, j){ const mg = M.manager || {}, rv = j.reve && !j.reve.rival && j.reve.club === mg.club ? (j.reve.porte ? 0.1 : 0.05) : 0; return borne(1 - avis(M, j) / 600 - rv, 0.75, 1.25); }
+function refusAvis(M, j){
+  const mg = M.manager; if (!mg || !mg.club) return null; const rv = j.reve && !j.reve.rival && j.reve.club === mg.club;
+  if (!rv && avis(M, j) <= -50) return `${nomJ(j)} n'a pas envie de jouer sous tes ordres.`;
+  if (j.club && (j.cache || {}).loy >= 14 && rivalite(M, j.club, mg.club).i >= 60) return `${nomJ(j)} est trop attaché à ${clubDe(M, j.club).nom} pour rejoindre son rival.`;
+  return null;
+}
+
+/* effets négatifs expliqués (réponses écrites avant la v202 ; les affaires ont leur propre explication) */
+const RAISONS = {eq:'Le groupe le prend pour lui.', j:'Le joueur visé le prend mal.', aut:'Les autres joueurs se sentent oubliés.', conf:'Le président attendait autre chose.',
+  supp:'Les supporters attendaient autre chose.', rep:'Le milieu trouve la sortie déplacée.', pr:'Les journalistes repartent sans rien.', poste:'Ils craignent pour leur place.'};
+const RAISONS_TON = {
+  respectueux:{supp:'Les supporters attendaient plus de mordant.'}, protecteur:{supp:'Les supporters voulaient que quelqu\'un rende des comptes.', eq:'Le groupe trouve que tu en fais trop.'},
+  humble:{conf:'Le président n\'aime pas voir son entraîneur s\'excuser.', supp:'Les supporters voulaient savourer.'}, critique:{eq:'Le groupe se sent visé publiquement.', j:'Être critiqué en public, ça ne passe pas.'},
+  exigeant:{eq:'Le groupe aurait aimé savourer un peu.', j:'Il espérait plus de reconnaissance.'}, ambitieux:{eq:'Le groupe sent la pression monter.', conf:'Le président trouve l\'objectif imprudent.'},
+  polemique:{rep:'S\'en prendre à l\'arbitre fait mauvais genre.', pr:'La presse n\'aime pas les excuses.', conf:'Le président n\'aime pas les polémiques.'},
+  provocateur:{rep:'Le milieu trouve ça arrogant.', conf:'Le président n\'aime pas ce genre de sortie.', supp:'Les supporters n\'ont pas aimé le ton.', pr:'Les journalistes n\'aiment pas être bousculés.'},
+  franc:{eq:'Le groupe aurait préféré que ça reste au vestiaire.', j:'Il apprend par la presse qu\'il pourrait partir.', supp:'Les supporters n\'aiment pas entendre qu\'un joueur est à vendre.', conf:'Le président n\'aime pas ce constat public.'},
+  collectif:{j:'Il aurait aimé qu\'on parle de lui.', supp:'Les supporters espéraient des renforts.'}, elogieux:{aut:'Les autres se sentent oubliés.'}, evasif:{pr:'Les journalistes repartent les mains vides.'},
+  combatif:{conf:'Le président attendait plus de recul.'}, calme:{supp:'Les supporters attendaient plus de passion.'}, drole:{conf:'Le président n\'a pas ri.'}};
+function raisons(q, a, fx, c0){
+  const rem = t => String(t).replace('{club}', c0 ? c0.nom : '');
+  if (a.why) return rem(a.why);
+  const L = [...new Set(Object.entries(fx).filter(([k, v]) => v < 0 && k !== 'riv').map(([k]) => (RAISONS_TON[a.ton] || {})[k] || RAISONS[k]).filter(Boolean))];
+  return L.slice(0, 2).join(' ');
+}
+
+/* ---------- les affaires ---------- */
+const AFFAIRES = {
+  critique:{media:'souaffle', themes:{
+    style:['Le jeu de {c} ? On s\'endort dans les tribunes.', '{c} ne joue pas au Quidditch, il le subit.'],
+    dur:['{m} use ses joueurs jusqu\'à la corde. Ça finira mal.', 'Chez {m}, on hurle plus qu\'on n\'entraîne.'],
+    tendre:['{m} couve ses joueurs comme des œufs de dragon. Aucune exigence.', 'À {c}, personne n\'est jamais responsable de rien.'],
+    bavard:['{m} parle beaucoup. Qu\'il gagne d\'abord quelque chose.', 'Moins de conférences, plus de travail, {m}.'],
+    argent:['Avec l\'argent de {c}, n\'importe qui gagnerait.', '{m} ? Un carnet de chèques avec un sifflet.'],
+    resultats:['{c} ? Aucune idée de jeu, et ça se voit au classement.', 'Je ne vois pas ce que {m} apporte à {c}.']},
+    q:'{coach}, l\'entraîneur de {riv}, a déclaré : « {cit} » Que lui répondez-vous ?'},
+  venir:{media:'gazette', q:['{j} ({club}) l\'a confié : « Jouer sous les ordres de {m}, c\'est mon rêve. » Votre réaction ?', '{j} ({club}) l\'a dit à la radio : porter le maillot de {c}, c\'est son rêve. Votre réaction ?']},
+  rival:{media:'hebdo', q:['{j} a confié avoir toujours rêvé de jouer pour {riv}. Comment le prenez-vous ?', 'Interrogé par Sorcière Hebdo, {j} a avoué que {riv} était le club de son enfance. Un problème ?']},
+};
+function nouvelleAffaire(M, kForce){
+  const mg = M.manager, U = mg && mg.club && M.clubs[mg.club]; if (!U) return null;
+  const r = Q().hasard(Q().melange(M.graine, M.tic || 0, 'affaire')), n20 = j => Q().note20(j, j.poste);
+  const S = Q().semaine(M) || {}, cands = [];
+  /* entraîneur rival : le plus grand rival, sinon le prochain adversaire, sinon un club réputé du championnat */
+  { let c = rivalitesDe(M, U.id).map(x => M.clubs[x.club]).find(Boolean);
+    if (!c) for (let i = M.semaine + 1; i < M.calendrier.length && !c; i++){ const m = (M.calendrier[i].matchs || []).find(m => m.ligue === U.ligue && (m.dom === U.id || m.ext === U.id)); if (m) c = M.clubs[m.dom === U.id ? m.ext : m.dom]; }
+    if (c) cands.push(['critique', 5, c]); }
+  /* un joueur d'un autre club rêve de venir */
+  { const mien = U.effectif.map(id => M.joueurs[id]).filter(Boolean).map(n20).sort((a, b) => a - b), med = mien[Math.floor(mien.length / 2)] || 12;
+    const L = Object.values(M.clubs).filter(c => c.id !== U.id && c.rep <= U.rep + 8).flatMap(c => c.effectif.map(id => M.joueurs[id])).filter(j => j && !j.pret && j.age <= 31 && (j.cache || {}).amb >= 11 && n20(j) >= med && avis(M, j) >= 0 && !(j.reve && j.reve.club === U.id));
+    if (L.length) cands.push(['venir', 3, r.choix(L.sort((a, b) => avis(M, b) - avis(M, a)).slice(0, 6))]); }
+  /* (rare, une fois par saison) un de tes joueurs rêve d'un rival */
+  if (mg.affRival !== M.saison){ const riv = [...rivalitesDe(M, U.id).map(x => M.clubs[x.club]), ...Object.values(M.clubs).filter(c => c.ligue === U.ligue).sort((a, b) => b.rep - a.rep)].find(c => c && c.id !== U.id && c.rep >= U.rep + 3);
+    const L = U.effectif.map(id => M.joueurs[id]).filter(j => j && !j.pret && (j.cache || {}).loy <= 8 && (j.cache || {}).amb >= 12 && !j.reve);
+    if (riv && L.length) cands.push(['rival', 1, [r.choix(L), riv]]); }
+  const C = kForce ? cands.filter(c => c[0] === kForce) : cands; if (!C.length) return null;
+  let v = r() * C.reduce((t, c) => t + c[1], 0), pick = C[0]; for (const c of C){ v -= c[1]; if (v <= 0){ pick = c; break; } }
+  const [k, , o] = pick, A = {k, t:M.tic || 0};
+  if (k === 'critique'){ const en = root.QMG && root.QMG.entraineurDe ? root.QMG.entraineurDe(M, o) : null, kc = caractere(M), T = AFFAIRES.critique.themes, CL = Q().classement(M, U.ligue), rg = CL.findIndex(x => x.id === U.id) + 1;
+    const th = kc.dip >= 25 ? 'bavard' : kc.exi >= 25 ? 'dur' : kc.exi <= -25 ? 'tendre' : U.rep >= o.rep + 8 ? 'argent' : rg > CL.length / 2 ? 'resultats' : 'style';
+    Object.assign(A, {club:o.id, coach:en ? en.nom : `L'entraîneur de ${o.nom}`, cit:r.choix(T[th])});
+    Q().message(M, `${A.coach} s'en prend à toi`, `Dans Le Souaffle, ${A.coach} (${o.nom}) a lancé : « ${remplirAff(A.cit, M, U)} »\n\nTu pourras lui répondre à ta prochaine conférence de presse.`, 'presse'); }
+  if (k === 'venir'){ Object.assign(A, {j:o.id, club:o.club, q:r.choix(AFFAIRES.venir.q)});
+    Q().message(M, `${nomJ(o)} rêve de rejoindre ${U.nom}`, `${nomJ(o)} (${M.clubs[o.club].nom}, ${o.age} ans) l'a dit dans La Gazette du sorcier : jouer pour toi, c'est son rêve.\n\nLa presse attend ta réaction à la prochaine conférence.`, 'presse'); }
+  if (k === 'rival'){ const [j, c] = o; mg.affRival = M.saison; Object.assign(A, {j:j.id, club:c.id, q:r.choix(AFFAIRES.rival.q)});
+    Q().message(M, `${nomJ(j)} et ${c.nom}`, `Sorcière Hebdo publie une confidence de ${nomJ(j)} : ${c.nom} est le club de ses rêves. Le vestiaire et les supporters n'en parlent plus que de ça.\n\nTu devras réagir à la prochaine conférence de presse.`, 'presse'); }
+  mg.affaire = A; mg.affT = M.tic || 0; return A;
+}
+const remplirAff = (t, M, U) => String(t).replace(/\{c\}/g, U.nom).replace(/\{m\}/g, M.manager.nom);
+function questionAffaire(M, x){
+  const mg = M.manager, A = mg && mg.affaire, U = x.U; if (!A || !U) return null;
+  const c = M.clubs[A.club], j = A.j ? M.joueurs[A.j] : null; if (!c || (A.j && !j) || (A.k === 'rival' && j.club !== U.id) || (A.k === 'venir' && j.club === U.id)){ delete mg.affaire; return null; }
+  const derby = rivalite(M, U.id, c.id).type === 'derby', st = saisonTxt(M), rem = t => remplirAff(t, M, U).replace(/\{riv\}/g, c.nom).replace(/\{club\}/g, c.nom).replace(/\{coach\}/g, A.coach || '').replace(/\{j\}/g, j ? nomJ(j) : '').replace(/\{cit\}/g, A.cit ? remplirAff(A.cit, M, U) : '');
+  const [media, journaliste] = MEDIAS[AFFAIRES[A.k].media], base = {k:'aff_' + A.k, affaire:true, media:remplir(media, x), journaliste, club:c.id, cible:j ? j.id : null};
+  const R = (ton, t, fx, why, act, cr) => ({ton, t:rem(t), fx, ...(why ? {why} : {}), ...(act ? {act} : {}), ...(cr ? {cr} : {})});
+  if (A.k === 'critique') return {...base, raison:`Prise de bec avec ${A.coach} (${st})`, q:rem(AFFAIRES.critique.q), r:[
+    R('drole', 'Je l\'invite à prendre un thé à la buvette. Il verra que je ne mords pas.', derby ? {riv:-8, pr:2, supp:-1} : {riv:-8, pr:2}, derby ? 'Les supporters voulaient une vraie réponse au voisin.' : 'Tu désamorces : la tension retombe.'),
+    R('ferme', 'Je respecte {coach}, mais je n\'ai pas de leçon à recevoir. On se parlera sur le terrain.', {riv:6, supp:2, eq:1}, 'Une réponse nette : tes joueurs et tes supporters apprécient.'),
+    R('provocateur', 'Qu\'il s\'occupe de son équipe : vu ses résultats, il a du travail.', {riv:14, supp:derby ? 5 : 3, eq:1, rep:-0.3, pr:1}, 'Les tiens adorent. Le milieu, moins : la rivalité s\'envenime.'),
+    R('calme', 'Je ne commente pas les propos des autres entraîneurs.', {riv:-3, pr:-1}, 'Les journalistes espéraient mieux, mais l\'affaire retombe.', null, {dip:-3, fla:-4})]};
+  if (A.k === 'venir'){ const nP = NOM_POSTES[j.poste] || 'joueurs';
+    return {...base, poste:j.poste, raison:`${nomJ(j)} veut rejoindre ${U.nom} (${st})`, q:rem(A.q), r:[
+    R('accueillant', 'Ma porte lui est ouverte. Les bons joueurs sont toujours les bienvenus ici.', {riv:8, pr:2, poste:-3}, `Il sera plus facile à recruter. ${c.nom} n'apprécie pas, et tes ${nP} s'inquiètent.`, 'porte'),
+    R('prudent', 'C\'est flatteur. Mais il appartient à {club}, et je respecte ça.', {rep:0.2, pr:1}, 'Il retient ta réponse : un peu plus facile à convaincre, sans froisser personne.', 'flatte'),
+    R('froid', 'Je ne parle pas des joueurs des autres clubs.', {pr:-1}, 'Il se sent éconduit, et les journalistes restent sur leur faim.', 'froid')]}; }
+  if (A.k === 'rival') return {...base, raison:`${nomJ(j)} rêve de ${c.nom} (${st})`, q:rem(A.q), r:[
+    R('critique', 'Il porte le maillot de {c}. Qu\'il le respecte, ou qu\'il le rende.', {j:-8, supp:3, eq:1, riv:5}, 'Les supporters et le vestiaire apprécient la fermeté. Lui, beaucoup moins.', 'recadre'),
+    R('drole', 'Moi, je rêvais d\'être attrapeur. On a tous nos rêves d\'enfant.', {pr:2, supp:-1}, 'L\'humour désamorce, mais les supporters auraient voulu plus de fermeté.', 'rire'),
+    R('comprehensif', 'Je le comprends. S\'il veut partir, on en parlera, mais en attendant il joue pour nous.', {j:4, supp:-3}, `Il t'en sait gré, et ${c.nom} pourrait faire une offre au mercato. Les supporters grincent.`, 'porteRival'),
+    R('exigeant', 'Il est sur la liste des transferts. Personne n\'est plus grand que le club.', {j:-6, supp:2, eq:-1}, 'Les supporters approuvent ; le vestiaire trouve la sanction dure.', 'vendre')]};
+  return null;
+}
+const ACTIONS = {
+  porte:(M, q) => { const j = M.joueurs[q.cible]; if (j){ j.reve = {club:M.manager.club, porte:1, s:M.saison}; j.avMg = borne((j.avMg || 0) + 15, -50, 50); } },
+  flatte:(M, q) => { const j = M.joueurs[q.cible]; if (j){ j.reve = {club:M.manager.club, porte:0, s:M.saison}; j.avMg = borne((j.avMg || 0) + 8, -50, 50); } },
+  froid:(M, q) => { const j = M.joueurs[q.cible]; if (j){ delete j.reve; j.avMg = borne((j.avMg || 0) - 10, -50, 50); } },
+  recadre:(M, q) => { const j = M.joueurs[q.cible]; if (j){ j.reve = {club:q.club, rival:1, porte:0, s:M.saison}; j.avMg = borne((j.avMg || 0) - 10, -50, 50); } },
+  rire:(M, q) => { const j = M.joueurs[q.cible]; if (j) j.reve = {club:q.club, rival:1, porte:0, s:M.saison}; },
+  porteRival:(M, q) => { const j = M.joueurs[q.cible]; if (j){ j.reve = {club:q.club, rival:1, porte:1, s:M.saison}; j.avMg = borne((j.avMg || 0) + 8, -50, 50); } },
+  vendre:(M, q) => { const j = M.joueurs[q.cible], U = M.clubs[M.manager.club]; if (j && U){ j.reve = {club:q.club, rival:1, porte:1, s:M.saison}; j.avMg = borne((j.avMg || 0) - 15, -50, 50); U.aVendre = U.aVendre || []; if (!U.aVendre.includes(j.id)) U.aVendre.push(j.id); } },
+};
+/* chaque semaine : saison nouvelle (les rivalités retombent), avis qui s'estompent, un peu de moral selon l'avis, affaire éventuelle */
+function semaineAffaires(M, S){
+  const mg = M.manager, U = mg && mg.club && M.clubs[mg.club]; if (!U) return;
+  if (M.rivSaison == null) M.rivSaison = M.saison;
+  if (M.rivSaison !== M.saison){ M.rivSaison = M.saison; for (const [k, e] of Object.entries(M.rivalites || {})){ e.i = Math.round(e.i * 0.7); if (e.i < 3) delete M.rivalites[k]; } }
+  for (const j of Object.values(M.joueurs)){ if (j.avMg) j.avMg = Math.abs(j.avMg) < 0.5 ? 0 : Math.round(j.avMg * 0.97 * 10) / 10; if (!j.avMg) delete j.avMg; if (j.reve && j.reve.s < M.saison - 1) delete j.reve; }
+  for (const id of U.effectif){ const j = M.joueurs[id]; if (j) j.moral = borne(j.moral + borne(avis(M, j) / 250, -0.3, 0.3), 5, 100); }
+  if (mg.affaire && (M.tic || 0) - mg.affaire.t > 3) delete mg.affaire;
+  if (mg.affaire || (S && S.type === 'sixn') || (M.tic || 0) - (mg.affT ?? -99) < 6) return;
+  if (Q().hasard(Q().melange(M.graine, M.tic || 0, 'affaire?'))() < 0.15) nouvelleAffaire(M);
+}
 
 /* ---------- Contexte du match ---------- */
 function contexte(M, X){
@@ -359,9 +580,12 @@ function contexte(M, X){
     const p = root.QMG && root.QMG.profil ? root.QMG.profil(M) : null; x.finContrat = !!(p && p.contrat && p.contrat.fin <= M.saison && x.journee >= 10);
     for (let i = M.semaine; i < M.calendrier.length && !x.prochain; i++){
       const m = (M.calendrier[i].matchs || []).find(m => m.ligue !== 'sixn' && (m.dom === U.id || m.ext === U.id) && !m.res && m.id !== X.idMatch);
-      if (m) x.prochain = M.clubs[m.dom === U.id ? m.ext : m.dom].nom;
+      if (m){ x.prochainId = m.dom === U.id ? m.ext : m.dom; x.prochain = M.clubs[x.prochainId].nom; }
     }
     x.ville = U.ville || U.nom;
+    x.advId = X.e[adv].id; x.riv = M.clubs[x.advId] ? rivalite(M, U.id, x.advId) : null;   // v202
+    x.rivNom = x.riv && x.riv.type === 'derby' ? 'le derby' : x.riv && x.riv.type === 'classique' ? 'le classique' : 'ce match de rivalité';
+    x.rivProchain = x.prochainId ? rivalite(M, U.id, x.prochainId) : null;
   } else { x.serie = 0; x.ville = x.c; x.budget = 0; x.ambiance = 60; }
   x.deVille = (/^[aeiouyhéèêâîôûAEIOUYHÉÈÊÂÎÔÛ]/.test(x.ville) ? 'd\'' : 'de ') + x.ville;
   return x;
@@ -385,18 +609,20 @@ function conference(M, X, n){
   }
   const qs = choisis.map(k => {
     const s = SUJETS[k], cible = s.cible ? s.cible(x) : null, [media, journaliste] = MEDIAS[s.m];
-    return {k, media:remplir(media, x), journaliste, cible:cible ? cible.id : null, visePasMoi:!!s.visePasMoi,
+    return {k, media:remplir(media, x), journaliste, cible:cible ? cible.id : null, visePasMoi:!!s.visePasMoi, club:s.club ? s.club(x) : null,
       q:remplir(s.q[Math.floor(r() * s.q.length)], x, cible),
-      r:s.r.filter(a => !a[3] || a[3](x)).map(a => ({ton:a[0], t:remplir(a[1], x, cible), fx:a[2]}))};
+      r:s.r.filter(a => !a[3] || a[3](x)).map(a => ({ton:a[0], t:remplir(a[1], x, cible), fx:a[2], ...(a[4] ? {why:a[4]} : {})}))};
   });
   X.presse = {qs, i:0, faits:[], fin:false, ctx:{c:x.c, adv:x.adv, m:x.mg ? x.mg.nom : '', sixn:x.sixn, res:x.res, rang:x.rang || 0, ambiance:x.ambiance ?? 60, crise:k0 === 'lourde' || (x.res < 0 && x.serie >= 3), serieV:x.res > 0 && x.serie >= 3}};
+  /* v202 : l'affaire de la semaine (entraîneur rival, joueur qui rêve de venir ou de partir) passe en deuxième question */
+  const qa = !x.sixn ? questionAffaire(M, x) : null; if (qa) X.presse.qs.splice(Math.min(1, X.presse.qs.length), 0, qa);
   /* v200 : les promesses passées sont rappelées avant les questions */
   for (const p of verifierPromesses(M, X, x)) X.presse.faits.push({q:p.q, media:'La Gazette du sorcier', ton:p.ok ? 'confiant' : 'franc', t:p.ok ? 'Je n\'ai qu\'une parole.' : 'Les circonstances ont changé.', puces:appliquer(M, X, p.fx, null), cible:null, poids:0, note:p.ok ? 'Promesse tenue.' : 'Promesse non tenue.'});
   if (!x.sixn && root.QMK && root.QMK.parole(M)){ X.parole = true; X.presse.parole = true; }   // v187
   return X.presse;
 }
 /* applique les effets, renvoie les puces [libellé, valeur, type] */
-function appliquer(M, X, fx, cibleId){
+function appliquer(M, X, fx, cibleId, opts){
   const mg = M.manager, U = !X.sixn && mg && mg.club ? M.clubs[mg.club] : null, out = [];
   const ids = U ? U.effectif : [...['P', 'B', 'A', 'G'].flatMap(p => X.e[X.joueur][p] || []), ...(X.e[X.joueur].banc || [])];
   const eff = ids.map(id => M.joueurs[id]).filter(Boolean), cible = cibleId && M.joueurs[cibleId] && ids.includes(cibleId) ? M.joueurs[cibleId] : null;
@@ -410,12 +636,21 @@ function appliquer(M, X, fx, cibleId){
   if (mg && mg.presse == null) mg.presse = 50;
   if (fx.rep && mg){ const v = fx.rep * (fx.rep > 0 ? 0.6 + mg.presse / 125 : 1); mg.rep = Math.round(borne(mg.rep + v, 1, 100) * 10) / 10; out.push(['Réputation', Math.round(v * 10) / 10]); }
   if (fx.pr && mg){ mg.presse = Math.round(borne(mg.presse + fx.pr, 0, 100)); out.push(['Presse', fx.pr]); }
+  /* v202 : rivalité avec le club visé, inquiétude des joueurs du même poste, souvenir d'une réponse publique chez le joueur visé */
+  if (fx.riv && U && opts && opts.club && opts.club !== U.id && M.clubs[opts.club]){ const v = ajouterRivalite(M, U.id, opts.club, fx.riv, fx.riv > 0 && opts.raison ? opts.raison : null); if (v) out.push([`Rivalité · ${M.clubs[opts.club].nom}`, v]); }
+  if (fx.poste && U && opts && opts.poste){ const L = eff.filter(j => j.poste === opts.poste && j.id !== cibleId); for (const j of L) mor(j, fx.poste); if (L.length) out.push([`Tes ${NOM_POSTES[opts.poste] || 'joueurs'}`, fx.poste]); }
+  if (cible && fx.j) cible.avMg = borne((cible.avMg || 0) + fx.j * 1.5, -50, 50);
   return out;
 }
+const NOM_POSTES = {P:'poursuiveurs', B:'batteurs', A:'attrapeurs', G:'gardiens'};
 function repondre(M, X, idx){
   const P = X.presse; if (!P || P.fin) return null;
   const q = P.qs[P.i], a = idx >= 0 ? q.r[idx] : null, fx = a ? a.fx : idx === -2 ? QUITTER : PAS_DE_COMMENTAIRE;
-  const aj = a ? ajuster(M, P, q, a.ton, fx) : {fx, note:''}, puces = appliquer(M, X, aj.fx, q.cible);   // v200
+  const aj = a ? ajuster(M, P, q, a.ton, fx) : {fx, note:''};   // v200
+  const c0 = q.club && M.clubs[q.club], puces = appliquer(M, X, aj.fx, q.cible, {club:q.club, poste:q.poste, raison:q.raison});
+  if (a){ const why = raisons(q, a, aj.fx, c0); if (why) aj.note = [why, aj.note].filter(Boolean).join(' ');   // v202 : chaque effet négatif est expliqué
+    marquerCaractere(M, a.cr || CARAC_TON[a.ton]); if (a.act && ACTIONS[a.act]) ACTIONS[a.act](M, q); }
+  if (q.affaire && M.manager) delete M.manager.affaire;
   if (a){ promettre(M, X, P, q, a.ton); const mg = M.manager; if (mg && a.ton !== 'evasif') mg.tons = [...(mg.tons || []), a.ton].slice(-9); }
   P.faits.push({note:aj.note, q:q.q, media:q.media, ton:a ? a.ton : 'evasif', t:a ? a.t : idx === -2 ? '(Tu quittes la salle de presse.)' : 'Pas de commentaire.', puces, cible:q.cible, poids:Object.values(fx).reduce((s, v) => s + Math.abs(v), 0)});
   P.i++;
@@ -439,5 +674,6 @@ function terminer(M, X){
 /* compatibilité : l'ancienne question unique */
 function questionPresse(M, X){ const P = conference(M, X, 1), q = P.qs[0]; return {k:q.k, q:q.q, r:q.r.map((a, i) => [String(i), a.t])}; }
 
-root.QMP = {ajuster, conference, repondre, contexte, TONS, SUJETS, MEDIAS, questionPresse};
+root.QMP = {ajuster, conference, repondre, contexte, TONS, SUJETS, MEDIAS, questionPresse,
+  rivalite, ajouterRivalite, rivalitesDe, apresMatchRivalite, caractere, caracTexte, caracHTML, avis, avisTexte, facteurAvis, refusAvis, semaineAffaires, nouvelleAffaire, AFFAIRES};   // v202
 })(typeof window !== 'undefined' ? window : globalThis);

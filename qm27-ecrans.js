@@ -1,4 +1,4 @@
-// mon-ecran-version: 52ed1bc8
+// mon-ecran-version: 62d434a0
 /* QM27 (v91, lot 8) — écrans du domaine et du bureau. Chargé après qm27-ui.js, dont il reçoit la boîte à outils (window.QMU).
    Carte du domaine (accueil Club) et ses lieux, bureau du président, profil du manager, salle des trophées et records,
    boîte de réception, effectif en colonnes, annuaire des clubs, calendrier par mois et par saison, entraînement programmable, menu Plus. */
@@ -792,7 +792,7 @@ ${onglets}
   </div><div>
     ${p.contrat ? `<div class="carte"><h2>Contrat</h2><div class="stat" style="grid-template-columns:1fr auto"><span style="text-align:left;font-weight:400">Club</span><b>${esc(club(p.contrat.club).nom)}</b>
       <span style="text-align:left;font-weight:400">Salaire</span><b>${eur(p.contrat.sal)} / semaine</b><span style="text-align:left;font-weight:400">Fin</span><b>${lab(p.contrat.fin)}</b></div></div>` : ''}
-    ${Z.reputationHTML()}
+    ${Z.reputationHTML()}${window.QMP && QMP.caracHTML ? QMP.caracHTML(M_) : ''}
   </div></div>`}`;
 }
 ACT.pointMgr = d => { const p = G().profil(M()); if (p.fige) return; p.pool = p.pool || 0; const k = d.k, v = p.attrs[k];
@@ -1143,8 +1143,48 @@ function vueClubFiche(){
   <div class="onglets" role="tablist">${[mien ? 'general' : 'scout', 'contrats', 'saison'].map(k => `<button role="tab" class="${FC.vue === k ? 'on' : ''}" data-act="fcVue" data-v="${k}">${VUES_EFF[k].nom}</button>`).join('')}</div>
   <div class="carte tj-carte">${tableJoueurs(L, {vue:mien && FC.vue === 'scout' ? 'general' : !mien && FC.vue === 'general' ? 'scout' : FC.vue, tri:FC.tri, sens:FC.sens, K:mien ? c.compo : null, act:'fcTri', nat:c.nat})}</div>
   <p class="petit mut">Notes estimées par ton recruteur (fourchettes en gris). Touche un joueur pour sa fiche : « Superviser » pour le suivre de près.</p>
-  ${palmaresClub(c)}`;
+  ${rivaliteClub(c, mien)}${palmaresClub(c)}${apparenceClub(c)}`;
 }
+/* v202 : rivalité de ce club avec le tien (ou tes rivaux, sur ta propre fiche) */
+const NOM_RIV = r => r.type === 'derby' ? 'Derby' : r.type === 'classique' ? 'Classique' : r.i >= 70 ? 'Grande rivalité' : 'Rivalité';
+const pipsRiv = i => '●'.repeat(Math.max(1, Math.round(i / 25))) + '○'.repeat(4 - Math.max(1, Math.round(i / 25)));
+function rivaliteClub(c, mien){
+  const P = window.QMP, M_ = M(), moi = M_.manager.club; if (!P || !P.rivalite || !moi) return '';
+  if (mien){ const L = P.rivalitesDe(M_, moi).slice(0, 5); if (!L.length) return '';
+    return `<div class="carte"><h2>Tes rivaux</h2><div class="liste">${L.map(r => { const k = club(r.club); return `<button class="el" data-act="ficheClub" data-c="${k.id}">${blason(k.id, 'p')}<div class="t"><b>${esc(k.nom)}</b><span>${esc(NOM_RIV(r))} · ${esc(r.raisons.slice(-2).join(' · ') || 'proximité')}</span></div><span class="mut" title="Intensité ${r.i} / 100">${pipsRiv(r.i)}</span></button>`; }).join('')}</div>
+      <p class="petit mut" style="margin:8px 0 0">Face à un rival : plus de monde au stade, un match à enjeu, et une victoire ou une défaite qui pèse jusqu'à deux fois plus auprès des supporters.</p></div>`; }
+  const r = P.rivalite(M_, moi, c.id); if (r.i < 20) return '';
+  return `<div class="carte"><h2>${esc(NOM_RIV(r))} <span class="mut petit" title="Intensité ${r.i} / 100">${pipsRiv(r.i)}</span></h2>${r.raisons.length ? `<ul class="fj-facteurs">${r.raisons.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
+    <p class="petit mut" style="margin:6px 0 0">Leurs joueurs les plus fidèles refusent de venir chez toi, et ${esc(c.nom)} te vend ses joueurs plus cher.</p></div>`;
+}
+/* v202 : couleurs du club (maillots, pièces teintées, tableaux) et stade illustré, modifiables pour n'importe quel club */
+const hex6 = x => { const t = String(x || '').trim().toLowerCase(); return /^#[0-9a-f]{6}$/.test(t) ? t : /^#[0-9a-f]{3}$/.test(t) ? '#' + [...t.slice(1)].map(h => h + h).join('') : '#777777'; };
+function apparenceClub(c){
+  const F = window.QMF || {}, S = F.STADES_COMPLETS || {}, perso = !!(c.couleursPerso || c.stadeStyle || c.maillot), [c1, c2] = c.couleurs || [];
+  const defaut = F.styleStade ? F.styleStade({ligue:c.ligue}) : '';
+  const coul = (i, n, d) => `<label class="el"><div class="t"><b>${n}</b><span>${d}</span></div><input type="color" data-chg="couleurClub" data-c="${c.id}" data-i="${i}" value="${hex6(i ? c2 : c1)}" style="width:46px;height:34px;padding:0;border:0;background:none"></label>`;
+  return `<details class="carte"${perso ? ' open' : ''}><summary><h2 style="display:inline">Couleurs et stade</h2> <span class="mut petit">${perso ? 'personnalisés' : 'd\'origine'}</span></summary>
+    <div class="liste" style="margin-top:6px">${coul(0, 'Couleur principale', 'Maillot, pièces du club, tableaux')}${coul(1, 'Couleur secondaire', 'Liserés, numéros, détails')}
+    ${maillotsClub(c)}
+    ${Object.keys(S).length ? `<label class="el"><div class="t"><b>Stade illustré</b><span>Selon le championnat ou au choix</span></div><select data-chg="styleStade" data-c="${c.id}" style="max-width:52%">
+      <option value="">Selon le championnat${S[defaut] ? ' (' + esc(S[defaut].split(' (')[0]) + ')' : ''}</option>${Object.entries(S).map(([k, n]) => `<option value="${k}" ${c.stadeStyle === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''}</div>
+    <p class="petit mut" style="margin:8px 0 0">Le blason illustré garde ses couleurs. Le stade change de décor, pas de capacité.</p>
+    ${perso ? `<div class="btns" style="margin-top:8px"><button class="btn sec" data-act="apparenceOrigine" data-c="${c.id}">Revenir à l'origine</button></div>` : ''}</details>`;
+}
+/* v202 : modèle du maillot : l'illustré d'origine (s'il existe et que les couleurs n'ont pas changé) ou l'un des huit motifs dessinés aux couleurs du club */
+const NOMS_MOTIFS = {illus:'D\'origine', uni:'Uni', rayures:'Rayures', cerceaux:'Cerceaux', chevron:'Chevron', echarpe:'Écharpe', moitie:'Moitié-moitié', manches:'Manches', epaules:'Épaules'};
+function maillotsClub(c){
+  const V_ = window.QMV || {}, L = [...(V_.aMaillot && V_.aMaillot(c.id) && V_.couleursOrigine(c) ? ['illus'] : []), ...(V_.MOTIFS_MAILLOT || [])], act = c.maillot && L.includes(c.maillot) ? c.maillot : L[0];
+  return `<div class="el" style="display:block"><div class="t" style="margin-bottom:6px"><b>Modèle du maillot</b><span>Touche un modèle : il s'applique tout de suite, matchs compris</span></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px">${L.map(m => `<button class="kit-choix${m === act ? ' on' : ''}" data-act="maillotClub" data-c="${c.id}" data-m="${m}" aria-pressed="${m === act}" style="display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:10px;border:1.5px solid ${m === act ? 'var(--or)' : 'var(--line)'};background:${m === act ? 'var(--or-doux)' : 'transparent'};color:inherit;font:inherit">
+      <span style="width:40px;height:40px;display:block">${V.maillot({...c, maillot:m, dessin:false}, '')}</span><span class="petit">${NOMS_MOTIFS[m] || m}</span></button>`).join('')}</div></div>`;
+}
+ACT.maillotClub = d => { const c = club(d.c); if (!c) return; c.maillot = d.m; if (d.m === 'illus') delete c.maillot; sauver(); rendre(); };
+ACT.apparenceOrigine = d => { const c = club(d.c); if (!c) return; delete c.couleursPerso; delete c.stadeStyle; delete c.maillot; window.QM.nommer(M()); sauver(); rendre(); toast('Couleurs et stade d\'origine'); };
+Z.apparenceClub = (t) => { const c = club(t.dataset.c); if (!c) return;
+  if (t.dataset.chg === 'couleurClub'){ const L = (c.couleursPerso || (c.couleurs || []).map(hex6)).slice(); L[+t.dataset.i] = hex6(t.value); c.couleursPerso = L; c.couleurs = L.slice(); }
+  else { if (t.value) c.stadeStyle = t.value; else delete c.stadeStyle; }
+  sauver(); rendre(); };
 /* v173 : palmarès du club, un trophée par ligne et ses saisons à côté */
 function palmaresClub(c){
   const B_ = window.QMB, P = window.QMF && window.QMF.palmaresClubHTML; if (!B_ || !B_.titresGroupes || !P) return '';

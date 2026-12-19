@@ -1,4 +1,4 @@
-// mon-ecran-version: 518c1743
+// mon-ecran-version: 6b8c49b4
 /* QM27 (v84, lot 2 ; v85 : installations) — gestion du club, sans affichage : window.QMC.
    Staff, contrats et salaires, valeur des joueurs, finances de la semaine, entraînement et progression, cohésion, balais,
    mercato (offres du joueur, agents libres, ventes, transferts entre clubs de l'ordinateur), prolongations, blessures (médecin).
@@ -211,7 +211,7 @@ function rapportEntrainement(M){
 /* ---------- Finances de la semaine ---------- */
 function formeRecente(M, c){ const t = M.tables[c.ligue] && M.tables[c.ligue][c.id]; return t ? (t.forme || []).reduce((s, f) => s + (f === 'V' ? 1 : f === 'D' ? -1 : 0), 0) : 0; }
 function remplissage(M, c, adv){
-  return borne(0.35 + c.rep / 170 + 0.03 * formeRecente(M, c) + ((adv ? adv.rep : 60) - 60) / 400 - 0.9 * (c.prix / prixRef(c) - 1) + EQ.stade.niveau * (niv(c, 'tribunes') - 2) + (QB() ? QB().bonusAffluence(M, c) : 0), 0.15, 1);
+  return borne(0.35 + c.rep / 170 + 0.03 * formeRecente(M, c) + ((adv ? adv.rep : 60) - 60) / 400 + (adv && root.QMP && root.QMP.rivalite ? root.QMP.rivalite(M, c.id, adv.id).i / 500 : 0) - 0.9 * (c.prix / prixRef(c) - 1) + EQ.stade.niveau * (niv(c, 'tribunes') - 2) + (QB() ? QB().bonusAffluence(M, c) : 0), 0.15, 1);
 }
 function finances(M, S){
   const n = ECO.semaines;
@@ -393,6 +393,11 @@ function offresIA(M, S, r){
   for (const id of U.aVendre) if (!enCours.has(id) && M.joueurs[id] && !M.joueurs[id].pret && r() < 0.4) offre(M.joueurs[id], 0.75 + r() * 0.3, false);
   const tops = U.effectif.map(id => M.joueurs[id]).filter(j => !j.pret).sort((a, b) => n20(b) - n20(a)).slice(0, 3);
   for (const j of tops) if (!enCours.has(j.id) && r() < 0.04) offre(j, 1.05 + r() * 0.25, true);
+  /* v202 : un joueur qui rêve d'un rival, à qui tu as ouvert la porte (ou mis en vente) : ce club passe à l'action */
+  for (const id of U.effectif){ const j = M.joueurs[id], rv = j && j.reve; if (!rv || !rv.rival || !rv.porte || enCours.has(id) || j.pret || r() >= 0.5) continue;
+    const c = club(M, rv.club), montant = arrondi(valeur(M, j) * (0.95 + r() * 0.2), 5000); if (!c || !M.clubs[c.id] || c.budget * 0.8 < montant) continue;
+    M.offres.push({id:'o' + (M.prochainId++), j:j.id, club:c.id, montant, expire:M.semaine + 2}); enCours.add(id);
+    Q().message(M, `${c.nom} passe à l'action pour ${nomJ(j)}`, `${c.nom} propose ${euros(montant)}, et ${nomJ(j)} n'attend que ça. Réponds dans le mercato (onglet Club) avant deux semaines.`, 'mercato'); }
 }
 
 /* ---------- Actions du joueur ---------- */
@@ -406,11 +411,12 @@ function verifierPlace(M, U, sal, montant){
   return null;
 }
 function exigenceJoueur(M, j, U){
-  const de = j.club ? club(M, j.club) : null;
-  if (de && j.cache.amb >= 15 && U.rep < de.rep - 15) return {non:`${nomJ(j)} ne veut pas rejoindre un club moins réputé que ${de.nom}.`};
-  return {sal:arrondi(salaireDemande(j, U) * (1 + (j.cache.amb - 10) * 0.02) * (de && U.rep < de.rep - 10 ? 1.25 : 1), 50)};
+  const de = j.club ? club(M, j.club) : null, P = root.QMP, mien = M.manager && U && U.id === M.manager.club, reve = j.reve && !j.reve.rival && j.reve.porte && j.reve.club === (U && U.id);
+  if (de && j.cache.amb >= 15 && U.rep < de.rep - 15 && !reve) return {non:`${nomJ(j)} ne veut pas rejoindre un club moins réputé que ${de.nom}.`};
+  const non = mien && P && P.refusAvis ? P.refusAvis(M, j) : null; if (non) return {non};   // v202 : avis sur le manager, joueur fidèle à un rival
+  return {sal:arrondi(salaireDemande(j, U) * (1 + (j.cache.amb - 10) * 0.02) * (de && U.rep < de.rep - 10 && !reve ? 1.25 : 1) * (mien && P && P.facteurAvis ? P.facteurAvis(M, j) : 1), 50)};
 }
-function prixClub(M, j){ const de = club(M, j.club), U = aClub(M) ? club(M, M.manager.club) : null; return arrondi(valeur(M, j) * (Q().titulaires(de.compo).includes(j.id) ? 1.2 : 0.95) * (j.contrat && j.contrat.fin - M.saison >= 2 ? 1.08 : 1) * (1 - (U && QB() ? QB().bonus(U, 'prixVendeur') : 0)), 5000); }
+function prixClub(M, j){ const de = club(M, j.club), U = aClub(M) ? club(M, M.manager.club) : null; return arrondi(valeur(M, j) * (Q().titulaires(de.compo).includes(j.id) ? 1.2 : 0.95) * (j.contrat && j.contrat.fin - M.saison >= 2 ? 1.08 : 1) * (1 - (U && QB() ? QB().bonus(U, 'prixVendeur') : 0)) * (U && root.QMP && root.QMP.rivalite ? 1 + root.QMP.rivalite(M, de.id, U.id).i / 250 : 1), 5000); }   // v202 : un rival vend plus cher
 function proposerTransfert(M, jid, montant, sal, ans){
   const j = M.joueurs[jid], U = club(M, M.manager.club);
   if (!j || j.club === U.id) return refus('Joueur introuvable.');
@@ -462,7 +468,9 @@ function prolonger(M, jid, sal, ans){
   if (!j || j.club !== U.id) return refus('Joueur introuvable.');
   if (j.contrat.fin - M.saison >= 3) return refus(`${nomJ(j)} est déjà sous contrat jusqu'en ${j.contrat.fin + 1}.`);
   if (j.age >= 33 && ans > 1) return refus(`À ${j.age} ans, ${nomJ(j)} ne signe que pour une saison.`, {ans:1});
-  const dem = arrondi(Math.max(j.contrat.sal, salaireDemande(j, U) * (1 + (j.cache.amb - 10) * 0.02)), 50);
+  const P = root.QMP, av = P && P.avis ? P.avis(M, j) : 0;   // v202 : l'avis du joueur sur toi
+  if (av <= -50) return refus(`${nomJ(j)} ne veut pas prolonger avec toi.`);
+  const dem = arrondi(Math.max(j.contrat.sal, salaireDemande(j, U) * (1 + (j.cache.amb - 10) * 0.02) * (P && P.facteurAvis ? P.facteurAvis(M, j) : 1)), 50);
   if (sal < dem) return refus(`${nomJ(j)} demande ${euros(dem)} par semaine.`, {sal:dem});
   if (masse(M, U) - j.contrat.sal + sal > U.masseMax) return refus(`Le président refuse : masse salariale au-dessus de ${euros(U.masseMax)} par semaine.`);
   j.contrat = {fin:M.saison + ans, sal};
