@@ -1,6 +1,6 @@
 {
  "lot": "v206",
- "date": "2026-12-20T06:25:42+00:00",
+ "date": "2026-12-20T06:41:06+00:00",
  "fichiers": {
   ".github/workflows/actus.yml": "666cb3de",
   ".github/workflows/appli-ios.yml": "0ebe37df",
@@ -109,10 +109,10 @@
   "qm27-prix.js": "aa5e2f34",
   "qm27-stats.js": "d5f7a860",
   "qm27-tactique.js": "82a3b71f",
-  "qm27-ui.js": "2faf6c85",
+  "qm27-ui.js": "c11d3a8f",
   "qm27-vestiaire.js": "2df82019",
   "qm27-visuel.js": "6a327e9d",
-  "qm27.html": "4297588c",
+  "qm27.html": "db74e48f",
   "qm27.js": "ccc84b0b",
   "reglages.html": "119c73db",
   "sport.html": "dceb7635",

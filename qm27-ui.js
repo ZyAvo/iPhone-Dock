@@ -1,4 +1,4 @@
-// mon-ecran-version: 2faf6c85
+// mon-ecran-version: c11d3a8f
 /* QM27 (v83, lot 2 : v84, lot 3 : v85) — écrans : démarrage et emplacements, accueil du club, effectif et fiche joueur, tactique, match en direct,
    calendrier, classements, sauvegardes, aide. Moteur : qm27.js (window.QM) ; données : qm27-donnees.js (window.QMD).
    Sauvegarde : IndexedDB (base « qm27 », une partie par emplacement), sinon localStorage ; résumé des emplacements dans localStorage. */
@@ -974,7 +974,7 @@ function feuilleIndispos(titre, sous, D_, S, boutons){
 }
 function choisirEquipe(i){
   const c = moiC(); if (!c) return; const E = equipesDe(c), e = E[i];
-  if (!e.K){ c.equipeActive = i; sauver(); rendre(); toast(`« ${e.nom} » est vide : place tes joueurs puis enregistre-la`); return; }
+  if (!e.K){ c.equipeActive = i; sauver(); rendre(); toast(`« ${e.nom} » est vide : place tes joueurs puis ⋯ › Enregistrer`); return; }
   const D_ = indisposDe(e.K, c, e.noms);
   if (!D_.pb.length && !D_.fat.length){ c.compo = normaliserK(copieK(e.K)); c.equipeActive = i; sauver(); rendre(); toast(`« ${e.nom} » sur le terrain`); return; }
   const S = simulerRemplacements(c, e.K); U.eqSim = {i, K:S.K};
@@ -991,16 +991,15 @@ function alerteAvantMatch(m){
     `<button class="btn" data-act="avantMatchOk">Jouer avec ces remplacements</button><button class="btn sec" data-act="avantMatchRevoir">Revoir la composition</button>`);
   return true;
 }
+/* v206 : une ligne fine au-dessus du terrain (sélecteur A / B / C, point orange s'il manque quelqu'un, « modifiée », menu ⋯) */
+const etatEquipe = (c, x) => !x.K ? 0 : indisposDe(x.K, c, x.noms).pb.length;
 function equipesHTML(){
   const c = moiC(); if (!c) return '';
-  const E = equipesDe(c), a = c.equipeActive, e = E[a], ecart = !e.K || sigK(e.K) !== sigK(c.compo);
-  const etat = x => { if (!x.K) return 'vide'; const n = indisposDe(x.K, c, x.noms).pb.length; return n ? `${n} absent${n > 1 ? 's' : ''}` : 'au complet'; };
-  const ren = `<button class="btn sec mini" data-act="equipeNom" data-i="${a}">Renommer</button>`;
-  return `<div class="carte plans equipes"><h2>Compositions <span class="mut petit">à part des plans</span></h2>
-    <div class="plans-l" role="group" aria-label="Compositions enregistrées">${E.map((x, i) => `<button class="plan${i === a ? ' on' : ''}" data-act="equipe" data-i="${i}" aria-pressed="${i === a}"><b>${esc(x.nom)}</b><span${x.K && etat(x) !== 'au complet' ? ' style="color:var(--moyen)"' : ''}>${etat(x)}</span></button>`).join('')}</div>
-    ${ecart ? `<p class="petit" style="margin:8px 0 0">${e.K ? `Le terrain s'écarte de « ${esc(e.nom)} ».` : `« ${esc(e.nom)} » est vide : place tes joueurs puis enregistre-la.`}</p>
-      <div class="btns" style="margin-top:8px"><button class="btn sec mini" data-act="equipeEnregistrer">Enregistrer</button>${e.K ? '<button class="btn sec mini" data-act="equipeRevenir">Revenir à l\'équipe</button>' : ''}${ren}</div>`
-      : `<div class="ligne" style="margin-top:8px;align-items:center;gap:8px"><p class="petit mut" style="margin:0;flex:1">« ${esc(e.nom)} » est sur le terrain telle qu'enregistrée.</p>${ren}</div>`}</div>`;
+  const E = equipesDe(c), a = c.equipeActive, e = E[a], ecart = !!e.K && sigK(e.K) !== sigK(c.compo);
+  return `<div class="eq-barre"><div class="seg mini eq-seg" role="group" aria-label="Compositions enregistrées">${E.map((x, i) => { const n = etatEquipe(c, x);
+      return `<button class="${i === a ? 'on' : ''}${x.K ? '' : ' eq-vide'}" data-act="equipe" data-i="${i}" aria-pressed="${i === a}" title="${esc(x.nom)}${x.K ? (n ? ` · ${n} absent${n > 1 ? 's' : ''}` : '') : ' · vide'}">${n ? '<i class="eq-pt" aria-hidden="true"></i>' : ''}${esc(x.nom)}</button>`; }).join('')}</div>
+    ${ecart ? '<span class="eq-mod" title="Le terrain s\'écarte de l\'équipe enregistrée">modifiée</span>' : !e.K ? '<span class="eq-mod">vide</span>' : ''}
+    <button class="btn sec mini eq-menu" data-act="equipeMenu" aria-label="Compositions : enregistrer, revenir, renommer">⋯</button></div>`;
 }
 /* la prévision complétée : coût en maîtrise de chaque piste, et ce que donnerait chacun des autres plans */
 function plansPrev(ctx, P, act){
@@ -1662,11 +1661,16 @@ const ACT = {
   planEnregistrer:() => { const G_ = GG(), c = moiC(); if (!G_ || !c) return; G_.enregistrerPreset(M); sauver(); rendre(); toast(`« ${c.presets[c.presetActif].nom} » enregistré`); },
   /* v206 : compositions enregistrées */
   equipe:d => choisirEquipe(+d.i),
-  equipeRevenir:() => { const c = moiC(); if (!c) return; equipesDe(c); choisirEquipe(c.equipeActive); },
+  equipeRevenir:() => { const c = moiC(); if (!c) return; retirerFeuille(); equipesDe(c); choisirEquipe(c.equipeActive); },
   equipeCharger:() => { const c = moiC(), S = U.eqSim; if (!c || !S || S.i == null) return retirerFeuille();
     c.compo = normaliserK(copieK(S.K)); c.equipeActive = S.i; U.eqSim = null; retirerFeuille(); sauver(); rendre(); toast(`« ${equipesDe(c)[S.i].nom} » sur le terrain`); },
   equipeEnregistrer:() => { const c = moiC(); if (!c) return; const E = equipesDe(c), e = E[c.equipeActive];
-    e.K = normaliserK(copieK(c.compo)); e.noms = nomsDe(e.K); sauver(); rendre(); toast(`Composition enregistrée dans « ${e.nom} »`); },
+    e.K = normaliserK(copieK(c.compo)); e.noms = nomsDe(e.K); retirerFeuille(); sauver(); rendre(); toast(`Composition enregistrée dans « ${e.nom} »`); },
+  equipeMenu:() => { const c = moiC(); if (!c) return; const E = equipesDe(c), a = c.equipeActive, e = E[a], ecart = !e.K || sigK(e.K) !== sigK(c.compo), n = etatEquipe(c, e);
+    feuille(`${teteF(esc(e.nom), !e.K ? 'Vide : place tes joueurs puis enregistre-la' : ecart ? 'Le terrain s\'écarte de l\'équipe enregistrée' : 'Sur le terrain telle qu\'enregistrée')}
+      ${n ? `<p style="margin:0 0 10px;color:var(--moyen);font-weight:600">${n} joueur${n > 1 ? 's' : ''} indisponible${n > 1 ? 's' : ''} dans cette équipe.</p>` : ''}
+      <div class="btns">${ecart ? `<button class="btn" data-act="equipeEnregistrer">Enregistrer le terrain dans « ${esc(e.nom)} »</button>` : ''}${e.K && ecart ? '<button class="btn sec" data-act="equipeRevenir">Revenir à l\'équipe</button>' : ''}<button class="btn sec" data-act="equipeNom" data-i="${a}">Renommer</button></div>
+      <p class="petit mut" style="margin:10px 0 0">Trois compositions (titulaires, rôles, capitaine, banc), à part des plans de jeu. Un point orange signale un absent.</p>`); },
   equipeNom:d => { const c = moiC(); if (!c) return; const i = +d.i, e = equipesDe(c)[i];
     feuille(`${teteF('Renommer la composition', 'Un nom court, par exemple « Titulaires » ou « Coupe »')}<input class="champ" id="nomEquipe" maxlength="18" value="${esc(e.nom)}" autocomplete="off" style="width:100%;box-sizing:border-box"><div style="height:10px"></div><button class="btn plein" data-act="equipeNomOk" data-i="${i}">Enregistrer le nom</button>`);
     setTimeout(() => { const n = document.getElementById('nomEquipe'); if (n){ n.focus(); n.select(); } }, 60); },
