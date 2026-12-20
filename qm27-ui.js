@@ -1,4 +1,4 @@
-// mon-ecran-version: 0090855e
+// mon-ecran-version: 2faf6c85
 /* QM27 (v83, lot 2 : v84, lot 3 : v85) — écrans : démarrage et emplacements, accueil du club, effectif et fiche joueur, tactique, match en direct,
    calendrier, classements, sauvegardes, aide. Moteur : qm27.js (window.QM) ; données : qm27-donnees.js (window.QMD).
    Sauvegarde : IndexedDB (base « qm27 », une partie par emplacement), sinon localStorage ; résumé des emplacements dans localStorage. */
@@ -135,8 +135,23 @@ let enCours = null, tNuage = null;
 /* ---------- v85 : synchronisation entre appareils (synchro.js de KiosK : fichier chiffré par emplacement, branche « synchro ») ----------
    v169 : appli à part ; sur un appareil où KiosK ne l'a pas activée (l'appli QM27 de l'iPhone a son propre stockage), activation ici,
    pour les parties seulement (Synchro.activerParties : phrase secrète, clé GitHub, code ; rien de KiosK ne vient ni ne repart) */
-const NUAGE = {infos:null, charge:false, err:'', conflit:null};
+const NUAGE = {infos:null, charge:false, err:'', conflit:null, verif:0, verifEnCours:false, propose:null, errEnvoi:'', deja:{}, codeDemande:false,
+  sansVerif:(() => { try{ return sessionStorage.getItem('qm27:sansVerif') === '1'; }catch{ return false; } })()};
 const msgSync = e => (window.Synchro && Synchro.MSG && Synchro.MSG[e && e.message]) || (e && e.message === 'verrou' ? 'synchronisation verrouillée : entre ton code' : 'erreur (' + ((e && e.message) || '?') + ')');
+/* v205 : synchro automatique. Identifiant propre à cet appareil (l'appli iPhone et Safari sur le même iPhone ont chacun le leur ;
+   le nom « iPhone » de synchro.js ne suffit pas à les distinguer), envoi automatique par défaut, empreinte de la dernière partie
+   envoyée (pas de nouvel envoi si rien n'a changé), vérification de la partie en ligne à l'ouverture et au retour dans le jeu. */
+const MON_ID = (() => { let i = LS.lire('qm27:appareilId', null); if (!i){ i = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); LS.ecrire('qm27:appareilId', i); } return i; })();
+const K_IGNORE = 'qm27:nuageIgnore';
+const autoSync = () => REG.autoSync !== false;
+const tempsISO = t => (t && Date.parse(t)) || 0;
+const empreinteTxt = t => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++){ h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193); } return t.length + '.' + (h >>> 0).toString(36); };
+const autreAppareil = d => !!d && (d.info && d.info.id ? d.info.id !== MON_ID : d.par !== Synchro.appareil());
+/* en ligne, envoyée d'ailleurs, plus récente que la dernière synchro de cet emplacement ici */
+const plusRecenteEnLigne = (e, d) => !!d && autreAppareil(d) && (!e || !e.sync || tempsISO(d.maj) > tempsISO(e.sync.maj));
+/* la partie de cet appareil a avancé depuis sa dernière synchro */
+const avanceeIci = e => !!e && !!e.sync && (e.h && e.sync.h ? e.h !== e.sync.h : (e.maj || 0) > (e.sync.ici || tempsISO(e.sync.maj)));   // e.h : empreinte de la dernière sauvegarde ici
+const quandFr = t => new Date(t).toLocaleString('fr-FR', {weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
 async function infosNuage(){
   const L = {};
   for (let n = 1; n <= NB_EMP; n++) L[n] = await Synchro.fichierInfo('qm27-p' + n);
@@ -145,25 +160,78 @@ async function infosNuage(){
 async function envoyerNuage(n, auto){
   const txt = (M && n === EMP) ? QM.serialiser(M) : await Base.lire('p' + n);
   if (!txt) throw new Error('vide');
-  const L = emplacements(), e = L[n] || {}, dist = await Synchro.fichierInfo('qm27-p' + n);
-  if (dist && dist.par !== Synchro.appareil() && (!e.sync || dist.maj > e.sync.maj)){
-    if (auto){ NUAGE.conflit = n; toast('Une version plus récente de la partie est en ligne : voir Sauvegardes'); return {ok:false}; }
+  const L = emplacements(), e = L[n] || {}, h = empreinteTxt(txt);
+  if (auto && e.sync && e.sync.h === h) return {ok:true, rien:true};
+  const dist = await Synchro.fichierInfo('qm27-p' + n);
+  if (plusRecenteEnLigne(e, dist)){
+    if (auto){ proposerRecuperation(n, dist); return {ok:false}; }
     if (!confirm(`La partie en ligne (${dist.info.club || '?'}, ${new Date(dist.maj).toLocaleString('fr-FR')}, ${dist.par}) est plus récente. L'écraser avec celle-ci ?`)) return {ok:false};
   }
-  const r = await Synchro.fichierEcrire('qm27-p' + n, txt, {club:e.nomClub || '', manager:e.manager || '', saison:e.saison || '', date:e.date || null});
-  const L2 = emplacements(); if (L2[n]){ L2[n].sync = {maj:r.maj}; LS.ecrire(K_EMP, L2); }
+  const r = await Synchro.fichierEcrire('qm27-p' + n, txt, {club:e.nomClub || '', manager:e.manager || '', saison:e.saison || '', date:e.date || null, id:MON_ID});
+  const L2 = emplacements(); if (L2[n]){ L2[n].sync = {maj:r.maj, ici:L2[n].maj || Date.now(), h}; LS.ecrire(K_EMP, L2); }
   if (NUAGE.conflit === n) NUAGE.conflit = null;
+  NUAGE.errEnvoi = ''; if (NUAGE.infos) NUAGE.infos[n] = {info:{club:e.nomClub || '', saison:e.saison || '', date:e.date || null, id:MON_ID}, maj:r.maj, par:r.par};
   if (!auto) toast('Partie envoyée'); return {ok:true};
 }
 async function recupererNuage(n){
   const d = await Synchro.fichierLire('qm27-p' + n); if (!d) throw new Error('vide');
   const W = QM.charger(d.texte);
   await Base.ecrire('p' + n, d.texte);
-  const L = emplacements(), c = W.manager && W.manager.club ? W.clubs[W.manager.club] : null, S = W.calendrier[W.semaine];
-  L[n] = {club:c ? c.id : null, nomClub:c ? c.nom : 'Sans club', manager:W.manager ? W.manager.nom : '', saison:`${W.saison}-${String(W.saison + 1).slice(2)}`, date:S ? S.date : null, maj:Date.now(), sync:{maj:d.maj}};
+  const L = emplacements(), c = W.manager && W.manager.club ? W.clubs[W.manager.club] : null, S = W.calendrier[W.semaine], ici = Date.now();
+  const h = empreinteTxt(QM.serialiser(W));
+  L[n] = {club:c ? c.id : null, nomClub:c ? c.nom : 'Sans club', manager:W.manager ? W.manager.nom : '', saison:`${W.saison}-${String(W.saison + 1).slice(2)}`, date:S ? S.date : null, maj:ici, h, sync:{maj:d.maj, ici, h}};
   LS.ecrire(K_EMP, L);
-  M = W; EMP = n; X = null; LS.ecrire(K_DERNIER, n); NUAGE.conflit = null;
+  M = W; EMP = n; X = null; LS.ecrire(K_DERNIER, n); NUAGE.conflit = null; NUAGE.propose = null;
   toast(`Partie récupérée dans l'emplacement ${n}`);
+}
+/* envoi automatique : 10 s après la dernière sauvegarde (une rafale de réglages = un seul envoi), tout de suite quand on quitte le jeu ; un échec se voit (une fois par message) */
+function envoiAuto(n, immediat){
+  if (!n || !autoSync() || !window.Synchro || !Synchro.actif()) return;
+  clearTimeout(tNuage);
+  const go = () => envoyerNuage(n, true).catch(signalerEchec);
+  if (immediat) go(); else tNuage = setTimeout(go, 10000);
+}
+function signalerEchec(e){
+  const m = e && e.message === 'verrou' ? 'Partie non envoyée en ligne : synchronisation verrouillée (Plus › Sauvegardes, ton code)' : 'Partie non envoyée en ligne : ' + msgSync(e);
+  if (NUAGE.errEnvoi !== m){ NUAGE.errEnvoi = m; toast(m); }
+}
+/* à l'ouverture et au retour dans le jeu : une partie plus récente envoyée d'un autre appareil ? */
+async function verifierNuage(quand){
+  if (!window.Synchro || !Synchro.actif() || NUAGE.verifEnCours || U.live || U.calcul || document.querySelector('.fond')) return;
+  if (!(await Synchro.pret())){ if (!NUAGE.sansVerif && (quand === 'ouverture' || !NUAGE.codeDemande)){ NUAGE.codeDemande = true; demanderCode(); } return; }
+  NUAGE.verifEnCours = true; let propose = false;
+  try{
+    const I = await infosNuage(), L = emplacements(), ign = LS.lire(K_IGNORE, {});
+    const C = Object.keys(I).map(Number).filter(n => plusRecenteEnLigne(L[n], I[n]) && ign[n] !== I[n].maj && (quand !== 'retour' || NUAGE.deja[n] !== I[n].maj));
+    if (C.length){
+      const n = C.includes(EMP) ? EMP : C.sort((a, b) => tempsISO(I[b].maj) - tempsISO(I[a].maj))[0];
+      if (!U.live && !U.calcul && !document.querySelector('.fond')){ proposerRecuperation(n, I[n]); propose = true; }
+    }
+  }catch(e){ NUAGE.err = msgSync(e); if (quand !== 'retour') toast('Partie en ligne non vérifiée : ' + NUAGE.err); }
+  finally{ NUAGE.verifEnCours = false; NUAGE.verif = Date.now(); }
+  if (!propose && M && EMP && !U.live) envoiAuto(EMP, true);   // rien de plus récent ailleurs : on envoie ce qui aurait avancé ici
+  if (document.getElementById('nuage')) rendreNuage();
+}
+function proposerRecuperation(n, d){
+  NUAGE.conflit = n; NUAGE.propose = {n, maj:d.maj}; NUAGE.deja[n] = d.maj;   // fermée d'un ✕ : plus reproposée au retour dans le jeu, seulement à la prochaine ouverture
+  if (U.live || U.calcul || document.querySelector('.fond')){ toast('Une version plus récente de la partie est en ligne : voir Sauvegardes'); return; }
+  const e = emplacements()[n], info = d.info || {};
+  feuille(`${teteF('Partie plus récente en ligne', 'Emplacement ' + n)}
+    <div class="carte"><div class="liste">
+      <div class="el"><div class="t"><b>En ligne : ${esc(info.club || '?')}</b><span style="white-space:normal">${esc(info.saison || '')}${info.date ? ' · ' + fmtDate(info.date) : ''} · envoyée ${esc(quandFr(d.maj))} depuis ${esc(d.par || '?')}</span></div></div>
+      <div class="el"><div class="t"><b>Ici : ${e ? esc(e.nomClub) : 'emplacement vide'}</b><span style="white-space:normal">${e ? esc(e.saison) + (e.date ? ' · ' + fmtDate(e.date) : '') + (e.maj ? ' · enregistrée ' + esc(quandFr(e.maj)) : '') : 'Rien sur cet appareil'}</span></div></div>
+    </div></div>
+    ${avanceeIci(e) ? '<p style="margin:10px 0 0;font-weight:600;color:var(--moyen)">Cette partie a aussi avancé sur cet appareil depuis la dernière synchronisation : la récupérer remplacera ces semaines-là.</p>' : ''}
+    <div class="btns" style="margin-top:12px"><button class="btn" data-act="nuagePrendre" data-n="${n}">Récupérer</button><button class="btn sec" data-act="nuageGarder" data-n="${n}">${e ? 'Garder celle-ci' : 'Plus tard'}</button></div>
+    <p class="petit mut" style="margin:8px 0 0">${e ? 'Garder celle-ci : la partie de cet appareil remplacera celle en ligne au prochain envoi.' : 'Elle reste disponible dans Entre appareils.'}</p>`);
+}
+function demanderCode(){
+  feuille(`${teteF('Synchronisation', 'Partie en ligne')}
+    <p style="margin:0 0 10px">Entre ton code pour vérifier si une version plus récente de ta partie t'attend, et pour envoyer celle-ci automatiquement.</p>
+    <div class="ligne"><input class="champ" id="codeSyncDem" type="password" inputmode="numeric" autocomplete="current-password" placeholder="Code" style="flex:1"><button class="btn" data-act="codeDemarrage">OK</button></div>
+    <div class="btns" style="margin-top:10px"><button class="btn sec" data-act="sansVerif">Jouer sans vérifier</button></div>`);
+  const i = document.getElementById('codeSyncDem');
+  if (i){ i.addEventListener('keydown', ev => { if (ev.key === 'Enter'){ ev.preventDefault(); ACT.codeDemarrage(); } }); try{ i.focus({preventScroll:true}); }catch{} }
 }
 async function rendreNuage(){
   const z = document.getElementById('nuage'); if (!z) return;
@@ -183,17 +251,18 @@ async function rendreNuage(){
       return `<div class="el"><div class="t"><b>Emplacement ${n}${n === EMP ? ' (en cours)' : ''}</b><span>Ici : ${e ? esc(e.nomClub) + ' · ' + esc(e.saison) : 'vide'} · en ligne : ${I ? (d ? esc(d.info.club || '?') + ' · ' + esc(d.info.saison || '') + ' · ' + new Date(d.maj).toLocaleString('fr-FR', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}) + ' (' + esc(d.par || '?') + ')' : 'rien') : '…'}</span></div></div>
         <div class="btns" style="margin-bottom:8px">${e ? `<button class="btn sec" data-act="envoyerNuage" data-n="${n}">Envoyer</button>` : ''}${d ? `<button class="btn sec" data-act="recupererNuage" data-n="${n}">Récupérer</button>` : ''}</div>`; }).join('')}</div>
     ${NUAGE.err ? `<p class="petit" style="color:var(--mauvais)">${esc(NUAGE.err)}</p>` : ''}
-    <label class="el"><div class="t"><b>Envoyer automatiquement</b><span>Après chaque semaine jouée, si personne n'a joué plus récemment ailleurs</span></div><input type="checkbox" data-chg="autoSync" ${REG.autoSync ? 'checked' : ''} style="width:22px;height:22px"></label>`;
+    ${NUAGE.errEnvoi ? `<p class="petit" style="color:var(--mauvais)">${esc(NUAGE.errEnvoi)}</p>` : (EMP && L[EMP] && L[EMP].sync ? `<p class="petit mut">Emplacement ${EMP} synchronisé ${esc(quandFr(L[EMP].sync.maj))}.</p>` : '')}
+    <label class="el"><div class="t"><b>Synchroniser automatiquement</b><span>Envoie la partie pendant que tu joues et quand tu quittes le jeu ; à l'ouverture, propose la version plus récente jouée sur un autre appareil</span></div><input type="checkbox" data-chg="autoSync" ${autoSync() ? 'checked' : ''} style="width:22px;height:22px"></label>`;
   if (!I && !NUAGE.charge){ NUAGE.charge = true; infosNuage().then(() => rendreNuage()).catch(e => { NUAGE.err = msgSync(e); NUAGE.infos = {}; rendreNuage(); }).finally(() => { NUAGE.charge = false; }); }
 }
-function sauver(){
+function sauver(immediat){
   if (!M || !EMP) return Promise.resolve();
   const L = emplacements(), c = M.manager ? club(M.manager.club) : null, S = QM.semaine(M);
   L[EMP] = {...(L[EMP] && L[EMP].sync ? {sync:L[EMP].sync} : {}), club:c ? c.id : null, nomClub:c ? c.nom : 'Sans club', manager:M.manager ? M.manager.nom : '', saison:lab(M.saison), date:S ? S.date : null, maj:Date.now()};
+  const txt = QM.serialiser(M); L[EMP].h = empreinteTxt(txt);
   LS.ecrire(K_EMP, L); LS.ecrire(K_DERNIER, EMP);
-  const txt = QM.serialiser(M);
   enCours = Base.ecrire('p' + EMP, txt).catch(() => toast('Sauvegarde impossible : mémoire pleine ?'));
-  if (REG.autoSync && window.Synchro && Synchro.actif()){ clearTimeout(tNuage); const n = EMP; tNuage = setTimeout(() => envoyerNuage(n, true).catch(() => {}), 4000); }
+  envoiAuto(EMP, immediat === true);   // v205 : envoi automatique par défaut, tout de suite quand on quitte le jeu
   return enCours;
 }
 async function chargerEmp(n){
@@ -201,8 +270,11 @@ async function chargerEmp(n){
   if (!txt) throw new Error('Emplacement vide');
   M = QM.charger(txt); EMP = n; X = null; U.vue = 'accueil'; LS.ecrire(K_DERNIER, n);
 }
-addEventListener('visibilitychange', () => { if (document.hidden && M && !U.live) sauver(); });
-addEventListener('pagehide', () => { if (M && !U.live) sauver(); });
+addEventListener('visibilitychange', () => {
+  if (document.hidden){ if (M && !U.live) sauver(true); return; }
+  if (Date.now() - NUAGE.verif > 20000) verifierNuage('retour');   // v205 : retour dans le jeu (appli iPhone restée en mémoire, onglet du PC)
+});
+addEventListener('pagehide', () => { if (M && !U.live) sauver(true); });
 
 /* ---------- En-tête et barre du bas ---------- */
 function entete(){
@@ -806,6 +878,7 @@ function vueTactique(){
   /* prochain adversaire et prévision de l'adjoint (calculées avec le moteur, sans hasard) */
   let pm = null, R = null, P = null; try { pm = TT() && TT().prochainMatch(M); if (pm){ R = TT().rapport(M, pm.m, pm.S); const cx = TT().contexteMatch(M, pm.m, pm.S); P = cx && plansPrev(cx, TT().prevoir(cx, T), 'plan'); } } catch (e){ console.warn('QM27 tactique', e); }
   avecPanneau(() => { VUE.innerHTML = `<div><h1 class="grand">Tactique</h1><p class="sous">Note moyenne <b>${moy}</b> · <span title="Adéquation des titulaires">adaptés <i class="fit bon"></i> ${nbN('bon')} <i class="fit moyen"></i> ${nbN('moyen')} <i class="fit faible"></i> ${nbN('faible')}</span>${notes.length < 7 ? ` · <span style="color:var(--moyen)">${7 - notes.length} place${7 - notes.length > 1 ? 's' : ''} libre${7 - notes.length > 1 ? 's' : ''}</span>` : ''}${window.QMG && QMG.maitrise ? ` · <span title="Maîtrise tactique : les séances d'apprentissage tactique la font monter, changer ton système la fait baisser">maîtrise <b>${Math.round(QMG.maitrise(M, c).v)} %</b></span>` : ''}</p></div>
+  ${equipesHTML()}
   ${compoHTML(ctx)}
   <div class="cols tac-cols"><div>
     ${plansHTML(false)}
@@ -851,6 +924,83 @@ function plansHTML(avant){
       : `<p class="petit mut" style="margin:8px 0 0">Tu joues « ${esc(L[a].nom)} » tel qu'il est enregistré.${avant ? '' : ' Change une consigne pour le retoucher, puis enregistre-le ou reviens au plan.'}</p>`}
     ${avant ? '' : `<div style="margin-top:8px"><button class="btn sec mini" data-act="planNom" data-i="${a}">Renommer « ${esc(L[a].nom)} »</button></div>`}
     <p class="petit mut" style="margin:8px 0 0">La maîtrise se compte option par option : une retouche ne coûte que l'écart sur l'option changée. Le rythme, le risque, l'engagement, les cognards, l'attrapeur et le gardien sont libres.</p></div>`;
+}
+/* ---------- v206 : trois compositions enregistrées (Équipe A, B, C), séparées des plans de jeu ----------
+   c.equipes = [{nom, K, noms}] (K : titulaires, banc, rôles, capitaine ; noms : pour nommer un joueur parti), c.equipeActive.
+   Choisir une équipe dont un joueur est indisponible (blessé, suspendu, en sélection, parti) ouvre une feuille avec les
+   remplaçants proposés (calculés par QM.verifierCompo sur une copie) ; même feuille avant le match si la compo jouée en a. */
+const NOMS_EQ = ['Équipe A', 'Équipe B', 'Équipe C'];
+const copieK = K => JSON.parse(JSON.stringify(K || {}));
+const POSTES_K = ['P', 'B', 'A', 'G'];
+function equipesDe(c){
+  if (!Array.isArray(c.equipes) || c.equipes.length !== 3) c.equipes = NOMS_EQ.map((nom, i) => ({nom, K:i === 0 ? copieK(normaliserK(c.compo)) : null, noms:{}}));
+  if (!(c.equipeActive >= 0 && c.equipeActive < 3)) c.equipeActive = 0;
+  return c.equipes;
+}
+const sigK = K => { K = normaliserK(copieK(K)); const ids = [...POSTES_K.flatMap(p => K[p]), ...K.banc].filter(Boolean), R = {};
+  for (const id of ids) if (K.roles && K.roles[id]) R[id] = K.roles[id];
+  return JSON.stringify([POSTES_K.map(p => K[p]), K.banc, Object.keys(R).sort().map(k => k + ':' + R[k]), K.cap || null]); };
+const nomsDe = K => { const N = {}; for (const id of [...POSTES_K.flatMap(p => K[p] || []), ...(K.banc || [])]) if (id && M.joueurs[id]) N[id] = court(M.joueurs[id]); return N; };
+/* joueurs indisponibles d'une compo (titulaires puis banc) et titulaires très fatigués (pastille rouge) */
+function indisposDe(K, c, noms){
+  const pb = [], fat = [], vus = new Set();
+  const L = [...POSTES_K.flatMap(p => (K[p] || []).map(id => [p, id, false])), ...(K.banc || []).map(id => ['', id, true])];
+  for (const [p, id, banc] of L){
+    if (!id || vus.has(id)) continue; vus.add(id);
+    const j = M.joueurs[id], nom = j ? court(j) : ((noms || {})[id] || 'Un joueur parti');
+    let r = null;
+    if (!j || !c.effectif.includes(id)) r = 'n’est plus au club';
+    else if (j.bless) r = `blessé (${j.bless.nom}, encore ${j.bless.jours} jour${j.bless.jours > 1 ? 's' : ''})`;
+    else if (j.susp) r = `suspendu (${j.susp.n} match${j.susp.n > 1 ? 's' : ''})`;
+    else if (j.inter) r = 'convoqué en sélection';
+    if (r) pb.push({id, p, banc, nom, r});
+    else if (!banc && nivFat(Math.round(j.fat || 0)) >= 3) fat.push({id, nom, f:Math.round(j.fat || 0)});
+  }
+  return {pb, fat};
+}
+/* remplaçants proposés : verifierCompo sur une copie, sans toucher à la compo du club */
+function simulerRemplacements(c, K){
+  const avant = c.compo; c.compo = normaliserK(copieK(K));
+  try{ const faits = QM.verifierCompo(M, c.id) || []; return {K:c.compo, faits}; } finally { c.compo = avant; }
+}
+function feuilleIndispos(titre, sous, D_, S, boutons){
+  const rempl = id => { const f = S.faits.find(x => x[0] === id); return f && M.joueurs[f[1]] ? f[1] : null; };
+  const lig = x => { const n = rempl(x.id), jn = n && M.joueurs[n], pN = POSTES_K.find(p => (S.K[p] || []).includes(n));
+    return `<div class="el">${x.p ? posteB(x.p) : '<span class="badge">Banc</span>'}<div class="t"><b>${esc(x.nom)}</b><span style="white-space:normal">${esc(x.r)}${x.banc ? ' · sort du banc' : jn ? ` → <b>${esc(court(jn))}</b> (note ${QM.note(jn, pN || x.p)})` : ' · personne de libre à ce poste'}</span></div></div>`; };
+  feuille(`${teteF(titre, sous)}
+    ${D_.pb.length ? `<div class="carte"><div class="liste">${D_.pb.map(lig).join('')}</div></div>` : ''}
+    ${D_.fat.length ? `<p style="margin:10px 0 0"><b>À surveiller</b> : ${D_.fat.map(x => `${esc(x.nom)} (fatigue ${x.f} %)`).join(', ')}.</p>` : ''}
+    <div class="btns" style="margin-top:12px">${boutons}</div>`);
+}
+function choisirEquipe(i){
+  const c = moiC(); if (!c) return; const E = equipesDe(c), e = E[i];
+  if (!e.K){ c.equipeActive = i; sauver(); rendre(); toast(`« ${e.nom} » est vide : place tes joueurs puis enregistre-la`); return; }
+  const D_ = indisposDe(e.K, c, e.noms);
+  if (!D_.pb.length && !D_.fat.length){ c.compo = normaliserK(copieK(e.K)); c.equipeActive = i; sauver(); rendre(); toast(`« ${e.nom} » sur le terrain`); return; }
+  const S = simulerRemplacements(c, e.K); U.eqSim = {i, K:S.K};
+  feuilleIndispos(esc(e.nom), D_.pb.length ? `${D_.pb.length} joueur${D_.pb.length > 1 ? 's' : ''} indisponible${D_.pb.length > 1 ? 's' : ''}` : 'Tout le monde est disponible', D_, S,
+    `<button class="btn" data-act="equipeCharger">${D_.pb.length ? 'Remplacer au mieux' : 'La mettre sur le terrain'}</button><button class="btn sec" data-act="fermer">Annuler</button>`);
+}
+/* avant le match : la compo jouée a-t-elle un absent ? (sinon le moteur le remplacerait sans rien dire) */
+function alerteAvantMatch(m){
+  const c = moiC(); if (!c || m.ligue === 'sixn' || U.eqOk === m.id) return false;
+  const K = normaliserK(copieK(c.compo)), D_ = indisposDe(K, c, (equipesDe(c)[c.equipeActive] || {}).noms);
+  if (!D_.pb.length) return false;
+  const S = simulerRemplacements(c, K); U.eqSim = {match:m.id, K:S.K};
+  feuilleIndispos('Avant le match', `${D_.pb.length} absent${D_.pb.length > 1 ? 's' : ''} dans ta composition`, D_, S,
+    `<button class="btn" data-act="avantMatchOk">Jouer avec ces remplacements</button><button class="btn sec" data-act="avantMatchRevoir">Revoir la composition</button>`);
+  return true;
+}
+function equipesHTML(){
+  const c = moiC(); if (!c) return '';
+  const E = equipesDe(c), a = c.equipeActive, e = E[a], ecart = !e.K || sigK(e.K) !== sigK(c.compo);
+  const etat = x => { if (!x.K) return 'vide'; const n = indisposDe(x.K, c, x.noms).pb.length; return n ? `${n} absent${n > 1 ? 's' : ''}` : 'au complet'; };
+  const ren = `<button class="btn sec mini" data-act="equipeNom" data-i="${a}">Renommer</button>`;
+  return `<div class="carte plans equipes"><h2>Compositions <span class="mut petit">à part des plans</span></h2>
+    <div class="plans-l" role="group" aria-label="Compositions enregistrées">${E.map((x, i) => `<button class="plan${i === a ? ' on' : ''}" data-act="equipe" data-i="${i}" aria-pressed="${i === a}"><b>${esc(x.nom)}</b><span${x.K && etat(x) !== 'au complet' ? ' style="color:var(--moyen)"' : ''}>${etat(x)}</span></button>`).join('')}</div>
+    ${ecart ? `<p class="petit" style="margin:8px 0 0">${e.K ? `Le terrain s'écarte de « ${esc(e.nom)} ».` : `« ${esc(e.nom)} » est vide : place tes joueurs puis enregistre-la.`}</p>
+      <div class="btns" style="margin-top:8px"><button class="btn sec mini" data-act="equipeEnregistrer">Enregistrer</button>${e.K ? '<button class="btn sec mini" data-act="equipeRevenir">Revenir à l\'équipe</button>' : ''}${ren}</div>`
+      : `<div class="ligne" style="margin-top:8px;align-items:center;gap:8px"><p class="petit mut" style="margin:0;flex:1">« ${esc(e.nom)} » est sur le terrain telle qu'enregistrée.</p>${ren}</div>`}</div>`;
 }
 /* la prévision complétée : coût en maîtrise de chaque piste, et ce que donnerait chacun des autres plans */
 function plansPrev(ctx, P, act){
@@ -1078,6 +1228,7 @@ function vueAide(){
     <p><b>Le match.</b> Le direct joue chaque action : à ×1 un match dure environ six minutes, à ×2 trois minutes, à ×8 moins d'une minute. Une attaque passe trois duels (relance, construction, finition) et donne un tir de loin, posé ou seul face au gardien. Quand les attrapeurs voient le vif d'or, ils se lancent dans une course : la jauge montre leurs chances. Trois ou quatre fois par match, un <b>moment</b> te demande de choisir (réglage ci-dessus). La carte Statistiques suit le match en direct : équipes, tes joueurs (note, actions, fatigue, rendement, moral, charge) et ceux d'en face. Deux temps morts par équipe pour changer les consignes et faire entrer des remplaçants : 3 changements libres, plus ceux qui suivent une blessure. Pendant le direct : le match vu du dessus, les autres scores à la radio, les conseils de l'adjoint et, si tu le veux, l'ambiance du stade.</p>
     <p><b>Les joueurs.</b> 31 attributs de 1 à 20, plus 5 pour les gardiens. La note sur 100 dépend du poste : les attributs cibles (●) comptent triple. La forme, la fatigue et le moral changent chaque semaine.</p>
     <p><b>La composition.</b> 7 titulaires sur le terrain et ${NB_BANC()} remplaçants sur le banc (Tactique). Glisse un joueur du banc ou de la réserve (colonne de droite, elle défile) sur un titulaire pour les échanger, ou dans la réserve pour le sortir du groupe ; tu peux aussi choisir la place de chacun avec le menu du panneau Effectif. Une place laissée libre est complétée au coup d'envoi. Sous chaque joueur, trois pastilles : fatigue (vert sous 10 %, jaune, orange à partir de 20 %, rouge à partir de 35 %), note au poste et moral (vert à partir de 65, rouge sous 40) ; un « ! » jaune signale qu'il réclame du temps de jeu. Le halo autour du maillot dit s'il est adapté à son rôle.</p>
+    <p><b>Compositions enregistrées.</b> En haut de la Tactique, trois compositions (Équipe A, B et C, à renommer) gardent titulaires, rôles, capitaine et banc, à part des plans de jeu. Si un joueur d'une équipe est blessé, suspendu, en sélection ou parti, le jeu le dit en la choisissant et propose un remplaçant. Avant chaque match, il signale aussi un absent dans la composition jouée.</p>
     <p><b>Monnaie.</b> Gallions (pièce d'or), Mornilles (argent) et Noises (bronze) : 1 Gallion = 17 Mornilles, 1 Mornille = 29 Noises, soit 1 Gallion = 493 Noises. Les prix suivent le canon (un Gallion vaut environ 5 livres) : une place coûte 2 ou 3 Gallions, un bon joueur gagne des milliers de Gallions par semaine. Les gros montants s'affichent en Gallions, les petits en Mornilles et Noises.</p>
     <p><b>Presse.</b> Après chaque match, jusqu'à trois questions de médias différents (réglage ci-dessus). Le ton de ta réponse agit sur le moral du groupe ou d'un joueur, le président, les supporters, ta réputation et ta relation avec la presse ; les effets s'affichent après chaque réponse. Chaque réponse a un prix : rassurer tout le monde n'est plus possible. Un ton répété s'use, le contexte du match compte, une esquive appelle une relance, et une promesse (viser le haut, garder un joueur) est vérifiée cinq matchs plus tard.</p>
     <p><b>Vestiaire.</b> Club › Vestiaire : ambiance (le moral, surtout celui des leaders), clans, joueurs qui veulent jouer plus, et jusqu'à trois binômes de mentorat (un joueur de 26 ans ou plus guide un jeune de 22 ans ou moins). Causeries avant le match et aux temps morts, conférence de presse après (La Gazette du sorcier) ; tout se désactive ici.</p>
@@ -1092,7 +1243,7 @@ function vueAide(){
     <p><b>Le domaine.</b> L'onglet Club ouvre la carte du domaine : touche un lieu (vestiaire, stade, tour du directeur, volière, zone technique, Gringotts, Poudlard, salle des trophées). Zone technique › Bâtiments : le plan et ses douze bâtiments (stade, Bazar, taverne, pensionnat des jeunes, infirmerie, aire d'envol, hangar à balais, salle commune, volière, cabinet de divination, salle des trophées, résidence). Chacun monte du niveau 1 au niveau 5 ; aux niveaux 3 et 5, tu choisis une amélioration parmi deux. Le stade s'agrandit tribune par tribune ; le Bazar vend les produits de ton choix au prix que tu fixes ; sponsor maillot et panneaux se négocient (Club › Partenaires) ; la Banque des Gobelins prête de l'argent (Finances).</p>
     <p><b>Supporters.</b> Ils suivent les résultats et le prix des places et des produits. Contents, ils remplissent le stade et rassurent le président ; fâchés, ils le font douter. Chaque été, des jeunes de 15-16 ans arrivent au pensionnat ; promus, ils jouent en équipe première.</p>
     <p><b>Carrière.</b> D'autres clubs peuvent te proposer leur banc. Si la confiance du président tombe à zéro, tu es licencié : avance le temps en attendant une offre. Avec une réputation de ${E.carriere.repSelection}, une fédération peut te confier sa sélection pour le Tournoi des Six Emblèmes, en plus de ton club.</p>
-    <p><b>Entre appareils.</b> Plus › Sauvegardes › Entre appareils envoie et récupère la partie, chiffrée. La synchronisation s'active une fois par appareil, avec la phrase secrète et la clé GitHub de KiosK.</p>
+    <p><b>Entre appareils.</b> Plus › Sauvegardes › Entre appareils envoie et récupère la partie, chiffrée. La synchronisation s'active une fois par appareil, avec la phrase secrète et la clé GitHub de KiosK. Ensuite, la partie part toute seule pendant que tu joues et quand tu quittes le jeu ; à l'ouverture, ton code déverrouille la synchronisation et le jeu te propose la version plus récente jouée ailleurs. La case « Synchroniser automatiquement » coupe tout cela.</p>
     <p class="petit mut">Clubs, joueurs, balais et Gallions sont inventés.</p>
   </div>`;
 }
@@ -1509,6 +1660,19 @@ const ACT = {
   planAvant:d => { const G_ = GG(), c = moiC(); if (!G_ || !c) return; G_.choisirPreset(M, +d.i); if (X && !X.sixn) X.e[X.joueur].tactique = QM.completerTactique(JSON.parse(JSON.stringify(c.tactique))); sauver(); rendre(); toast(`Plan « ${c.presets[+d.i].nom} » pour ce match`); },
   planRevenir:d => { const G_ = GG(), c = moiC(); if (!G_ || !c) return; G_.choisirPreset(M, c.presetActif); if (d.x && X && !X.sixn) X.e[X.joueur].tactique = QM.completerTactique(JSON.parse(JSON.stringify(c.tactique))); sauver(); rendre(); toast('Retour au plan enregistré'); },
   planEnregistrer:() => { const G_ = GG(), c = moiC(); if (!G_ || !c) return; G_.enregistrerPreset(M); sauver(); rendre(); toast(`« ${c.presets[c.presetActif].nom} » enregistré`); },
+  /* v206 : compositions enregistrées */
+  equipe:d => choisirEquipe(+d.i),
+  equipeRevenir:() => { const c = moiC(); if (!c) return; equipesDe(c); choisirEquipe(c.equipeActive); },
+  equipeCharger:() => { const c = moiC(), S = U.eqSim; if (!c || !S || S.i == null) return retirerFeuille();
+    c.compo = normaliserK(copieK(S.K)); c.equipeActive = S.i; U.eqSim = null; retirerFeuille(); sauver(); rendre(); toast(`« ${equipesDe(c)[S.i].nom} » sur le terrain`); },
+  equipeEnregistrer:() => { const c = moiC(); if (!c) return; const E = equipesDe(c), e = E[c.equipeActive];
+    e.K = normaliserK(copieK(c.compo)); e.noms = nomsDe(e.K); sauver(); rendre(); toast(`Composition enregistrée dans « ${e.nom} »`); },
+  equipeNom:d => { const c = moiC(); if (!c) return; const i = +d.i, e = equipesDe(c)[i];
+    feuille(`${teteF('Renommer la composition', 'Un nom court, par exemple « Titulaires » ou « Coupe »')}<input class="champ" id="nomEquipe" maxlength="18" value="${esc(e.nom)}" autocomplete="off" style="width:100%;box-sizing:border-box"><div style="height:10px"></div><button class="btn plein" data-act="equipeNomOk" data-i="${i}">Enregistrer le nom</button>`);
+    setTimeout(() => { const n = document.getElementById('nomEquipe'); if (n){ n.focus(); n.select(); } }, 60); },
+  equipeNomOk:d => { const c = moiC(), n = (($('#nomEquipe') || {}).value || '').trim().slice(0, 18); if (c && n){ equipesDe(c)[+d.i].nom = n; sauver(); } fermerFeuille(); rendre(); },
+  avantMatchOk:() => { const c = moiC(), S = U.eqSim; if (c && S && S.K) c.compo = normaliserK(copieK(S.K)); U.eqOk = S && S.match; U.eqSim = null; retirerFeuille(); ACT.preparer(); },
+  avantMatchRevoir:() => { U.eqSim = null; retirerFeuille(); aller('tactique'); scrollTo(0, 0); },
   planNom:d => { const c = moiC(); if (!c || !GG()) return; const i = +d.i, p = GG().presets(M, c)[i];
     feuille(`${teteF('Renommer le plan', 'Un nom court, par exemple « Bloc bas » ou « Contre les gros »')}<input class="champ" id="nomPlan" maxlength="18" value="${esc(p.nom)}" autocomplete="off" style="width:100%;box-sizing:border-box"><div style="height:10px"></div><button class="btn plein" data-act="planNomOk" data-i="${i}">Enregistrer le nom</button>`);
     setTimeout(() => { const n = document.getElementById('nomPlan'); if (n){ n.focus(); n.select(); } }, 60); },
@@ -1522,7 +1686,8 @@ const ACT = {
     /* v172 : pendant le mercato, le mercredi passe d'abord ; s'il apporte du nouveau (hiboux, offres sur un joueur suivi), on s'arrête là pour pouvoir réagir */
     if (avantMercredi()){ const nl = M.boite.filter(x => !x.lu).length; QM.miSemaine(M); sauver();
       if (M.boite.filter(x => !x.lu).length > nl){ aller('accueil'); scrollTo(0, 0); toast('Mercredi : du nouveau au mercato'); return; } }
-    X = QM.preparerMatch(M, m); U.live = {parti:false}; aller('match'); },
+    if (alerteAvantMatch(m)) return;   // v206 : un absent dans la compo jouée
+    U.eqOk = null; X = QM.preparerMatch(M, m); U.live = {parti:false}; aller('match'); },
   lancer:() => demarrerDirect(),
   lecture:() => { if (!U.live) return; if (U.live.pause) reprendre(); else { U.live.pause = true; clearTimeout(U.live.timer); rendreCtrl(); } },
   moment:d => window.QMF.decider(d.c),   // v200
@@ -1605,8 +1770,20 @@ const ACT = {
   activerSync:async () => { const v = id => (($('#' + id) || {}).value || '').trim();   // v169
     NUAGE.err = ''; try{ await Synchro.activerParties({phrase:v('actPhrase'), jeton:v('actJeton'), pin:v('actCode')}); toast('Synchronisation activée'); }catch(e){ NUAGE.err = msgSync(e); }
     NUAGE.infos = null; rendreNuage(); },
-  ouvrirSync:async () => { const v = ($('#codeSync') || {}).value || ''; try{ const r = await Synchro.ouvrirAvecCode(v); if (!r) toast(r === false ? 'Code incorrect' : 'Synchronisation introuvable'); }catch(e){ toast(msgSync(e)); } NUAGE.infos = null; rendreNuage(); },
+  ouvrirSync:async () => { const v = ($('#codeSync') || {}).value || ''; try{ const r = await Synchro.ouvrirAvecCode(v); if (!r) toast(r === false ? 'Code incorrect' : 'Synchronisation introuvable'); else { NUAGE.errEnvoi = ''; NUAGE.sansVerif = false; } }catch(e){ toast(msgSync(e)); } NUAGE.infos = null; rendreNuage(); },
   envoyerNuage:async d => { try{ await sauver(); await envoyerNuage(+d.n, false); NUAGE.infos = null; }catch(e){ toast(msgSync(e)); } rendreNuage(); },
+  /* v205 : feuilles de la synchro automatique */
+  nuagePrendre:async d => { retirerFeuille(); try{ await recupererNuage(+d.n); U.vue = 'accueil'; racine(); rendre(); scrollTo(0, 0); }catch(e){ toast(msgSync(e)); } },
+  nuageGarder:d => { const n = +d.n, P = NUAGE.propose, L = emplacements();
+    if (P && P.n === n){ const ign = LS.lire(K_IGNORE, {}); ign[n] = P.maj; LS.ecrire(K_IGNORE, ign);
+      if (L[n]){ L[n].sync = {...(L[n].sync || {}), maj:P.maj, h:null}; LS.ecrire(K_EMP, L); } }
+    NUAGE.conflit = null; NUAGE.propose = null; retirerFeuille();
+    if (L[n] && n === EMP && M) envoiAuto(n, true);
+    if (document.getElementById('nuage')){ NUAGE.infos = null; rendreNuage(); } },
+  codeDemarrage:async () => { const v = ($('#codeSyncDem') || {}).value || '';
+    try{ const r = await Synchro.ouvrirAvecCode(v); if (!r){ toast(r === false ? 'Code incorrect' : 'Synchronisation introuvable'); return; }
+      retirerFeuille(); NUAGE.errEnvoi = ''; NUAGE.infos = null; await verifierNuage('code'); }catch(e){ toast(msgSync(e)); } },
+  sansVerif:() => { NUAGE.sansVerif = true; try{ sessionStorage.setItem('qm27:sansVerif', '1'); }catch{} retirerFeuille(); },
   recupererNuage:async d => { if (!confirm(`Remplacer l'emplacement ${d.n} de cet appareil par la partie en ligne ?`)) return; try{ await recupererNuage(+d.n); U.vue = 'accueil'; rendre(); scrollTo(0, 0); }catch(e){ toast(msgSync(e)); } },
   /* v164 : le calcul de la semaine (0,2 à 1 s sur iPhone) part après l'affichage de « Semaine en cours… » : le bouton répond tout de suite */
   continuer:() => { if (U.calcul) return; U.calcul = true; document.body.classList.add('qm-calcul');
@@ -1643,7 +1820,7 @@ document.addEventListener('change', e => {
   if (t.dataset.chg === 'produit'){ const r = B.reglerProduit(M, t.dataset.p, 'actif', t.checked); if (!r.ok){ t.checked = !t.checked; toast(r.msg); return; } sauver(); rendre(); return; }
   if (t.dataset.chg === 'poste'){ placerSlot(ctxCompo(), t.dataset.j, t.value || null); return; }
   if (t.dataset.chg === 'mercF'){ const k = t.dataset.k; MERC[k] = t.type === 'checkbox' ? t.checked : ['nat', 'attr', 'role', 'badge'].includes(k) ? t.value : +t.value; if (k === 'role' && !t.value) MERC.badge = ''; if (k === 'ageMin' && MERC.age < MERC.ageMin) MERC.age = 99; garderMerc(); return; }
-  if (t.dataset.chg === 'autoSync'){ REG.autoSync = t.checked; regler(); if (t.checked) toast('Envoi automatique activé'); }
+  if (t.dataset.chg === 'autoSync'){ REG.autoSync = t.checked; regler(); toast(t.checked ? 'Synchronisation automatique activée' : 'Synchronisation automatique coupée'); if (t.checked && M && EMP) envoiAuto(EMP, true); }
 });
 $('#fichier').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
@@ -1661,6 +1838,7 @@ const demarrer = async () => {
   const n = LS.lire(K_DERNIER, null);
   if (n && emplacements()[n]){ try{ await chargerEmp(n); }catch{ M = null; } }
   racine(); rendre();
+  if (autoSync()) setTimeout(() => verifierNuage('ouverture'), 700);   // v205
 };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarrer, {once:true}); else setTimeout(demarrer, 0);
 /* pour les essais (outils/dev) et la console : la partie ouverte */
