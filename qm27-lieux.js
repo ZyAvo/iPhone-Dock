@@ -1,4 +1,4 @@
-// mon-ecran-version: 51c32498
+// mon-ecran-version: ef066364
 /* QM27 (v88…v163, v164) — les lieux du club : domaine et bâtiments, stade, Bazar, buvette et carnet de recettes, partenaires, salle des trophées, banque, divination.
    Chargé après qm27-ui.js, dont il reçoit la boîte à outils (window.QMU) ; ses fonctions sont publiées dans window.QMF (v164 : découpage de qm27-ui.js). */
 (() => {
@@ -173,8 +173,17 @@ function vueBoutique(){
   if (scene) Z_().ardoiseDefile();
 }
 /* v193 : image d'un article de la buvette ; une assiette tant que l'illustration du plat n'est pas faite (D.PLATS_SANS_IMAGE) */
-const platImg = (cle, t, emoji) => D.PLATS_SANS_IMAGE.has(cle.slice(2)) && cle.startsWith('l_') ? `<span class="plat-emoji" style="display:inline-grid;place-items:center;width:${t}px;height:${t}px;font-size:${Math.round(t * 0.6)}px" aria-hidden="true">${emoji}</span>`
+/* v208 : les plats des autres continents ne sont pas encore illustrés */
+const platImg = (cle, t, emoji) => cle.startsWith('l_') && (D.PLATS_SANS_IMAGE.has(cle.slice(2)) || (window.QMW && QMW.PLATS_LOCAUX[cle.slice(2)])) ? `<span class="plat-emoji" style="display:inline-grid;place-items:center;width:${t}px;height:${t}px;font-size:${Math.round(t * 0.6)}px" aria-hidden="true">${emoji}</span>`
   : `<img src="images/qm27/buvette/${cle}.webp" width="${t}" height="${t}" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode('${emoji}'))">`;
+/* v208 : ville d'un club, même d'un autre continent (Mondial des clubs) */
+const villeDe = id => club(id) ? club(id).ville : ((D.CLUBS.find(x => x[0] === id) || [])[2] || '');
+/* v208 : les spécialités lointaines goûtées (clubs d'un autre continent) */
+function recettesLointaines(c){
+  const mp = QU.M.manager.plats || {}, L = Object.keys(mp).filter(id => D.PLATS_LOCAUX[id] && B.lointain(c, [0, 0, 0, 0, 0, 0, id]));
+  return `<h4 class="sous-t">Spécialités lointaines <span class="mut petit">★★★★★</span></h4>${L.length ? `<div class="carnet">${L.map(id => `<div class="rec" title="${esc(D.PLATS_LOCAUX[id])} · ${esc(villeDe(id))}">${platImg('l_' + id, 48, '🍽️')}<span>${esc(D.PLATS_LOCAUX[id])}</span><small>${esc(villeDe(id))}</small></div>`).join('')}</div>`
+    : '<p class="petit mut" style="margin:0">Aucune encore : les clubs des autres continents (Mondial des clubs) en ont, plus rares et mieux étoilées.</p>'}`;
+}
 /* v163 : carnet de recettes : les spécialités des 64 clubs, débloquées en jouant avec ou contre eux */
 function carnetRecettes(c){
   const P = D.PLATS_LOCAUX, mp = QU.M.manager.plats || {}, ids = B.platsDuJeu(QU.M), n = ids.filter(id => mp[id]).length, tot = ids.length;
@@ -183,7 +192,8 @@ function carnetRecettes(c){
   return `<div class="carte"><h2>Carnet de recettes <span class="mut petit">${n} / ${tot}</span></h2><div class="barre" style="margin:0 0 8px"><i style="width:${Math.round(n / tot * 100)}%"></i></div>
     ${prochain ? `<p class="petit" style="margin:0 0 8px">Prochain visiteur : <b>${esc(club(prochain).nom)}</b>${mp[prochain] ? ` · mets ses ${esc(P[prochain].toLowerCase())} à la carte pour +10 %.` : ' · sa recette sera à toi après le match.'}</p>` : ''}
     ${L.map(([l, C_]) => `<h4 class="sous-t">${esc(QU.M.ligues[l].nom)}</h4><div class="carnet">${C_.map(x => `<div class="rec${mp[x.id] ? '' : ' fermee'}" title="${mp[x.id] ? esc(P[x.id]) + ' · ' + esc(x.nom) : 'À découvrir en jouant ' + esc(x.nom)}">${platImg("l_" + x.id, 48, "🍽️")}<span>${mp[x.id] ? esc(P[x.id]) : '?'}</span><small>${esc(x.ville)}</small></div>`).join('')}</div>`).join('')}
-    <p class="petit mut" style="margin:8px 0 0">Chaque club que tu affrontes, en championnat, en coupe continentale, te donne sa recette. Elle te suit si tu changes de club.</p></div>`;
+    ${recettesLointaines(c)}
+    <p class="petit mut" style="margin:8px 0 0">Chaque club que tu affrontes, en championnat, en coupe continentale ou au Mondial des clubs, te donne sa recette. Elle te suit si tu changes de club. Une spécialité d'un autre continent vaut cinq étoiles.</p></div>`;
 }
 /* v133 : la buvette du stade (tente aux chopes de l'entrée) : la carte et ses prix, comme les produits du Bazar */
 function vueBuvette(){
@@ -197,7 +207,7 @@ function vueBuvette(){
     if (!ok) return `<div class="el buv-lock">${ico}<div class="t"><b>🔒 ${esc(p[1])}</b><span>${p[4].startsWith('niv') ? `Taverne du stade niveau ${p[4].slice(3)}` : `Débloqué par ${esc(B.AMEL[p[4]].nom)} (${esc(nomBat(B.AMEL[p[4]].bat))}, niveau ${B.AMEL[p[4]].niv})`}</span></div></div>`;
     const on = act.some(x => x[0] === p[0]);
     return `<div class="el prod">${ico}<label class="interr"><input type="checkbox" data-chg="carte" data-p="${p[0]}" ${st.actif ? 'checked' : ''} aria-label="${esc(p[1])} à la carte"><span></span></label>
-      <div class="t"><b>${esc(p[1])}${p[6] ? ` <span class="mut petit">${esc(club(p[6]) ? club(p[6]).ville : '')}</span>` : ''}</b><span>${'★'.repeat(Math.round(p[2] * 3))} · ${eur(p[3] * B.PRIX[st.prix].p)} · ${on ? '≈ ' + eur(tot * B.partCarte(c, p[0])) + ' / match' : 'pas à la carte'}</span></div>
+      <div class="t"><b>${esc(p[1])}${p[6] ? ` <span class="mut petit">${esc(villeDe(p[6]))}</span>` : ''}</b><span>${B.lointain(c, p) ? '<b style="color:var(--or)">★★★★★</b> spécialité lointaine' : '★'.repeat(Math.round(p[2] * 3))} · ${eur(B.prixProduit(c, p) * B.PRIX[st.prix].p)} · ${on ? '≈ ' + eur(tot * B.partCarte(c, p[0])) + ' / match' : 'pas à la carte'}</span></div>
       <div class="seg mini">${['bas', 'normal', 'haut'].map(v => `<button data-act="prixCarte" data-p="${p[0]}" data-v="${v}" class="${st.prix === v ? 'on' : ''}">${lib[v]}</button>`).join('')}</div></div>`; }).join('')}</div>
     <p class="petit mut" style="margin:8px 0 0">Plus la carte est longue, plus les spectateurs consomment, de moins en moins à chaque article ajouté. Prix bas : un peu moins de recettes, des supporters ravis. Prix haut : plus de recettes, des supporters qui râlent. Une carte vide les fâche. Chaque niveau de la Taverne ajoute une place à la carte et débloque de nouveaux classiques. Les spécialités des clubs attirent un peu plus ; servie le jour où son club vient jouer chez toi, une spécialité rapporte 10 % de plus.</p></div>
   ${carnetRecettes(c)}

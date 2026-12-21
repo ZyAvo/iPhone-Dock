@@ -1,4 +1,4 @@
-// mon-ecran-version: cdc0c118
+// mon-ecran-version: ac231cc4
 /* QM27 (v88, lot 5) — le domaine du club : bâtiments sorciers (niveaux 1 à 5 et améliorations au choix aux niveaux 3 et 5),
    stade en quatre tribunes, Bazar (produits et prix), sponsor maillot et panneaux à négocier, supporters, emprunt à la Banque des Gobelins,
    salle des trophées et palmarès, petits événements. Sans affichage : expose window.QMB (bonus lus par le moteur) et complète window.QMC.
@@ -102,7 +102,7 @@ function assurer(M){
     for (let i = 0; i < Math.min(placesPanneaux(c), c.dom.offresPanneaux.length) - 1; i++) signerPanneau(M, 0, true);
   }
   if (c.dom.equip === undefined){ c.dom.equip = null; offresEquip(M, c, rng(M, 'equip', c.id + M.saison));   // v207
-    if (!neuf) Q().message(M, 'Nouveau : un équipementier pour le maillot', 'Les maillots de QM27 changent : 26 modèles avec une place pour le sponsor, manches longues ou courtes, et le sponsor, l\'équipementier et le blason brodés (fiche du club › Couleurs et stade). Signe aussi avec un **équipementier** : Griffon, Sylphe, Fil d\'Or, Runa ou Toison. Chacun paie à sa façon : prime d\'objectif, ventes du Bazar, prime à la signature ou contrat long (Domaine › Bureau du président › Partenaires).', 'pres'); }
+    if (!neuf && (M.semaine || 0) > 0) Q().message(M, 'Nouveau : un équipementier pour le maillot', 'Les maillots de QM27 changent : 26 modèles avec une place pour le sponsor, manches longues ou courtes, et le sponsor, l\'équipementier et le blason brodés (fiche du club › Couleurs et stade). Signe aussi avec un **équipementier** : Griffon, Sylphe, Fil d\'Or, Runa ou Toison. Chacun paie à sa façon : prime d\'objectif, ventes du Bazar, prime à la signature ou contrat long (Domaine › Bureau du président › Partenaires).', 'pres'); }
   if (!c.dom.carte){ c.dom.carte = {}; for (const p of D.CARTE.slice(0, 4)) c.dom.carte[p[0]] = {actif:true, prix:'normal'}; }   // v133 : la carte de la buvette
   /* v163 : recettes des spécialités : celles du manager (il les emporte d'un club à l'autre) et celle de son club */
   if (!M.manager.plats){ M.manager.plats = {}; for (const S of M.calendrier || []) for (const m of S.matchs) if (m.res && m.ligue !== 'sixn' && (m.dom === c.id || m.ext === c.id)){ const o = m.dom === c.id ? m.ext : m.dom; if (D.PLATS_LOCAUX[o]) M.manager.plats[o] = M.saison; } }   // partie en cours : les adversaires déjà affrontés cette saison
@@ -365,6 +365,12 @@ function apresSaison(M){
 const PRODUITS_BUV = [...D.CARTE, ...Object.entries(D.PLATS_LOCAUX).map(([id, nom]) => ['l_' + id, nom, 1.15, 2.6, 'club:' + id, '🍽️', id])];
 const dispoProduit = (c, p) => !p[4] || (p[4].startsWith('niv') ? niv(c, 'buvettes') >= +p[4].slice(3) : p[4].startsWith('club:') ? !!(c && c.dom && c.dom.plats && c.dom.plats[p[6]]) : a(c, p[4]));
 const carteDispo = c => PRODUITS_BUV.filter(p => dispoProduit(c, p));
+/* v208 : spécialité lointaine = plat d'un club d'un autre continent que le tien (Mondial des clubs, carrière à l'étranger) : plus rare,
+   cinq étoiles d'attrait (1,6 contre 1,15) et vendue plus cher */
+const contClub = id => root.QMW && root.QMW.continentDeClub ? root.QMW.continentDeClub(id) : 'eu';
+const lointain = (c, p) => !!(p && p[6] && c && contClub(p[6]) !== contClub(c.id));
+const attraitProduit = (c, p) => lointain(c, p) ? 1.6 : p[2];
+const prixProduit = (c, p) => lointain(c, p) ? 3.4 : p[3];
 /* le jour où un club vient jouer chez nous, sa spécialité à la carte fait +10 % de restauration (ses supporters en achètent) */
 const bonusVisiteur = (c, visiteur) => carteActive(c).some(p => p[0] === 'l_' + visiteur) ? 1.1 : 1;
 /* v193 : les spécialités des clubs de cette partie (cinq villes ont changé dans les nouvelles parties) */
@@ -376,7 +382,8 @@ function goutePlat(M, m){
   const mp = mg.plats = mg.plats || {}; if (mp[autre]) return;
   mp[autre] = M.saison; const c = M.clubs[mg.club]; if (c && c.dom) (c.dom.plats = c.dom.plats || {})[autre] = M.saison;
   const n = platsDuJeu(M).filter(id => mp[id]).length;
-  Q().message(M, `Nouvelle recette : ${nom}`, `Ton intendant a rapporté la recette de ${M.clubs[autre] ? M.clubs[autre].nom : autre}. Tu peux la mettre à la carte de la buvette (Stade › La buvette) ; servie le jour où ce club vient jouer chez toi, elle rapporte 10 % de plus. Carnet de recettes : ${n} sur ${platsDuJeu(M).length}.`, 'club');
+  const loin = c && contClub(autre) !== contClub(c.id);   // v208
+  Q().message(M, `${loin ? 'Spécialité lointaine' : 'Nouvelle recette'} : ${nom}`, `Ton intendant a rapporté la recette de ${M.clubs[autre] ? M.clubs[autre].nom : (D.CLUBS.find(x => x[0] === autre) || [])[1] || autre}.${loin ? ' Venue d\'un autre continent, elle est rare : cinq étoiles à la buvette, et elle se vend plus cher.' : ''} Tu peux la mettre à la carte de la buvette (Stade › La buvette) ; servie le jour où ce club vient jouer chez toi, elle rapporte 10 % de plus. Carnet de recettes : ${n} sur ${platsDuJeu(M).length}.`, 'club');
 }
 const placesCarte = c => 3 + niv(c, 'buvettes');   // 4 au niveau 1 : la carte de départ y tient toujours
 const ATTRAIT_CARTE = D.CARTE.slice(0, 4).reduce((s, p) => s + p[2], 0);
@@ -385,14 +392,14 @@ const carteActive = c => c && c.dom && c.dom.carte ? carteDispo(c).filter(p => c
    prix bas ou haut comme au Bazar, rendements décroissants quand la carte s'allonge ; 1 pour les clubs de l'ordinateur */
 function multCarte(c){
   if (!c || !c.dom || !c.dom.carte) return 1;
-  const act = carteActive(c), att = act.reduce((s, p) => s + p[2], 0); if (!att) return 0;
-  const brut = act.reduce((s, p) => { const x = PRIX[c.dom.carte[p[0]].prix] || PRIX.normal; return s + p[2] * x.p * x.v; }, 0);
+  const act = carteActive(c), att = act.reduce((s, p) => s + attraitProduit(c, p), 0); if (!att) return 0;
+  const brut = act.reduce((s, p) => { const x = PRIX[c.dom.carte[p[0]].prix] || PRIX.normal; return s + attraitProduit(c, p) * x.p * x.v; }, 0);
   return brut / att * Math.pow(att / ATTRAIT_CARTE, 0.6);
 }
 /* part d'un article dans les recettes (pour l'écran) */
 function partCarte(c, id){
   const act = carteActive(c), p = act.find(x => x[0] === id); if (!p) return 0;
-  const w = q => { const x = PRIX[c.dom.carte[q[0]].prix] || PRIX.normal; return q[2] * x.p * x.v; };
+  const w = q => { const x = PRIX[c.dom.carte[q[0]].prix] || PRIX.normal; return attraitProduit(c, q) * x.p * x.v; };
   const tot = act.reduce((s, q) => s + w(q), 0); return tot ? w(p) / tot : 0;
 }
 /* recettes de la buvette pour un match à domicile devant aff spectateurs */
@@ -425,6 +432,6 @@ Object.assign(QMC, {
 });
 root.QMB = {bonus, ajusterBlessure, multProgression, balaiDe, bonusMatch, bonusAffluence, finances, assurer, coutBat, lancer, amelEnAttente, choisirAmel, changerAmel, chantierAmel, coutChangement, potion,
   signerSponsor, signerEquip, offresEquip, signerPanneau, retirerPanneau, placesPanneaux, reglerProduit, produitsDispo, placesRayon, recettesBazar, recetteProduit, PRIX,
-  platsDuJeu, carteDispo, placesCarte, carteActive, multCarte, PRODUITS_BUV, dispoProduit, bonusVisiteur, goutePlat, partCarte, recettesBuvette, reglerCarte,
+  platsDuJeu, carteDispo, lointain, attraitProduit, prixProduit, placesCarte, carteActive, multCarte, PRODUITS_BUV, dispoProduit, bonusVisiteur, goutePlat, partCarte, recettesBuvette, reglerCarte,
   emprunter, rembourser, plafondPret, tauxPret, titres, titresGroupes, visites, rang, BAT, AMEL, a};
 })(typeof window !== 'undefined' ? window : globalThis);

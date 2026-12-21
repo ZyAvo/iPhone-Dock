@@ -1,4 +1,4 @@
-// mon-ecran-version: 6215d337
+// mon-ecran-version: 5488e572
 /* QM27 (v90, lot 7) — vestiaire et mercato, sans affichage. Expose window.QMH et complète window.QMC. Chargé après qm27-domaine.js.
    Vestiaire : ambiance, leaders, clans, mentorat, causeries, presse (La Gazette du sorcier).
    Mercato : attributs connus selon le travail du recruteur, offres par hibou (réponse la semaine suivante, contre-offres, clubs qui doublent),
@@ -65,11 +65,21 @@ function ambiance(M, c){
   let s = 0, n = 0; for (const j of L){ const w = lead.has(j.id) ? 2.5 : 1; s += j.moral * w; n += w; }
   return Math.round(s / n);
 }
-/* joueurs qui râlent : bon niveau, ambitieux, peu de temps de jeu */
+/* joueurs qui râlent : bon niveau, ambitieux, peu de temps de jeu.
+   v208 : jamais un titulaire de la composition actuelle ; au moins 3 matchs de retard sur l'attente (qui dépend du rang, voir vestiaireSemaine) ;
+   rien une fois le championnat du club terminé ; trois au plus, les plus gros retards d'abord */
+const titulairesCompo = c => { const k = c && c.compo; return new Set(k ? [...(k.P || []), ...(k.B || []), ...(k.A || []), ...(k.G || [])] : []); };
+function championnatFini(M, c){
+  const L = M.calendrier || []; for (let k = M.semaine; k < L.length; k++) if ((L[k].matchs || []).some(m => M.ligues[m.ligue] && !m.res && (m.dom === c.id || m.ext === c.id))) return false;
+  return true;
+}
 function mecontents(M, c){
   const S = M.semaine, top = new Set(c.effectif.map(id => M.joueurs[id]).filter(Boolean).sort((a, b) => n20(b) - n20(a)).slice(0, 10).map(j => j.id));
-  return c.effectif.map(id => M.joueurs[id]).filter(j => j && !j.bless && top.has(j.id) && S >= 8 && (j.saison.m || 0) + (j.saison.em || 0) < (j.saison.mAttendu || 0) && j.cache.amb >= 11
-    && !(j.tj && j.tj.s === M.saison && S < j.tj.fin));   // v167 : la Ligue des Anneaux compte aussi ; v207 : pas pendant une promesse ou après une discussion
+  if (S < 8 || championnatFini(M, c)) return [];
+  const tit = titulairesCompo(c), retard = j => (j.saison.mAttendu || 0) - (j.saison.m || 0) - (j.saison.em || 0);
+  return c.effectif.map(id => M.joueurs[id]).filter(j => j && !j.bless && !j.susp && top.has(j.id) && !tit.has(j.id) && retard(j) >= 3 && j.cache.amb >= 11
+    && !(j.tj && j.tj.s === M.saison && S < j.tj.fin))   // v167 : la Ligue des Anneaux compte aussi ; v207 : pas pendant une promesse ou après une discussion
+    .sort((x, y) => retard(y) - retard(x)).slice(0, 3);
 }
 /* v207 : discussion sur le temps de jeu. choix : 'promesse' (suivie 5 semaines : 2 matchs au moins), 'patience' (selon son caractère), 'non' (sujet clos, il peut demander à partir).
    Rend {ok, titre, effet, raison} : chaque effet a sa raison écrite */
@@ -139,7 +149,8 @@ function vestiaireSemaine(M, S, r){
   /* temps de jeu attendu pour les meilleurs joueurs */
   const top = U.effectif.map(id => M.joueurs[id]).filter(Boolean).sort((a, b) => n20(b) - n20(a)).slice(0, 10);
   const jouees = S.matchs.filter(m => m.res && m.ligue !== 'sixn' && (m.dom === U.id || m.ext === U.id)).length;   // v167 : chaque match du club (deux les semaines de Ligue des Anneaux)
-  if (jouees) for (const j of top) j.saison.mAttendu = (j.saison.mAttendu || 0) + 0.6 * jouees;
+  /* v208 : environ 65 % des matchs pour les 7 meilleurs, 40 % pour les rangs 8 à 10 ; rien pendant une blessure, une suspension ou une sélection */
+  if (jouees) top.forEach((j, i) => { if (!j.bless && !j.susp && !j.inter) j.saison.mAttendu = (j.saison.mAttendu || 0) + (i < 7 ? 0.65 : 0.4) * jouees; });
   suiviTJ(M, U);   // v207
   for (const j of mecontents(M, U)) j.moral = Math.max(5, j.moral - 2);
   /* mentorat : le jeune prend l'état d'esprit du mentor, parfois une manie */
