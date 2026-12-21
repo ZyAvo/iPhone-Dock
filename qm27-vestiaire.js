@@ -1,4 +1,4 @@
-// mon-ecran-version: 2df82019
+// mon-ecran-version: 6215d337
 /* QM27 (v90, lot 7) — vestiaire et mercato, sans affichage. Expose window.QMH et complète window.QMC. Chargé après qm27-domaine.js.
    Vestiaire : ambiance, leaders, clans, mentorat, causeries, presse (La Gazette du sorcier).
    Mercato : attributs connus selon le travail du recruteur, offres par hibou (réponse la semaine suivante, contre-offres, clubs qui doublent),
@@ -68,7 +68,48 @@ function ambiance(M, c){
 /* joueurs qui râlent : bon niveau, ambitieux, peu de temps de jeu */
 function mecontents(M, c){
   const S = M.semaine, top = new Set(c.effectif.map(id => M.joueurs[id]).filter(Boolean).sort((a, b) => n20(b) - n20(a)).slice(0, 10).map(j => j.id));
-  return c.effectif.map(id => M.joueurs[id]).filter(j => j && !j.bless && top.has(j.id) && S >= 8 && (j.saison.m || 0) + (j.saison.em || 0) < (j.saison.mAttendu || 0) && j.cache.amb >= 11);   // v167 : la Ligue des Anneaux compte aussi
+  return c.effectif.map(id => M.joueurs[id]).filter(j => j && !j.bless && top.has(j.id) && S >= 8 && (j.saison.m || 0) + (j.saison.em || 0) < (j.saison.mAttendu || 0) && j.cache.amb >= 11
+    && !(j.tj && j.tj.s === M.saison && S < j.tj.fin));   // v167 : la Ligue des Anneaux compte aussi ; v207 : pas pendant une promesse ou après une discussion
+}
+/* v207 : discussion sur le temps de jeu. choix : 'promesse' (suivie 5 semaines : 2 matchs au moins), 'patience' (selon son caractère), 'non' (sujet clos, il peut demander à partir).
+   Rend {ok, titre, effet, raison} : chaque effet a sa raison écrite */
+const joues = j => (j.saison.m || 0) + (j.saison.em || 0);
+function discuterTJ(M, jid, choix){
+  const U = monClub(M), j = M.joueurs[jid]; if (!U || !j || j.club !== U.id) return {ok:false, msg:'Ce joueur n\'est plus au club.'};
+  const S = M.semaine, r = rng(M, 'tj', jid, S), amb = j.cache.amb ?? 11, pro = j.cache.pro ?? 10, nom = nomJ(j);
+  if (choix === 'promesse'){
+    j.moral = Math.min(100, j.moral + 8); j.tj = {t:'p', S, m0:joues(j), fin:S + 5, s:M.saison};
+    return {ok:true, effet:'Moral +8', raison:`Promesse faite à ${nom} : au moins deux matchs d'ici cinq semaines. Tenue, elle rassure encore ; oubliée, elle fait bien plus de dégâts qu'avant.`};
+  }
+  if (choix === 'patience'){
+    const p = borne(0.4 + (pro - 10) * 0.05 - (amb - 11) * 0.05, 0.12, 0.85);
+    if (r() < p){ j.moral = Math.min(100, j.moral + 3); j.tj = {t:'a', S, fin:S + 6, s:M.saison};
+      return {ok:true, effet:'Moral +3', raison:`Sens professionnel : ${nom} accepte de se battre à l'entraînement et ne réclamera rien pendant six semaines.`}; }
+    j.moral = Math.max(5, j.moral - 4); j.tj = {t:'a', S, fin:S + 3, s:M.saison};
+    return {ok:true, effet:'Moral −4', raison:`Trop d'ambition pour patienter : ${nom} y voit une excuse et reviendra à la charge dans trois semaines.`};
+  }
+  if (choix === 'non'){
+    j.moral = Math.max(5, j.moral - 6); j.tj = {t:'n', S, fin:999, s:M.saison};
+    const part = amb >= 14 && r() < 0.45; if (part) j.tj.partir = 1;
+    return {ok:true, effet:'Moral −6', raison:`Franchise encaissée : ${nom} sait à quoi s'en tenir, le sujet est clos jusqu'à la fin de la saison.` + (part ? ` Mais l'ambition prend le dessus : ${nom} demande à partir. Pour accepter, mets ${nom} en vente ; en attendant, le moral baisse un peu chaque semaine.` : '')};
+  }
+  return {ok:false, msg:'Choix inconnu.'};
+}
+/* v207 : pastille du menu : les joueurs qui réclament du temps de jeu et que tu n'as pas encore vus (ou dont le moral a bien baissé depuis) */
+function mecNonVus(M, c){ const V = (M.manager && M.manager.mecVus) || {}; return mecontents(M, c).filter(j => V[j.id] === undefined || j.moral < V[j.id] - 15).length; }
+function vuMec(M, c){ const L = mecontents(M, c), V = {}; for (const j of L){ const a = (M.manager.mecVus || {})[j.id]; V[j.id] = a !== undefined && j.moral >= a - 15 ? a : Math.round(j.moral); } M.manager.mecVus = V; }
+function suiviTJ(M, U){
+  for (const id of U.effectif){ const j = M.joueurs[id]; if (!j || !j.tj) continue; const t = j.tj;
+    if (t.s !== M.saison){ delete j.tj; continue; }
+    if (t.t === 'p' && M.semaine >= t.fin){
+      const n = joues(j) - t.m0;
+      if (n >= 2){ j.moral = Math.min(100, j.moral + 5); Q().message(M, `Promesse tenue : ${nomJ(j)}`, `${n} matchs joués depuis ta promesse : la confiance de ${nomJ(j)} sort renforcée (moral +5).`, 'club'); }
+      else { j.moral = Math.max(5, j.moral - 12); Q().message(M, `Promesse non tenue : ${nomJ(j)}`, `Tu avais promis du temps de jeu à ${nomJ(j)} : ${n ? 'un seul match' : 'aucun match'} en cinq semaines. Sentiment de trahison (moral −12).`, 'club'); }
+      delete j.tj; continue;
+    }
+    if (t.t === 'a' && M.semaine >= t.fin){ delete j.tj; continue; }
+    if (t.t === 'n' && t.partir && !(U.aVendre || []).includes(j.id)) j.moral = Math.max(5, j.moral - 1);
+  }
 }
 const mentore = (c, j) => !!(c && c.mentors && c.mentors.some(p => p.jeune === j.id && c.effectif.includes(p.mentor)));
 function mentorer(M, mentor, jeune){
@@ -99,6 +140,7 @@ function vestiaireSemaine(M, S, r){
   const top = U.effectif.map(id => M.joueurs[id]).filter(Boolean).sort((a, b) => n20(b) - n20(a)).slice(0, 10);
   const jouees = S.matchs.filter(m => m.res && m.ligue !== 'sixn' && (m.dom === U.id || m.ext === U.id)).length;   // v167 : chaque match du club (deux les semaines de Ligue des Anneaux)
   if (jouees) for (const j of top) j.saison.mAttendu = (j.saison.mAttendu || 0) + 0.6 * jouees;
+  suiviTJ(M, U);   // v207
   for (const j of mecontents(M, U)) j.moral = Math.max(5, j.moral - 2);
   /* mentorat : le jeune prend l'état d'esprit du mentor, parfois une manie */
   U.mentors = (U.mentors || []).filter(p => U.effectif.includes(p.mentor) && U.effectif.includes(p.jeune));
@@ -413,7 +455,7 @@ if (QMC.NOMS_REC){ QMC.NOMS_REC.prets = 'Prêts (part des salaires)'; QMC.NOMS_R
 if (QMC.NOMS_DEP){ QMC.NOMS_DEP.primes = 'Primes de vif d\'or'; QMC.NOMS_DEP.revente = 'Pourcentages à la revente'; QMC.NOMS_DEP.prets = 'Prêts (part des salaires)'; QMC.NOMS_DEP.paris = 'Paris'; QMC.NOMS_DEP.divers = 'Divers'; }
 /* le mentorat accélère la progression du jeune (branché sur les bonus du domaine) */
 if (root.QMB){ const mp = root.QMB.multProgression; root.QMB.multProgression = (c, j) => mp(c, j) * (mentore(c, j) ? 1.15 : 1); }
-root.QMH = {connaissance, fourchette, connaitre, leaders, clans, ambiance, mecontents, mentorer, finMentorat, mentore, TONS, causerie, questionPresse, repondrePresse,
+root.QMH = {discuterTJ, mecNonVus, vuMec, connaissance, fourchette, connaitre, leaders, clans, ambiance, mecontents, mentorer, finMentorat, mentore, TONS, causerie, questionPresse, repondrePresse,
   envoyerHibou, accepterContre, refuserContre, preter, leverOption, cote, parier, soudoyer, bonusMatch, QUALITES,
   etat:M => H()(M)};
 })(typeof window !== 'undefined' ? window : globalThis);

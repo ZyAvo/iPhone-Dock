@@ -1,4 +1,4 @@
-// mon-ecran-version: 52a847dd
+// mon-ecran-version: c99fc7e7
 /* QM27 (v86, v89, v164) — le match en direct : terrain vu du dessus, radio, adjoint, temps forts, sons, temps mort, fin du match.
    Chargé après qm27-ui.js, dont il reçoit la boîte à outils (window.QMU) ; ses fonctions sont publiées dans window.QMF (v164 : découpage de qm27-ui.js). */
 (() => {
@@ -49,10 +49,11 @@ const FORM_LIVE = {avec:{P:{triangle:[[62, 28], [74, 50], [62, 72]], ligne:[[68,
 const rgbDe = h => { h = (h || '#888').replace('#', ''); if (h.length === 3) h = h.split('').map(c => c + c).join(''); const n = parseInt(h, 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
 const ecart = (a, b) => { const x = rgbDe(a), y = rgbDe(b); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]); };
 function couleursLive(){
-  const col = e => D.NATIONS[e.id] ? V.couleursNation(e.id) : (e.couleurs || ['#556', '#ddd']), GAZON = '#4f9d5c';
+  const K = window.QMKIT, obj = e => D.NATIONS[e.id] ? {id:e.id, couleurs:V.couleursNation(e.id)} : (club(e.id) || e), ext = K && K.choc(obj(QU.X.e[0]), obj(QU.X.e[1]));   // v207 : maillot extérieur
+  const col = (e, k) => { const c = D.NATIONS[e.id] ? V.couleursNation(e.id) : (e.couleurs || ['#556', '#ddd']); return k && ext ? [K.couleursKit({couleurs:c}, true)[0].map(v => v.toString(16).padStart(2, '0')).reduce((h, x) => h + x, '#'), c[0]] : c; }, GAZON = '#4f9d5c';
   const kit = (c, eviter) => { const f = [c[0], c[1], '#f4f4f4', '#1d2430'].find(x => ecart(x, GAZON) >= 100 && eviter.every(e => ecart(x, e) >= 110)) || c[0];
     const s = [c[1], c[0], '#16202c', '#ffffff'].find(x => ecart(x, f) >= 120) || '#ffffff'; return [f, s]; };
-  const k0 = kit(col(QU.X.e[0]), []); return [k0, kit(col(QU.X.e[1]), [k0[0]])];
+  const k0 = kit(col(QU.X.e[0], 0), []); return [k0, kit(col(QU.X.e[1], 1), [k0[0]])];
 }
 function terrainLive(){
   const [c0, c1] = couleursLive();
@@ -202,6 +203,12 @@ function evHTML(ev){
   const cls = ['ev', ev.but ? 'but' : '', ev.cle ? 'cle' : '', /^vif|fin_perdu/.test(ev.k) ? 'vif' : '', ev.carton ? 'crt-' + ev.carton : ''].join(' ');
   return `<div class="${cls}" style="${coul ? '--ce:' + coul : ''}"><span class="m">${Math.floor(ev.t / 60)}'</span><span class="x">${esc(ev.txt)}${ev.syn ? ` <span class="syn-p">✦ ${esc(ev.syn)}</span>` : ''}</span></div>`;
 }
+/* v207 : les maillots du match, face à face */
+function kitsAvantHTML(){
+  const obj = e => (D.NATIONS[e.id] || (window.QMW && QMW.NATIONS && QMW.NATIONS[e.id])) ? {id:e.id, couleurs:V.couleursNation(e.id)} : (club(e.id) || e);
+  const h = QU.kitsFace ? QU.kitsFace(obj(QU.X.e[0]), obj(QU.X.e[1]), QU.X.e[0].nom, QU.X.e[1].nom) : '';
+  return h ? `<div class="carte"><h2>Les maillots</h2>${h}</div>` : '';
+}
 function avantMatchHTML(){
   const moi = QU.X.joueur, e = QU.X.e[moi], T = e.tactique;
   const ch = (QU.X.changements || []).filter(([a, b]) => QU.M.joueurs[b]).map(([a, b]) => QU.M.joueurs[a] ? `${court(QU.M.joueurs[a])} → ${court(QU.M.joueurs[b])}` : `${court(QU.M.joueurs[b])} (poste vide)`).join(', ');
@@ -209,7 +216,7 @@ function avantMatchHTML(){
   let R = null, P = null; if (!QU.X.sixn && TT()) try { const m = QM.matchDuJoueur(QU.M); R = TT().rapport(QU.M, m); P = prevoirLive(QU.X.joueur, true); } catch (er){ console.warn('QM27 avant-match', er); }
   const rvM = !QU.X.sixn && window.QMP && QMP.rivalite ? QMP.rivalite(QU.M, QU.X.e[0].id, QU.X.e[1].id) : null;   // v202 : derby ou rivalité
   const rvH = rvM && rvM.i >= 40 ? `<div class="carte"><h2>${rvM.type === 'derby' ? 'Jour de derby' : rvM.type === 'classique' ? 'Le classique' : 'Match de rivalité'}</h2><p class="petit" style="margin:0">${esc(rvM.raisons.slice(-2).join(' · '))}</p><p class="petit mut" style="margin:6px 0 0">Stade plus plein, joueurs sous pression : les grands matchs révèlent ceux qui aiment l'enjeu. Gagner ou perdre pèsera double auprès des supporters.</p></div>` : '';
-  return `${rvH}${divinationHTML()}${R ? adversaireHTML(R, QM.completerTactique(T)).replace(/data-act="consigne"/g, 'data-act="consigneAvant"') : ''}${!QU.X.sixn ? plansHTML(true) : ''}${P ? previsionHTML(P, R, 'consigneAvant') : ''}${causerieHTML('avant')}${parisHTML()}<div class="carte"><h2>Ta composition <button data-act="vue" data-v="${QU.X.sixn ? 'selection' : 'tactique'}">Modifier</button></h2>
+  return `${kitsAvantHTML()}${rvH}${divinationHTML()}${R ? adversaireHTML(R, QM.completerTactique(T)).replace(/data-act="consigne"/g, 'data-act="consigneAvant"') : ''}${!QU.X.sixn ? plansHTML(true) : ''}${P ? previsionHTML(P, R, 'consigneAvant') : ''}${causerieHTML('avant')}${parisHTML()}<div class="carte"><h2>Ta composition <button data-act="vue" data-v="${QU.X.sixn ? 'selection' : 'tactique'}">Modifier</button></h2>
     ${ch ? `<p class="petit" style="margin:0 0 8px;color:var(--moyen)">Remplacés (blessure ou sélection) : ${esc(ch)}</p>` : ''}
     <div class="liste">${['P', 'B', 'A', 'G'].flatMap(p => e[p].map(id => { const j = QU.M.joueurs[id], a = A[id]; return `<div class="el">${posteB(p)}<div class="t"><b>${pastille(a)} ${flag(j.nat)} ${esc(nomJ(j))}</b><span>Forme ${j.forme} · fatigue ${j.fat} %${a && a.raisons.length ? ' · ' + esc(a.raisons[0]) : ''}</span></div><span class="note ${classeNote(QM.note(j, p))}">${QM.note(j, p)}</span></div>`; })).join('')}</div>
     <p class="petit mut" style="margin:8px 0 0">Attrapeur : ${esc(nomOpt('attrapeur', T.attrapeur))} · rythme ${esc(nomOpt('rythme', T.rythme))} · avec le souafle : ${esc(nomOpt('avec', T.avec).toLowerCase())}, par ${esc(nomOpt('zone', T.zone).toLowerCase())} · sans : ${esc(nomOpt('sans', QM.sansDe(T)).toLowerCase())}</p></div>

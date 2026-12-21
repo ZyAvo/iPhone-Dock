@@ -1,4 +1,4 @@
-// mon-ecran-version: 83958d2b
+// mon-ecran-version: 776953e5
 /* QM27 (v83, lot 2 : v84, lot 3 : v85) — données du jeu : nations, clubs, banques de noms, balais, commentaires, équilibrage.
    Tout est inventé (clubs, joueurs, balais) ; seul le vocabulaire du sport est gardé. Pas d'affichage ici : window.QMD.
    Ajouter une nation : une entrée dans NATIONS (+ ses noms dans NOMS), ses clubs dans CLUBS avec une ligue de LIGUES. */
@@ -442,7 +442,7 @@ const EQ = {
   bat:{infirmerie:{base:350e3, entretien:300, semaines:4}, aire:{base:450e3, entretien:350, semaines:5}, hangar:{base:250e3, entretien:200, semaines:3},
        salle:{base:250e3, entretien:200, semaines:3}, voliere:{base:200e3, entretien:150, semaines:3}, divination:{base:300e3, entretien:200, semaines:4},
        trophees:{base:300e3, entretien:150, semaines:4}, residence:{base:400e3, entretien:300, semaines:5}},
-  partenaires:{maillot:0.7, panneaux:0.3, offres:3, panneauxBase:4},   // part des sponsors : maillot 70 %, panneaux 30 % (tous vendus)
+  partenaires:{maillot:0.7, panneaux:0.3, offres:3, panneauxBase:4, equip:0.08},   // v207 : équipementier, 8 % des sponsors en moyenne (l'ordinateur le touche aussi)   // part des sponsors : maillot 70 %, panneaux 30 % (tous vendus)
   supporters:{depart:60, equilibre:55},
   banque:{tauxMin:0.03, tauxMax:0.09, maxRevenus:0.6, frais:0.02},
   evenements:0.04,              // chance d'un petit événement au domaine chaque semaine
@@ -548,7 +548,15 @@ const PLATS_SANS_IMAGE = new Set([]);   // v197 : les douze plats sont arrivés
 /* v88 : partenaires inventés (sponsor maillot et panneaux) */
 const SPONSORS = ['Balais Aquilon', 'Chocolaterie Lune d\'Or', 'La Gazette du Soir', 'Chaudrons Martel', 'Hydromel Brasse-Brume', 'Plumes & Parchemins', 'Thés de la Pythie',
   'Potions Mirabelle', 'Fromagerie des Trois Lunes', 'Assurances Paratonnerre', 'Bottes de Sept Lieues', 'Sorbets Givre-Doux', 'Lunettes Œil-de-Lynx', 'Cheminée Express',
-  'Banque des Gobelins', 'Encres Corbeau', 'Grimoires Ardoise', 'Confiserie Feu Follet', 'Ménagerie Griffe & Plume', 'Radio Sorcière FM'];
+  'Banque des Gobelins', 'Encres Corbeau', 'Grimoires Ardoise', 'Confiserie Feu Follet', 'Ménagerie Griffe & Plume', 'Radio Sorcière FM',
+  'Poste-Hibou Express', 'Baguettes Sorbier', 'Auberge du Sanglier d\'Argent', 'Tapis Volants Zéphyr', 'Bougies Lumignon', 'Horlogerie du Sablier d\'Or',
+  'Cidrerie de la Pomme Dorée', 'Forges du Dragon', 'Cartographie Rose des Vents', 'Pâtisserie du Chou Volant'];   // v207 : dix de plus (logos brodés sur les maillots)
+/* v207 : équipementiers [id, nom, style, description] ; montants en part de la recette moyenne (EQ.partenaires.equip × sponsors du club) */
+const EQUIPEMENTIERS = [['griffon', 'Griffon', 'Prestige', 'Haut de gamme : le plus généreux, avec une prime si l\'objectif de la saison est atteint. Réservé aux clubs réputés.'],
+  ['sylphe', 'Sylphe', 'Équilibre', 'Tissus légers comme l\'air : un bon fixe et des maillots un peu mieux vendus au Bazar.'],
+  ['fildor', 'Fil d\'Or', 'Artisan', 'Tisserands nains : petit fixe, mais des maillots inusables qui font grimper les ventes du Bazar.'],
+  ['runa', 'Runa', 'Coup d\'éclat', 'Marque montante : une prime à la signature, puis un fixe modeste, sur un contrat court.'],
+  ['toison', 'Toison', 'Fidélité', 'Tradition et laine enchantée : un fixe stable sur un long contrat. Préfère les clubs modestes.']];
 const EVENEMENTS = [
   ['Un cognard échappé', 'Un cognard s\'est échappé de sa malle et a traversé le toit de la volière. Réparations payées.', -12000],
   ['Inspection du ministère', 'Les inspecteurs du ministère ont trouvé le domaine en ordre et sont repartis les bras chargés d\'écharpes.', 8000],
@@ -640,5 +648,5 @@ const ANTI_SYNERGIES = [
 const FOCUS = [['technique', 'Technique', ['Vol', 'Balle', 'Gardien']], ['physique', 'Physique', ['Physique']], ['tactique', 'Tactique', ['Mental']], ['repos', 'Repos', []]];
 const INTENSITES = [[1, 'Légère'], [2, 'Normale'], [3, 'Intense']];
 
-root.QMD = {REMPLACE, PLATS_SANS_IMAGE, PLATS_LOCAUX, NOTE, ARBITRES, STYLE, ROLE_DEF, ROLES_ANCIENS, BADGES, SYNERGIES, ANTI_SYNERGIES, NOMS_CLUBS, VILLES_LANGUES, LANGUES_NOMS, TOURNOI, LDN, AMICAUX, SELECTIONS, LIGUES_ANCIENNES, RESERVE, MANIES, BATIMENTS, PRODUITS, CARTE, SPONSORS, EVENEMENTS, INSTALLATIONS, STAFF, EFFETS_STAFF, ROLES, FOCUS, INTENSITES, NATIONS, SIX_NATIONS, LIGUES, CLUBS, ORIGINES, NOMS, ATTRS, GARDIEN, CACHES, POSTES, PICS, BALAIS, METEOS, METEO_MOIS, BLESSURES, TEXTES, EQ};
+root.QMD = {REMPLACE, PLATS_SANS_IMAGE, PLATS_LOCAUX, NOTE, ARBITRES, STYLE, ROLE_DEF, ROLES_ANCIENS, BADGES, SYNERGIES, ANTI_SYNERGIES, NOMS_CLUBS, VILLES_LANGUES, LANGUES_NOMS, TOURNOI, LDN, AMICAUX, SELECTIONS, LIGUES_ANCIENNES, RESERVE, MANIES, BATIMENTS, PRODUITS, CARTE, SPONSORS, EQUIPEMENTIERS, EVENEMENTS, INSTALLATIONS, STAFF, EFFETS_STAFF, ROLES, FOCUS, INTENSITES, NATIONS, SIX_NATIONS, LIGUES, CLUBS, ORIGINES, NOMS, ATTRS, GARDIEN, CACHES, POSTES, PICS, BALAIS, METEOS, METEO_MOIS, BLESSURES, TEXTES, EQ};
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,4 +1,4 @@
-// mon-ecran-version: a231ea96
+// mon-ecran-version: 51c32498
 /* QM27 (v88…v163, v164) — les lieux du club : domaine et bâtiments, stade, Bazar, buvette et carnet de recettes, partenaires, salle des trophées, banque, divination.
    Chargé après qm27-ui.js, dont il reçoit la boîte à outils (window.QMU) ; ses fonctions sont publiées dans window.QMF (v164 : découpage de qm27-ui.js). */
 (() => {
@@ -208,13 +208,23 @@ function vueBuvette(){
     <p class="petit mut" style="margin:8px 0 0">Estimation pour environ ${aff.toLocaleString('fr-FR')} spectateurs, contre un adversaire moyen.${B.a(c, 'ouverte') ? ' La taverne reste ouverte en semaine : elle sert aussi les jours sans match.' : ''}</p>
     <div class="btns" style="margin-top:10px"><button class="btn sec" data-act="batiment" data-b="buvettes">Améliorer la taverne</button><button class="btn sec" data-act="vue" data-v="entree">Entrée du stade</button></div></div>`;
 }
+/* v207 : l'équipementier (contrat, offres) */
+const imgEquip = (id, cls) => `<img class="${cls || 'logo-sp'}" src="${V.IMAGES}equipementiers/${id}.webp" alt="" aria-hidden="true" decoding="async">`;
+function equipHTML(c){
+  const d = c.dom, e = d.equip && d.equip.fin >= QU.M.saison ? d.equip : null, O = d.offresEquip || [], desc = id => (QU.D.EQUIPEMENTIERS.find(x => x[0] === id) || [])[3] || '';
+  const termes = o => [`${eur(o.fixe)} / saison`, o.prime ? `${eur(o.prime)} si l'objectif est atteint` : '', o.merch ? `Bazar +${Math.round(o.merch * 100)} %` : '', o.signature ? `${eur(o.signature)} à la signature` : ''].filter(Boolean).join(' · ');
+  return `<div class="carte"><h2>Équipementier</h2>${e ? `<div class="spons">${imgEquip(e.id, 'equip-med')}<div style="flex:1;min-width:0"><b>${esc(e.nom)} <i class="badge" style="font-style:normal">${esc(e.style)}</i></b><span>${termes(e)}</span><span>Contrat jusqu'en ${e.fin + 1}</span></div></div><p class="petit mut" style="margin:8px 0 0">${esc(desc(e.id))}</p>`
+    : `<p class="mut" style="margin:0 0 6px">Aucun équipementier : choisis une offre. Son logo est brodé sur le maillot, à côté du blason.</p>`}
+    ${!e && O.length ? `<div class="liste">${O.map((o, i) => `<div class="el">${imgEquip(o.id)}<div class="t"><b>${esc(o.nom)} <span class="badge">${esc(o.style)}</span></b><span>${termes(o)} · ${o.ans} saison${o.ans > 1 ? 's' : ''}</span><span class="petit mut">${esc(desc(o.id))}</span></div><button class="btn" data-act="equip" data-i="${i}">Signer</button></div>`).join('')}</div>` : ''}</div>`;
+}
 function vuePartenaires(){
   const c = B.assurer(QU.M), d = c.dom, sp = d.sponsor, pl = B.placesPanneaux(c);
-  VUE.innerHTML = `<div><h1 class="grand">Partenaires</h1><p class="sous">Sponsor maillot et panneaux autour du terrain</p></div>
+  VUE.innerHTML = `<div><h1 class="grand">Partenaires</h1><p class="sous">Sponsor maillot, équipementier et panneaux autour du terrain</p></div>
   <div class="cols"><div>
-    <div class="carte"><h2>Sponsor maillot</h2><div class="spons">${V.maillot(c, '', 'g', sp ? sp.nom : '')}<div>
+    <div class="carte"><h2>Sponsor maillot</h2><div class="spons">${V.maillot(c, '', 'g', sp ? sp.nom : '', {grand:true})}<div>
       ${sp ? `<b>${V.logoSponsor(sp.nom, 'logo-sp g')}${esc(sp.nom)}</b><span>${eur(sp.fixe)} par saison${sp.victoire ? ` · ${eur(sp.victoire)} par victoire` : ''}${sp.objectif ? ` · ${eur(sp.objectif)} si l'objectif est atteint` : ''}</span><span>Contrat jusqu'en ${sp.fin + 1}</span>` : '<b>Aucun sponsor</b><span>Choisis une offre ci-dessous.</span>'}</div></div>
       ${!sp && d.offresSponsor.length ? `<div class="liste" style="margin-top:8px">${d.offresSponsor.map((o, i) => `<div class="el">${V.logoSponsor(o.nom)}<div class="t"><b>${esc(o.nom)} <span class="badge">${esc(o.style)}</span></b><span>${eur(o.fixe)} / saison${o.victoire ? ' · ' + eur(o.victoire) + ' / victoire' : ''}${o.objectif ? ' · ' + eur(o.objectif) + ' si objectif' : ''} · ${o.ans} saison${o.ans > 1 ? 's' : ''}</span></div><button class="btn" data-act="sponsor" data-i="${i}">Signer</button></div>`).join('')}</div>` : ''}</div>
+    ${equipHTML(c)}
   </div><div>
     <div class="carte"><h2>Panneaux <span class="mut petit">${d.panneaux.length} / ${pl}</span></h2>
       ${d.panneaux.length ? `<div class="liste">${d.panneaux.map((p, i) => `<div class="el">${V.logoSponsor(p.nom)}<div class="t"><b>${esc(p.nom)}</b><span>${eur(p.montant)} / saison · jusqu'en ${p.fin + 1}</span></div><button class="btn sec" data-act="retirerPanneau" data-i="${i}">Retirer</button></div>`).join('')}</div>` : '<p class="mut">Aucun panneau vendu.</p>'}

@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="mon-ecran-version" content="db74e48f">
+<meta name="mon-ecran-version" content="5a8e8bc8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>QM27</title>
 <meta name="apple-mobile-web-app-title" content="QM27">
@@ -18,6 +18,8 @@
 @view-transition{navigation:auto}   /* v170 : comme les pages de KiosK (lien depuis la page État), sinon la transition est interrompue */
 body{margin:0;font-size:14px}
 [hidden]{display:none!important}
+.kits-row{display:flex;align-items:center;justify-content:space-around;gap:6px;margin-top:6px}.kit-av{display:flex;flex-direction:column;align-items:center;text-align:center;flex:1;min-width:0;gap:1px}
+.kit-av .kit-img{width:min(150px,36vw);aspect-ratio:1}.kit-av .kit-img .mt{width:100%;height:100%}.kits-vs{font-weight:800;opacity:.55;font-size:13px}.affiche-j .kit-av .kit-img{width:min(110px,30vw)}
 </style>
 <!-- v169 : QM27 n'est plus une page de KiosK : ni config/config.js, ni noyau.js, ni garde « page désactivée » -->
 <script src="themes.js?v=99d8b346"></script>
@@ -1120,7 +1122,7 @@ i.sc-tableau{position:absolute;overflow:hidden;pointer-events:none;z-index:1}   
 .interr input:focus-visible + span{outline:2px solid var(--accent);outline-offset:2px}
 .seg.mini{margin:0;flex:none} .seg.mini button{padding:4px 8px;font-size:.72rem;min-height:28px}
 @media (max-width:520px){ .el.prod .seg.mini{flex:0 0 calc(100% - 52px);max-width:calc(100% - 52px);margin-left:52px;box-sizing:border-box} }
-.spons{display:flex;align-items:center;gap:14px} .spons .mt{width:84px;height:84px;flex:none}
+.spons{display:flex;align-items:center;gap:14px} .spons .mt{width:84px;height:84px;flex:none} .spons .equip-med{width:72px;height:72px;flex:none;margin:0 6px}
 .spons b{display:block;font-size:1rem} .spons span{display:block;font-size:.8rem;color:var(--ink-soft);margin-top:2px}
 .trophees{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:12px}
 /* v173 : palmarès groupé (club et joueur) : un trophée par ligne, ses saisons à côté */
@@ -1412,14 +1414,14 @@ html.desk .er{cursor:grab}
 <nav class="qm-nav" id="nav" hidden aria-label="Menus du jeu"><div class="in"></div></nav>
 <input type="file" id="fichier" accept=".json,application/json" hidden>
 <script src="synchro.js?v=848eea30"></script>
-<script src="qm27-donnees.js?v=83958d2b"></script>
+<script src="qm27-donnees.js?v=776953e5"></script>
 <script src="qm27-monde.js?v=200a6205"></script>
 <script src="qm27-noms-monde.js?v=7fba8c3a"></script>
 <script src="qm27.js?v=ccc84b0b"></script>
-<script src="qm27-club.js?v=6b8c49b4"></script>
+<script src="qm27-club.js?v=bc40f303"></script>
 <script src="qm27-carriere.js?v=825a377b"></script>
-<script src="qm27-domaine.js?v=b57003db"></script>
-<script src="qm27-vestiaire.js?v=2df82019"></script>
+<script src="qm27-domaine.js?v=cdc0c118"></script>
+<script src="qm27-vestiaire.js?v=6215d337"></script>
 <script src="qm27-presse.js?v=b469af4b"></script>
 <script src="qm27-tactique.js?v=82a3b71f"></script>
 <script src="qm27-bureau.js?v=cf52c8ed"></script>
@@ -1429,12 +1431,13 @@ html.desk .er{cursor:grab}
 <script src="qm27-caves.js?v=4140e2a4"></script>
 <script src="qm27-mondial.js?v=81cc52d0"></script>
 <script src="qm27-etranger.js?v=895db474"></script>
-<script src="qm27-visuel.js?v=6a327e9d"></script>
-<script src="qm27-ui.js?v=c11d3a8f"></script>
+<script src="qm27-visuel.js?v=60d0d748"></script>
+<script src="qm27-maillots.js?v=3e49c09d"></script>
+<script src="qm27-ui.js?v=6f04137a"></script>
 <script src="qm27-fiche.js?v=821c1900"></script>
-<script src="qm27-lieux.js?v=a231ea96"></script>
-<script src="qm27-direct.js?v=52a847dd"></script>
-<script src="qm27-ecrans.js?v=bcaefc2d"></script>
+<script src="qm27-lieux.js?v=51c32498"></script>
+<script src="qm27-direct.js?v=c99fc7e7"></script>
+<script src="qm27-ecrans.js?v=c759c9ac"></script>
 <script src="qm27-caves-ui.js?v=147273f2"></script>
 <script src="qm27-stats.js?v=d5f7a860"></script>
 <script src="qm27-monde-ui.js?v=ab6990d2"></script>

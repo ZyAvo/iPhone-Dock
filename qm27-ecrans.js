@@ -1,4 +1,4 @@
-// mon-ecran-version: bcaefc2d
+// mon-ecran-version: c759c9ac
 /* QM27 (v91, lot 8) — écrans du domaine et du bureau. Chargé après qm27-ui.js, dont il reçoit la boîte à outils (window.QMU).
    Carte du domaine (accueil Club) et ses lieux, bureau du président, profil du manager, salle des trophées et records,
    boîte de réception, effectif en colonnes, annuaire des clubs, calendrier par mois et par saison, entraînement programmable, menu Plus. */
@@ -83,7 +83,7 @@ function dessin(l, c){
 }
 function badgesLieux(){
   const M_ = M(), c = moi(), mg = M_.manager, Hm = HH(), S = window.QM.semaine(M_), r = {};
-  if (Hm){ const n = Hm.mecontents(M_, c).length; if (n) r.vestiaire = n; }
+  if (Hm){ const n = Hm.mecNonVus ? Hm.mecNonVus(M_, c) : Hm.mecontents(M_, c).length; if (n) r.vestiaire = n; }   // v207 : disparaît une fois vus
   if ((mg.offres || []).filter(o => o.expire > (M_.tic || 0)).length || mg.offreSel) r.direction = '!';
   if (M_.offres.length || (Hm && Hm.etat(M_).contres.length)) r.voliere = M_.offres.length + (Hm ? Hm.etat(M_).contres.length : 0);
   else if (C.mercatoOuvert(S)) r.voliere = '●';
@@ -747,7 +747,7 @@ function vueDirection(){
       <span style="text-align:left;font-weight:400">Arrivé en</span><b>${lab(ct.debut)}</b></div>
       <p class="petit mut" style="margin:8px 0 0">En fin de contrat, le président prolonge si sa confiance tient (35 % au moins).</p></div>` : ''}
     <div class="carte"><h2>Réputation</h2><div class="ligne"><span style="flex:1">${esc(mg.nom)}</span><b>${Math.round(mg.rep)} / 100</b></div>${jauge(mg.rep, 'Réputation')}</div>
-    <div class="liste carte">${[['profil', 'Mon profil', 'Avatar, attributs, carrière et offres'], ['partenaires', 'Partenaires', 'Sponsor maillot et panneaux']].map(([v, n, s]) => `<button class="el" data-act="vue" data-v="${v}"><div class="t"><b>${n}</b><span>${s}</span></div><span class="d mut">›</span></button>`).join('')}</div>
+    <div class="liste carte">${[['profil', 'Mon profil', 'Avatar, attributs, carrière et offres'], ['partenaires', 'Partenaires', 'Sponsor, équipementier et panneaux']].map(([v, n, s]) => `<button class="el" data-act="vue" data-v="${v}"><div class="t"><b>${n}</b><span>${s}</span></div><span class="d mut">›</span></button>`).join('')}</div>
   </div></div>${scene ? '</details>' : ''}`;
   if (scene) V.colorierProduits(VUE, c);   // l'écharpe aux couleurs du club (dessinée en rouge, bleu et jaune)
 }
@@ -976,7 +976,10 @@ function vueEffectif(){
   let L = c.effectif.map(id => M().joueurs[id]).filter(Boolean);
   if (EFF.poste === 'bless') L = L.filter(j => j.bless || j.inter || j.susp); else if (EFF.poste !== 'tous') L = L.filter(j => j.poste === EFF.poste);
   const masse = C.masse(M(), c);
-  VUE.innerHTML = `<div><h1 class="grand">Effectif</h1><p class="sous">${plur(c.effectif.length, 'joueur')} · masse salariale ${eur(masse)} / ${eur(c.masseMax)} par semaine</p></div>
+  const Hm = HH(), mec = Hm && Hm.mecNonVus ? Hm.mecontents(M(), c) : [], nv = mec.length ? Hm.mecNonVus(M(), c) : 0;   // v207 : temps de jeu réclamé
+  if (nv){ Hm.vuMec(M(), c); sauver(); }
+  const avisTJ = mec.length ? `<div class="carte" style="border-color:var(--moyen)"><div class="ligne" style="gap:10px"><span style="flex:1"><b>${mec.length === 1 ? esc(nomJ(mec[0])) + ' réclame' : mec.length + ' joueurs réclament'} du temps de jeu</b><br><span class="petit mut">${mec.length > 1 ? mec.map(j => esc(nomJ(j))).join(', ') + '. ' : ''}Une discussion peut régler la situation.</span></span><button class="btn sec" data-act="vue" data-v="vestiaire">Discuter</button></div></div>` : '';
+  VUE.innerHTML = `<div><h1 class="grand">Effectif</h1><p class="sous">${plur(c.effectif.length, 'joueur')} · masse salariale ${eur(masse)} / ${eur(c.masseMax)} par semaine</p></div>${avisTJ}
   <div class="onglets-l"><div class="onglets" role="tablist">${vuesPerso().map(x => `<button role="tab" class="${EFF.vue === x.id ? 'on' : ''}" aria-selected="${EFF.vue === x.id}" data-act="effVue" data-v="${x.id}">${esc(x.nom)}</button>`).join('')}</div>
     <button class="mini-b roue" data-act="effNumeros" aria-label="Numéros de maillot" title="Numéros de maillot">#</button><button class="mini-b roue" data-act="effReglages" aria-label="Régler les vues de l'effectif" title="Régler les vues">⚙︎</button></div>
   <div class="chips petites">${[['tous', 'Tous'], ['P', 'Pours.'], ['B', 'Batteurs'], ['A', 'Attrap.'], ['G', 'Gardiens'], ['bless', 'Absents']].map(([k, n]) => `<button class="chip ${EFF.poste === k ? 'on' : ''}" data-act="effPoste" data-p="${k}">${n}</button>`).join('')}</div>
@@ -1160,7 +1163,7 @@ function rivaliteClub(c, mien){
 /* v202 : couleurs du club (maillots, pièces teintées, tableaux) et stade illustré, modifiables pour n'importe quel club */
 const hex6 = x => { const t = String(x || '').trim().toLowerCase(); return /^#[0-9a-f]{6}$/.test(t) ? t : /^#[0-9a-f]{3}$/.test(t) ? '#' + [...t.slice(1)].map(h => h + h).join('') : '#777777'; };
 function apparenceClub(c){
-  const F = window.QMF || {}, S = F.STADES_COMPLETS || {}, perso = !!(c.couleursPerso || c.stadeStyle || c.maillot), [c1, c2] = c.couleurs || [];
+  const F = window.QMF || {}, S = F.STADES_COMPLETS || {}, perso = !!(c.couleursPerso || c.stadeStyle || c.maillot || c.manches), [c1, c2] = c.couleurs || [];
   const defaut = F.styleStade ? F.styleStade({ligue:c.ligue}) : '';
   const coul = (i, n, d) => `<label class="el"><div class="t"><b>${n}</b><span>${d}</span></div><input type="color" data-chg="couleurClub" data-c="${c.id}" data-i="${i}" value="${hex6(i ? c2 : c1)}" style="width:46px;height:34px;padding:0;border:0;background:none"></label>`;
   return `<details class="carte"${perso ? ' open' : ''}><summary><h2 style="display:inline">Couleurs et stade</h2> <span class="mut petit">${perso ? 'personnalisés' : 'd\'origine'}</span></summary>
@@ -1168,19 +1171,23 @@ function apparenceClub(c){
     ${maillotsClub(c)}
     ${Object.keys(S).length ? `<label class="el"><div class="t"><b>Stade illustré</b><span>Selon le championnat ou au choix</span></div><select data-chg="styleStade" data-c="${c.id}" style="max-width:52%">
       <option value="">Selon le championnat${S[defaut] ? ' (' + esc(S[defaut].split(' (')[0]) + ')' : ''}</option>${Object.entries(S).map(([k, n]) => `<option value="${k}" ${c.stadeStyle === k ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''}</div>
-    <p class="petit mut" style="margin:8px 0 0">Le blason illustré garde ses couleurs. Le stade change de décor, pas de capacité.</p>
+    <p class="petit mut" style="margin:8px 0 0">Le maillot suit les couleurs choisies, avec son sponsor, son équipementier et le blason brodés. Le blason illustré garde ses couleurs. Le stade change de décor, pas de capacité.</p>
     ${perso ? `<div class="btns" style="margin-top:8px"><button class="btn sec" data-act="apparenceOrigine" data-c="${c.id}">Revenir à l'origine</button></div>` : ''}</details>`;
 }
-/* v202 : modèle du maillot : l'illustré d'origine (s'il existe et que les couleurs n'ont pas changé) ou l'un des huit motifs dessinés aux couleurs du club */
-const NOMS_MOTIFS = {illus:'D\'origine', uni:'Uni', rayures:'Rayures', cerceaux:'Cerceaux', chevron:'Chevron', echarpe:'Écharpe', moitie:'Moitié-moitié', manches:'Manches', epaules:'Épaules'};
+/* v207 : modèle du maillot parmi les 26 de qm27-maillots.js (zone sponsor prévue dans chaque dessin), manches longues ou courtes.
+   « Par défaut » : le modèle d'origine pour ton club et les sélections, un maillot tiré chaque saison pour les clubs de l'ordinateur */
 function maillotsClub(c){
-  const V_ = window.QMV || {}, L = [...(V_.aMaillot && V_.aMaillot(c.id) && V_.couleursOrigine(c) ? ['illus'] : []), ...(V_.MOTIFS_MAILLOT || [])], act = c.maillot && L.includes(c.maillot) ? c.maillot : L[0];
-  return `<div class="el" style="display:block"><div class="t" style="margin-bottom:6px"><b>Modèle du maillot</b><span>Touche un modèle : il s'applique tout de suite, matchs compris</span></div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px">${L.map(m => `<button class="kit-choix${m === act ? ' on' : ''}" data-act="maillotClub" data-c="${c.id}" data-m="${m}" aria-pressed="${m === act}" style="display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:10px;border:1.5px solid ${m === act ? 'var(--or)' : 'var(--line)'};background:${m === act ? 'var(--or-doux)' : 'transparent'};color:inherit;font:inherit">
-      <span style="width:40px;height:40px;display:block">${V.maillot({...c, maillot:m, dessin:false}, '')}</span><span class="petit">${NOMS_MOTIFS[m] || m}</span></button>`).join('')}</div></div>`;
+  const K = window.QMKIT; if (!K) return '';
+  const act = K.modeleDe(c), orig = K.origine(c), man = K.manchesDe(c), moi = M().manager.club === c.id;
+  const bouton = (on, act_, attrs, contenu, nom) => `<button class="kit-choix${on ? ' on' : ''}" data-act="${act_}" data-c="${c.id}" ${attrs} aria-pressed="${on}" style="display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:10px;border:1.5px solid ${on ? 'var(--or)' : 'var(--line)'};background:${on ? 'var(--or-doux)' : 'transparent'};color:inherit;font:inherit">${contenu}<span class="petit" style="line-height:1.15;text-align:center">${nom}</span></button>`;
+  return `<div class="el" style="display:block"><div class="t" style="margin-bottom:6px"><b>Modèle du maillot</b><span>Touche un modèle : il s'applique tout de suite, matchs compris${moi ? '' : '. Par défaut, ce club change de maillot chaque saison'}</span></div>
+    <div class="chips" style="margin-bottom:8px"><button class="chip ${!c.maillot ? 'on' : ''}" data-act="maillotClub" data-c="${c.id}" data-m="">Par défaut</button><button class="chip ${man === 'l' ? 'on' : ''}" data-act="manchesClub" data-c="${c.id}" data-m="l">Manches longues</button><button class="chip ${man === 'c' ? 'on' : ''}" data-act="manchesClub" data-c="${c.id}" data-m="c">Manches courtes</button></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:6px">${K.MODELES.map(([id, nom], i) => bouton(i === act, 'maillotClub', `data-m="${id}"`,
+      `<span style="width:46px;height:46px;display:block">${V.maillot(c, '', '', undefined, {modele:id})}</span>`, esc(nom) + (i === orig ? '<br><i class="mut">d\'origine</i>' : ''))).join('')}</div></div>`;
 }
-ACT.maillotClub = d => { const c = club(d.c); if (!c) return; c.maillot = d.m; if (d.m === 'illus') delete c.maillot; sauver(); rendre(); };
-ACT.apparenceOrigine = d => { const c = club(d.c); if (!c) return; delete c.couleursPerso; delete c.stadeStyle; delete c.maillot; window.QM.nommer(M()); sauver(); rendre(); toast('Couleurs et stade d\'origine'); };
+ACT.maillotClub = d => { const c = club(d.c); if (!c) return; if (d.m) c.maillot = d.m; else delete c.maillot; sauver(); rendre(); };
+ACT.manchesClub = d => { const c = club(d.c); if (!c) return; c.manches = d.m; sauver(); rendre(); };
+ACT.apparenceOrigine = d => { const c = club(d.c); if (!c) return; delete c.couleursPerso; delete c.stadeStyle; delete c.maillot; delete c.manches; window.QM.nommer(M()); sauver(); rendre(); toast('Couleurs et stade d\'origine'); };
 Z.apparenceClub = (t) => { const c = club(t.dataset.c); if (!c) return;
   if (t.dataset.chg === 'couleurClub'){ const L = (c.couleursPerso || (c.couleurs || []).map(hex6)).slice(); L[+t.dataset.i] = hex6(t.value); c.couleursPerso = L; c.couleurs = L.slice(); }
   else { if (t.value) c.stadeStyle = t.value; else delete c.stadeStyle; }
@@ -1377,7 +1384,7 @@ function MENU(){
   const M_ = M(), mg = M_.manager, cl = !!mg.club, nl = nonLus(), ouvert = cl && C.mercatoOuvert(window.QM.semaine(M_));
   const G_ = [
     ['Mon club', [['accueil', 'Accueil', '🏠'], ['hall', 'Le château', '🏰', '', 1], ['grandesalle', 'La grande salle', '🕯️', '', 1], ['boite', 'Boîte de réception', '✉️', nl || ''], ['calendrier', 'Calendrier', '📅', '', 1]]],
-    ['Équipe', [['equipe', 'Le vestiaire', '🚪', '', 1], ['effectif', 'Effectif', '👥', '', 1], ['tactique', 'Tactique', '🧭', '', 1], ['entrainement', 'Entraînement', '🏃', '', 1], ['progression', 'Progression des joueurs', '📈', '', 1], ['vestiaire', 'Vestiaire et mentorat', '🛋️', '', 1], ['formation', 'Poudlard (formation)', '🎓', '', 1], ...(mg.selection ? [['selection', 'Sélection', '🏆']] : [])]],
+    ['Équipe', [['equipe', 'Le vestiaire', '🚪', '', 1], ['effectif', 'Effectif', '👥', '', 1], ['tactique', 'Tactique', '🧭', '', 1], ['entrainement', 'Entraînement', '🏃', '', 1], ['progression', 'Progression des joueurs', '📈', '', 1], ['vestiaire', 'Vestiaire et mentorat', '🛋️', cl && HH() && HH().mecNonVus ? HH().mecNonVus(M_, moi()) || '' : '', 1], ['formation', 'Poudlard (formation)', '🎓', '', 1], ...(mg.selection ? [['selection', 'Sélection', '🏆']] : [])]],
     ['Recrutement', [['recrutement', 'Le bureau', '🗂️', '', 1], ['mercato', 'Mercato', '🦉', ouvert ? '●' : '', 1], ['clubs', 'Clubs et joueurs', '🔭'], ['staff', 'Staff', '🧙', '', 1], ...(window.QMREU ? [['cellule', 'Cellule à l\'étranger', '🌍', '', 1]] : [])]],   // v203
     ['Domaine', [['club', 'Carte du domaine', '🏰', '', 1], ['direction', 'Bureau du président', '🏛️', '', 1], ['finances', 'Finances et banque', '💰', '', 1], ['boutique', 'Bazar', '🛍️', '', 1], ['partenaires', 'Partenaires', '🤝', '', 1], ['domaine', 'Bâtiments', '🧱', '', 1], ['trophees', 'Salle des trophées', '🏆', '', 1]]],
     ['Stade', [['entree', 'Entrée du stade', '🎟️', '', 1], ['stade', 'Tribunes', '🏟️', '', 1], ['buvette', 'La buvette', '🍺', '', 1]]],   // v133
@@ -1389,7 +1396,7 @@ function MENU(){
 }
 /* v99 : icônes illustrées (images/qm27/icones/<vue>.webp) ; l'emoji reste en secours si l'image manque */
 const ICONES = new Set(['hall', 'grandesalle', 'entree', 'buvette', 'federation', 'salon', 'progression', 'recrutement', 'equipe', 'accueil', 'boite', 'calendrier', 'effectif', 'tactique', 'entrainement', 'vestiaire', 'formation', 'selection', 'mercato', 'clubs', 'staff', 'club',
-  'direction', 'finances', 'stade', 'boutique', 'partenaires', 'domaine', 'trophees', 'classements', 'profil', 'carriere', 'sauvegardes', 'aide', 'quitterKiosk', 'presse', 'reunion']);
+  'direction', 'finances', 'stade', 'boutique', 'partenaires', 'domaine', 'trophees', 'classements', 'profil', 'carriere', 'sauvegardes', 'aide', 'quitterKiosk', 'presse', 'reunion', 'cellule']);   // v207 : cellule à l'étranger (planche n° 55)
 const ICO_FICHIER = {quitterPartie:'quitterKiosk'};   // v169 : « Écran des parties » garde l'icône de l'ancien « Quitter vers KiosK »
 const icoVue = (v, secours, cls) => ICONES.has(v) || ICO_FICHIER[v] ? `<img class="${cls || ''}" src="${V.IMAGES}icones/${ICO_FICHIER[v] || v}.webp" alt="" width="22" height="22" decoding="async" draggable="false" onerror="this.replaceWith(document.createTextNode('${secours}'))">` : secours;
 Z.icoVue = icoVue;

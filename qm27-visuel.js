@@ -1,4 +1,4 @@
-// mon-ecran-version: 6a327e9d
+// mon-ecran-version: 60d0d748
 /* QM27 (v87) — graphismes dessinés par le code, sans image : blasons des clubs, maillots, avatars, radar du profil.
    Tout est déterministe : un club ou une personne a toujours le même dessin (graine = identifiant).
    window.QMV = {blason, maillot, avatar, radar, couleursNation, emblemeDe}. Aucune dépendance (QMD seulement pour les prénoms). */
@@ -140,7 +140,12 @@ const MOTIFS = {
 const aMaillot = id => !!(D() && id && (D().CLUBS.some(x => x[0] === id) || !!D().NATIONS[id]));
 /* v202 : couleurs choisies dans la fiche du club : le maillot illustré (teint d'avance aux couleurs d'origine) laisse place au maillot dessiné */
 const couleursOrigine = c => { const d = D() && c && D().CLUBS.find(x => x[0] === c.id); return !d || !c.couleurs || (String(c.couleurs[0]).toLowerCase() === String(d[6]).toLowerCase() && String(c.couleurs[1]).toLowerCase() === String(d[7]).toLowerCase()); };
-function maillot(c, num, cls, sponsor){   // v88 : nom du sponsor sur la poitrine
+function maillot(c, num, cls, sponsor, opt){   // v88 : nom du sponsor sur la poitrine
+  /* v207 : maillot peint par qm27-maillots.js (modèle, manches, sponsor, équipementier et blason brodés) ; un numéro = dos du maillot, sans rien sur la poitrine */
+  const aN = num !== undefined && num !== null && num !== '', K = root.QMKIT;
+  const url = K && c && !c.dessin ? K.image(c, Object.assign({}, opt || {}, aN ? {deco:false} : {}, sponsor !== undefined ? {sponsor} : {})) : null;
+  if (url) return `<svg class="mt img ${cls || ''}" viewBox="0 0 40 40" aria-hidden="true"${K.dernier && !K.dernier.complet ? ` data-kit="${K.dernier.cle.replace(/"/g, '')}"` : ''}><image href="${url}" x="0" y="0" width="40" height="40" preserveAspectRatio="xMidYMid meet"/>
+      ${aN ? `<text x="20" y="26.4" text-anchor="middle" font-size="${String(num).length > 1 ? 12 : 13}" font-weight="900" font-family="system-ui,-apple-system,sans-serif" fill="#ffffff" stroke="#14181f" stroke-width="2.6" stroke-linejoin="round" paint-order="stroke">${num}</text>` : ''}</svg>`;
   if (c && aMaillot(c.id) && !c.dessin && (!c.maillot || c.maillot === 'illus') && couleursOrigine(c)){   // v202 : modèle choisi dans la fiche du club (c.maillot)
     const sp = sponsor ? sponsor.split(' ')[0].toUpperCase().replace(/[<&>]/g, '') : '', aNum = num !== undefined && num !== null && num !== '';
     return `<svg class="mt img ${cls || ''}" viewBox="0 0 40 40" aria-hidden="true"><image href="${IMAGES}maillots/${c.id}-${c.ext ? 'e' : 'd'}.webp" x="0" y="0" width="40" height="40" preserveAspectRatio="xMidYMid meet"/>
@@ -471,5 +476,5 @@ function trophee(k, titre){
     <rect x="18" y="22" width="4" height="10" fill="${or}"/><path d="M12 32h16l2 6H10z" fill="${melange(or, '#000000', 0.2)}"/><rect x="9" y="38" width="22" height="7" rx="1" fill="#4a3a2a"/><path d="M14 9c0 4 1 7 4 8" stroke="#fff" stroke-width="1.2" opacity=".55" fill="none"/></svg>`;
 }
 
-root.QMV = {aMaillot, couleursOrigine, MOTIFS_MAILLOT:Object.keys(MOTIFS), contCoupe, coupeSrc, posteImg, entrImg, logoSponsor, BAT_IMG, coupeImg, prixImg, produitImg, colorierProduits, IMAGES, VISAGES, visageDe, attribuerVisages, blasonDessin, batimentDessin, embleme, EMBL, blason, maillot, avatar, radar, couleursNation, emblemeDe, feminin, EMB, EMBLEMES, lisible, melange, batiment, trophee};
+root.QMV = {aMaillot, aBlason:aImage, couleursOrigine, MOTIFS_MAILLOT:Object.keys(MOTIFS), contCoupe, coupeSrc, posteImg, entrImg, logoSponsor, BAT_IMG, coupeImg, prixImg, produitImg, colorierProduits, IMAGES, VISAGES, visageDe, attribuerVisages, blasonDessin, batimentDessin, embleme, EMBL, blason, maillot, avatar, radar, couleursNation, emblemeDe, feminin, EMB, EMBLEMES, lisible, melange, batiment, trophee};
 })(typeof window !== 'undefined' ? window : globalThis);

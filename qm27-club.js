@@ -1,4 +1,4 @@
-// mon-ecran-version: 6b8c49b4
+// mon-ecran-version: bc40f303
 /* QM27 (v84, lot 2 ; v85 : installations) — gestion du club, sans affichage : window.QMC.
    Staff, contrats et salaires, valeur des joueurs, finances de la semaine, entraînement et progression, cohésion, balais,
    mercato (offres du joueur, agents libres, ventes, transferts entre clubs de l'ordinateur), prolongations, blessures (médecin).
@@ -53,12 +53,12 @@ const QB = () => root.QMB;   // v88 : bonus du domaine (qm27-domaine.js)
 const masse = (M, c) => c.effectif.reduce((s, id) => s + ((M.joueurs[id] || {}).contrat || {sal:0}).sal, 0) + Object.values(c.staff || {}).reduce((s, x) => s + x.sal, 0);
 function revenusSaison(c){
   const prixRef = 6 + c.rep / 10, aff = c.stade * borne(0.35 + c.rep / 170 + EQ.stade.niveau * (niv(c, 'tribunes') - 2), 0.15, 1);
-  return 15 * aff * (prixRef + (ECO.repasBase + c.rep / 60) * multInst(c, 'buvettes')) + ECO.tv + c.rep * ECO.tvRep + ECO.sponsors + Math.pow(c.rep / 85, 2) * ECO.sponsorsRep + Math.pow(c.rep / 85, 2.5) * ECO.merch * multInst(c, 'boutique');
+  return 15 * aff * (prixRef + (ECO.repasBase + c.rep / 60) * multInst(c, 'buvettes')) + ECO.tv + c.rep * ECO.tvRep + (ECO.sponsors + Math.pow(c.rep / 85, 2) * ECO.sponsorsRep) * (1 + EQ.partenaires.equip) + Math.pow(c.rep / 85, 2.5) * ECO.merch * multInst(c, 'boutique');
 }
 const masseMax = c => arrondi(revenusSaison(c) * ECO.masse / ECO.semaines, 500);
 const prixRef = c => Math.round(6 + c.rep / 10);
-const finVide = () => ({rec:{billetterie:0, restauration:0, tv:0, sponsors:0, panneaux:0, merch:0, vip:0, visites:0, primes:0, ventes:0, emprunt:0, divers:0}, dep:{salaires:0, staff:0, stade:0, deplacements:0, balais:0, achats:0, indemnites:0, travaux:0, pret:0}});
-const NOMS_REC = {billetterie:'Billetterie', restauration:'Restauration', tv:'Droits TV', sponsors:'Sponsor maillot', panneaux:'Panneaux', merch:'Bazar (boutique)', vip:'Loges et banquets', visites:'Visites des trophées', primes:'Primes de classement', ventes:'Ventes de joueurs', emprunt:'Emprunt', divers:'Divers'};
+const finVide = () => ({rec:{billetterie:0, restauration:0, tv:0, sponsors:0, equipementier:0, panneaux:0, merch:0, vip:0, visites:0, primes:0, ventes:0, emprunt:0, divers:0}, dep:{salaires:0, staff:0, stade:0, deplacements:0, balais:0, achats:0, indemnites:0, travaux:0, pret:0}});
+const NOMS_REC = {billetterie:'Billetterie', restauration:'Restauration', tv:'Droits TV', sponsors:'Sponsor maillot', equipementier:'Équipementier', panneaux:'Panneaux', merch:'Bazar (boutique)', vip:'Loges et banquets', visites:'Visites des trophées', primes:'Primes de classement', ventes:'Ventes de joueurs', emprunt:'Emprunt', divers:'Divers'};
 const NOMS_DEP = {salaires:'Salaires des joueurs', staff:'Salaires du staff', stade:'Entretien du domaine', deplacements:'Déplacements', balais:'Balais', achats:'Achats de joueurs', indemnites:'Indemnités', travaux:'Travaux', pret:'Emprunt (échéances)'};
 function compter(c, sens, poste, x){ c.fin.saison[sens][poste] = (c.fin.saison[sens][poste] || 0) + x; c.budget += sens === 'rec' ? x : -x; }
 
@@ -230,6 +230,7 @@ function finances(M, S){
     const parDomaine = QB() && estJoueur(M, c.id) && c.dom;   // v88 : sponsors et Bazar du joueur passent par le domaine
     if (!parDomaine){
       compter(c, 'rec', 'sponsors', (ECO.sponsors + Math.pow(c.rep / 85, 2) * ECO.sponsorsRep) / n);
+      compter(c, 'rec', 'equipementier', (ECO.sponsors + Math.pow(c.rep / 85, 2) * ECO.sponsorsRep) * EQ.partenaires.equip / n);   // v207
       compter(c, 'rec', 'merch', Math.pow(c.rep / 85, 2.5) * ECO.merch / n * multInst(c, 'boutique'));
     }
     if (QB()) QB().finances(M, c, S, m);

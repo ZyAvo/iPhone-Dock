@@ -1,4 +1,4 @@
-// mon-ecran-version: c11d3a8f
+// mon-ecran-version: 6f04137a
 /* QM27 (v83, lot 2 : v84, lot 3 : v85) — écrans : démarrage et emplacements, accueil du club, effectif et fiche joueur, tactique, match en direct,
    calendrier, classements, sauvegardes, aide. Moteur : qm27.js (window.QM) ; données : qm27-donnees.js (window.QMD).
    Sauvegarde : IndexedDB (base « qm27 », une partie par emplacement), sinon localStorage ; résumé des emplacements dans localStorage. */
@@ -297,7 +297,8 @@ function barre(){
   const T = M.manager.club ? [['accueil', 'Accueil'], ['effectif', 'Effectif'], ['tactique', 'Tactique'], ['club', 'Club'], ['plus', 'Plus']] : [['accueil', 'Accueil'], ['plus', 'Plus']];
   const actif = ['classements', 'sauvegardes', 'aide', 'calendrier', 'carriere', 'boite', 'profil', 'clubs', 'clubFiche'].includes(U.vue) ? 'plus' : ['entrainement', 'mercato', 'finances', 'staff', 'stade', 'formation', 'selection', 'direction', 'vestiaire', 'domaine', 'boutique', 'buvette', 'entree', 'hall', 'bureaux', 'grandesalle', 'soussol', 'partenaires', 'trophees', 'cellule'].includes(U.vue) ? 'club' : U.vue;
   const nl = M.boite.filter(m => !m.lu).length;
-  NAV.querySelector('.in').innerHTML = T.map(([k, n]) => `<button data-act="vue" data-v="${k}" class="${actif === k ? 'on' : ''}" ${actif === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24">${ICO[k]}</svg>${n}${k === 'plus' && nl ? `<i class="pastille-nav" aria-label="${nl} message${nl > 1 ? 's' : ''} non lu${nl > 1 ? 's' : ''}">${nl > 9 ? '9+' : nl}</i>` : ''}</button>`).join('');
+  const mv = M.manager.club && HH() && HH().mecNonVus ? HH().mecNonVus(M, club(M.manager.club)) : 0;   // v207 : temps de jeu réclamé, pas encore vu
+  NAV.querySelector('.in').innerHTML = T.map(([k, n]) => `<button data-act="vue" data-v="${k}" class="${actif === k ? 'on' : ''}" ${actif === k ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24">${ICO[k]}</svg>${n}${k === 'plus' && nl ? `<i class="pastille-nav" aria-label="${nl} message${nl > 1 ? 's' : ''} non lu${nl > 1 ? 's' : ''}">${nl > 9 ? '9+' : nl}</i>` : ''}${k === 'effectif' && mv ? `<i class="pastille-nav" aria-label="${mv} joueur${mv > 1 ? 's' : ''} réclame${mv > 1 ? 'nt' : ''} du temps de jeu">${mv}</i>` : ''}</button>`).join('');
 }
 /* v91 : écrans enregistrés (qm27-ecrans.js en ajoute et en remplace) */
 const VUES = {};
@@ -314,6 +315,7 @@ function rendre(){
 }
 function rendreVue(){
   if (window.QMU && QMU.avantRendu) QMU.avantRendu(MONDE_NEUF);   // v194 : le continent de la partie affichée
+  if (M && M.manager && M.manager.club && (U.vue === 'effectif' || U.vue === 'vestiaire') && HH() && HH().vuMec && HH().mecNonVus(M, club(M.manager.club))){ HH().vuMec(M, club(M.manager.club)); sauver(); }   // v207 : pastille du temps de jeu vue
   entete(); barre();
   if (!M || !M.manager) return vueDemarrage();
   const besoinClub = ['buvette', 'entree', 'bureaux', 'grandesalle', 'soussol', 'progression', 'recrutement', 'equipe', 'vestiaire', 'effectif', 'tactique', 'club', 'entrainement', 'mercato', 'finances', 'staff', 'stade', 'formation', 'calendrier', 'domaine', 'boutique', 'partenaires', 'trophees', 'direction', 'cellule'];
@@ -1161,6 +1163,12 @@ function placeEurope(id){
 const rangCourt = id => { const r = rangLigue(id); return r ? `<small class="rg" title="Classement en championnat">${ordF(r)}</small>` : ''; };
 /* v195 : un club d'un autre continent (Mondial des clubs) : son titre à la place du rang */
 const loinDe = id => { const c = M.clubs[id]; return c && c.etr && window.QMW ? 'vainqueur · ' + esc(QMW.continent(QMW.continentDeClub(id)).court) : ''; };
+/* v207 : les deux maillots face à face (affiche du match, avant-match) ; l'équipe à l'extérieur met son maillot extérieur si les couleurs se ressemblent */
+function kitsFace(a, b, nA, nB){
+  const K = window.QMKIT; if (!K || !a || !b) return '';
+  const ext = K.choc(a, b), k = (c, n, x, ou) => `<div class="kit-av"><div class="kit-img">${V.maillot(c, '', '', undefined, {grand:true, ext:x})}</div><b>${esc(n)}</b><span class="petit mut">${x ? 'maillot extérieur' : ou}</span></div>`;
+  return `<div class="kits-row">${k(a, nA, false, 'à domicile')}<span class="kits-vs">contre</span>${k(b, nB, ext, 'à l\'extérieur')}</div>`;
+}
 function afficheMatch(m, s){
   const eu = m.ligue === 'eu', QE = window.QME, moiId = M.manager.club;
   const eq = id => { const c = club(id), r = rangLigue(id), pe = eu ? placeEurope(id) : '', T = (M.tables[c.ligue] || {})[id] || {};
@@ -1168,7 +1176,7 @@ function afficheMatch(m, s){
   const rv = window.QMP && QMP.rivalite ? QMP.rivalite(M, m.dom, m.ext) : {i:0}, rvT = rv.type === 'derby' ? 'Derby' : rv.type === 'classique' ? 'Classique' : rv.i >= 40 ? 'Rivalité' : '';   // v202
   const comp = (eu && QE ? `${QE.nomComp(m)} · ${QE.nomTour(m)}` : `${M.ligues[m.ligue].court} · journée ${s.journee}`) + (rvT ? ` · ${rvT}${rv.raisons[0] && rv.type === 'derby' ? ' (' + rv.raisons[0].replace(/^Derby /, '') + ')' : ''}` : '');
   return `<div class="carte affiche-j${eu ? ' eu' : ''}"><div class="petit mut" style="text-align:center">${esc(comp)} · ${fmtDate(m.date || s.date)}${m.res ? ` · <b>${m.res.score.join('–')}</b>` : ''}</div>
-    <div class="affiche">${eq(m.dom)}<div class="vs">${m.res ? m.res.score.join('–') : 'VS'}</div>${eq(m.ext)}</div><p class="petit mut" style="margin:4px 0 0;text-align:center">Forme : les 5 derniers matchs de championnat (le plus récent à droite).</p></div>`;
+    <div class="affiche">${eq(m.dom)}<div class="vs">${m.res ? m.res.score.join('–') : 'VS'}</div>${eq(m.ext)}</div><p class="petit mut" style="margin:4px 0 0;text-align:center">Forme : les 5 derniers matchs de championnat (le plus récent à droite).</p>${m.res ? '' : kitsFace(club(m.dom), club(m.ext), club(m.dom).nom, club(m.ext).nom)}</div>`;
 }
 function ficheSemaine(k, mid){
   const s = M.calendrier[k], mg = M.manager, l = mg.club ? club(mg.club).ligue : null;
@@ -1240,6 +1248,8 @@ function vueAide(){
     <p><b>Mercato.</b> Ouvert pendant la préparation d'août et en janvier. Les agents libres signent à tout moment. Un club demande au moins la valeur du joueur (plus s'il est titulaire), le joueur un salaire selon son niveau, son ambition et la réputation de ton club. Mets des joueurs en vente pour recevoir des offres.</p>
     <p><b>Finances.</b> Billetterie et restauration à domicile, droits TV, sponsors et boutique chaque semaine ; salaires, entretien du stade et déplacements en face ; primes de classement en fin de saison. Les contrats qui arrivent à terme partent libres si tu ne les prolonges pas.</p>
     <p><b>Le domaine.</b> L'onglet Club ouvre la carte du domaine : touche un lieu (vestiaire, stade, tour du directeur, volière, zone technique, Gringotts, Poudlard, salle des trophées). Zone technique › Bâtiments : le plan et ses douze bâtiments (stade, Bazar, taverne, pensionnat des jeunes, infirmerie, aire d'envol, hangar à balais, salle commune, volière, cabinet de divination, salle des trophées, résidence). Chacun monte du niveau 1 au niveau 5 ; aux niveaux 3 et 5, tu choisis une amélioration parmi deux. Le stade s'agrandit tribune par tribune ; le Bazar vend les produits de ton choix au prix que tu fixes ; sponsor maillot et panneaux se négocient (Club › Partenaires) ; la Banque des Gobelins prête de l'argent (Finances).</p>
+    <p><b>Maillots, sponsor et équipementier.</b> Dans la fiche d'un club (Couleurs et stade), choisis l'un des 26 modèles et des manches longues ou courtes : le maillot suit les couleurs du club, avec le sponsor, l'équipementier et le blason brodés. Les clubs de l'ordinateur changent de maillot chaque saison ; si deux maillots se ressemblent trop, l'équipe à l'extérieur met son maillot extérieur. L'équipementier se signe dans Partenaires : chacun paie à sa façon (prime d'objectif, ventes du Bazar, prime à la signature, contrat long).</p>
+    <p><b>Temps de jeu.</b> Une pastille sur Effectif et sur Vestiaire et mentorat signale les joueurs qui réclament du temps de jeu ; elle disparaît dès que tu les as vus. Dans le vestiaire, « Discuter » : promettre du temps de jeu (suivi sur cinq semaines), demander de patienter, ou dire franchement qu'il n'est pas prioritaire.</p>
     <p><b>Supporters.</b> Ils suivent les résultats et le prix des places et des produits. Contents, ils remplissent le stade et rassurent le président ; fâchés, ils le font douter. Chaque été, des jeunes de 15-16 ans arrivent au pensionnat ; promus, ils jouent en équipe première.</p>
     <p><b>Carrière.</b> D'autres clubs peuvent te proposer leur banc. Si la confiance du président tombe à zéro, tu es licencié : avance le temps en attendant une offre. Avec une réputation de ${E.carriere.repSelection}, une fédération peut te confier sa sélection pour le Tournoi des Six Emblèmes, en plus de ton club.</p>
     <p><b>Entre appareils.</b> Plus › Sauvegardes › Entre appareils envoie et récupère la partie, chiffrée. La synchronisation s'active une fois par appareil, avec la phrase secrète et la clé GitHub de KiosK. Ensuite, la partie part toute seule pendant que tu joues et quand tu quittes le jeu ; à l'ouverture, ton code déverrouille la synchronisation et le jeu te propose la version plus récente jouée ailleurs. La case « Synchroniser automatiquement » coupe tout cela.</p>
@@ -1487,8 +1497,23 @@ function vueFormation(){
 /* ---------- v88 : le domaine du club (qm27-domaine.js : window.QMB) ---------- */
 const B = window.QMB;
 /* ---------- v90 : vestiaire, causeries, presse, paris ---------- */
+/* v207 : discussions sur le temps de jeu en cours (promesses suivies, sujets clos) */
+function tjEnCours(c){
+  const L = c.effectif.map(id => M.joueurs[id]).filter(j => j && j.tj && j.tj.s === M.saison && M.semaine < j.tj.fin); if (!L.length) return '';
+  const txt = j => j.tj.t === 'p' ? `promesse : ${Math.max(0, (j.saison.m || 0) + (j.saison.em || 0) - j.tj.m0)} / 2 matchs, ${j.tj.fin - M.semaine} semaine${j.tj.fin - M.semaine > 1 ? 's' : ''} restante${j.tj.fin - M.semaine > 1 ? 's' : ''}` : j.tj.t === 'a' ? 'patiente pour l\'instant' : j.tj.partir ? 'pas prioritaire · demande à partir' : 'pas prioritaire cette saison';
+  return `<p class="petit mut" style="margin:10px 0 4px">Discussions en cours</p><div class="liste">${L.map(j => `<div class="el"><div class="t"><b>${esc(nomJ(j))}</b><span>${txt(j)}</span></div></div>`).join('')}</div>`;
+}
+const TJ_CHOIX = [['promesse', 'Promettre plus de temps de jeu', 'Le moral remonte tout de suite ; il faudra ensuite lui donner au moins deux matchs en cinq semaines.'],
+  ['patience', 'Lui demander de patienter et de le prouver à l\'entraînement', 'Ça passe ou non selon son professionnalisme et son ambition.'],
+  ['non', 'Lui dire franchement qu\'il n\'est pas prioritaire', 'Le moral baisse, mais le sujet est clos pour la saison. Un profil ambitieux peut demander à partir.']];
+function tjParler(d){ const j = M.joueurs[d.j]; if (!j) return;
+  feuille(`${teteF('Discussion : temps de jeu', esc(nomJ(j)))}<p class="petit" style="margin:0 0 8px">${esc(nomJ(j))} a joué ${(j.saison.m || 0) + (j.saison.em || 0)} match${(j.saison.m || 0) + (j.saison.em || 0) > 1 ? 's' : ''} cette saison et en attend davantage. Que lui réponds-tu ?</p>
+    <div class="liste">${TJ_CHOIX.map(([k, n, x]) => `<button class="el" data-act="tjChoix" data-j="${j.id}" data-c="${k}"><div class="t"><b>${n}</b><span>${x}</span></div></button>`).join('')}</div>`); }
+function tjChoix(d){ const r = HH().discuterTJ(M, d.j, d.c); if (!r.ok){ toast(r.msg); return; } sauver();
+  feuille(`${teteF('Discussion : temps de jeu', esc(nomJ(M.joueurs[d.j])))}<p style="margin:0 0 6px"><b>${esc(r.effet)}</b></p><p class="petit" style="margin:0">${esc(r.raison)}</p><div class="btns" style="margin-top:12px"><button class="btn" data-act="fermer">Compris</button></div>`); rendre(); }
 function vueVestiaire(){
   const c = club(M.manager.club), Hm = HH(), amb = Hm.ambiance(M, c), L = Hm.leaders(M, c), CL = Hm.clans(M, c), mec = Hm.mecontents(M, c);
+  if (Hm.vuMec){ const avant = Hm.mecNonVus(M, c); Hm.vuMec(M, c); if (avant) sauver(); }   // v207 : la pastille disparaît une fois la page vue
   const ment = (c.mentors || []).filter(p => c.effectif.includes(p.mentor) && c.effectif.includes(p.jeune));
   const vieux = c.effectif.map(id => M.joueurs[id]).filter(j => j && j.age >= 26 && !ment.some(p => p.mentor === j.id)).sort((a, b) => (QM.at(b, 'det') + b.cache.pro) - (QM.at(a, 'det') + a.cache.pro));
   const jeunes = c.effectif.map(id => M.joueurs[id]).filter(j => j && j.age <= 22 && !ment.some(p => p.jeune === j.id));
@@ -1501,7 +1526,8 @@ function vueVestiaire(){
     <div class="carte"><h2>Leaders</h2><div class="liste">${L.map(j => ligneJ(j, `${j.age} ans · ${c.compo && c.compo.cap === j.id ? 'capitaine · ' : ''}${j.moral < 40 ? '<b style="color:var(--mauvais)">malheureux : il plombe le groupe</b>' : 'écouté par le groupe'}`)).join('')}</div></div>
     <div class="carte"><h2>Clans</h2>${CL.length ? `<div class="liste">${CL.map(k => `<div class="el"><div class="t"><b>${esc(k.nom)} (${k.joueurs.length})</b><span>${k.joueurs.map(j => esc(k.joueurs.filter(x => x.n === j.n).length > 1 ? j.p[0] + '. ' + j.n : j.n)).join(', ')}</span></div><span class="note ${k.moral >= 70 ? 'n4' : k.moral >= 45 ? 'n3' : 'n1'}">${k.moral}</span></div>`).join('')}</div>` : '<p class="mut" style="margin:0">Pas de clan : un groupe très mélangé.</p>'}</div>
   </div><div>
-    <div class="carte"><h2>À surveiller</h2>${mec.length ? `<div class="liste">${mec.map(j => ligneJ(j, `Veut plus de temps de jeu (${(j.saison.m || 0) + (j.saison.em || 0)} match${(j.saison.m || 0) + (j.saison.em || 0) > 1 ? 's' : ''})`)).join('')}</div>` : '<p class="mut" style="margin:0">Personne ne râle pour l\'instant.</p>'}</div>
+    <div class="carte"><h2>À surveiller</h2>${mec.length ? `<div class="liste">${mec.map(j => `<div class="el"><button class="avp" data-act="joueur" data-j="${j.id}" style="border:0;background:none;padding:0">${avatarDe(j)}</button><div class="t"><b>${esc(nomJ(j))}</b><span>Veut plus de temps de jeu (${(j.saison.m || 0) + (j.saison.em || 0)} match${(j.saison.m || 0) + (j.saison.em || 0) > 1 ? 's' : ''}) · moral ${Math.round(j.moral)}</span></div><button class="btn sec" data-act="tjParler" data-j="${j.id}">Discuter</button></div>`).join('')}</div>` : '<p class="mut" style="margin:0">Personne ne râle pour l\'instant.</p>'}
+      ${tjEnCours(c)}</div>
     <div class="carte"><h2>Mentorat <span class="mut petit">${ment.length} / 3</span></h2>
       ${ment.length ? `<div class="liste">${ment.map(p => { const a = M.joueurs[p.mentor], b = M.joueurs[p.jeune]; return `<div class="el"><span class="avp">${avatarDe(a)}</span><span class="avp">${avatarDe(b)}</span><div class="t"><b>${esc(a.n)} → ${esc(b.n)}</b><span>${b.age} ans · progresse 15 % plus vite, prend l'état d'esprit du mentor</span></div><button class="btn sec" data-act="finMentor" data-j="${b.id}">Arrêter</button></div>`; }).join('')}</div>` : ''}
       ${ment.length < 3 && vieux.length && jeunes.length ? `<div class="mentor-form"><label>Mentor<select id="mentorA">${vieux.map(j => `<option value="${j.id}">${esc(nomJ(j))} (${j.age} ans)</option>`).join('')}</select></label><label>Jeune<select id="mentorB">${jeunes.map(j => `<option value="${j.id}">${esc(nomJ(j))} (${j.age} ans)</option>`).join('')}</select></label><button class="btn" data-act="mentor">Former le binôme</button></div>` : ment.length < 3 ? '<p class="mut" style="margin:0">Il faut un joueur de 26 ans ou plus et un jeune de 22 ans ou moins.</p>' : ''}</div>
@@ -1752,6 +1778,8 @@ const ACT = {
   prixCarte:d => { const r = B.reglerCarte(M, d.p, 'prix', d.v); if (!r.ok) return toast(r.msg); sauver(); rendre(); },   // v133
   prixProduit:d => { const r = B.reglerProduit(M, d.p, 'prix', d.v); if (!r.ok) return toast(r.msg); sauver(); rendre(); },
   sponsor:d => { const r = B.signerSponsor(M, +d.i); toast(r.msg); if (r.ok){ sauver(); rendre(); } },
+  tjParler, tjChoix,   // v207
+  equip:d => { const r = B.signerEquip(M, +d.i); toast(r.msg); if (r.ok){ sauver(); rendre(); } },   // v207
   signerPanneau:d => { const r = B.signerPanneau(M, +d.i); toast(r.msg); if (r.ok){ sauver(); rendre(); } },
   retirerPanneau:d => { if (!confirm('Retirer ce panneau ? Le contrat s\'arrête sans indemnité.')) return; const r = B.retirerPanneau(M, +d.i); if (r.ok){ toast(r.msg); sauver(); rendre(); } },
   choixPret:d => { const c = club(M.manager.club), p = U.pret || {m:Math.min(1e6, B.plafondPret(c)), s:2}; if (d.m) p.m = +d.m; if (d.s) p.s = +d.s; U.pret = p; rendre(); },
@@ -1873,6 +1901,6 @@ Object.assign(ACT, {
       <div class="btns"><button class="btn sec" data-act="vue" data-v="calendrier">Calendrier</button><button class="btn sec" data-act="vue" data-v="tactique">Tactique</button></div>`); },
 });
 function rafraichirFeuilleScene(){ const el = document.querySelector('.fond .feuille [data-sc]'); if (el && ACT[el.dataset.sc]) ACT[el.dataset.sc]({garder:true}); }
-window.QMU = {resumeCaves, icoCaves, flagSeul, pieces, courrierHTML, apercuMsg, carriereCorps, reputationHTML, nbOffresCarriere, eurT, get M(){ return M; }, get X(){ return X; }, get EMP(){ return EMP; }, U, REG, regler, VUES, ACT, VUE, D, E, C, V, B, esc, eur, fmtDate, lab, club, nat, blason, avatarDe, nomEq, flag, posteB, etoiles, nomJ, court,
+window.QMU = {kitsFace, resumeCaves, icoCaves, flagSeul, pieces, courrierHTML, apercuMsg, carriereCorps, reputationHTML, nbOffresCarriere, eurT, get M(){ return M; }, get X(){ return X; }, get EMP(){ return EMP; }, U, REG, regler, VUES, ACT, VUE, D, E, C, V, B, esc, eur, fmtDate, lab, club, nat, blason, avatarDe, nomEq, flag, posteB, etoiles, nomJ, court,
   classeNote, classeAttr, meilleurBadge, rangBadge, roleNom, imgBadge, visageMoral, toast, feuille, fermerFeuille, retirerFeuille, teteF, sauver, rendre, aller, ficheJoueur, noteVue, valVue, connu, HH, roleDe, ficheSemaine, msgHTML, tableHTML, ICO, MERC, ligneMercato, IDX, COURT_ATTR, LS, nomBat, COULEUR_POSTE, STAT_P, axesRadar, badgeDe, badgeHTML, blocContrat, blocJeune, carriereHTML, matchsInter, rapportRecruteur, Z_, nomOpt, $, TT, adversaireHTML, causerieHTML, consignesHTML, divinationHTML, fitOption, nb1, optsMaitrise, parisHTML, pastille, plansHTML, plansPrev, presseHTML, previsionHTML, set X(v){ X = v; }, set M(v){ M = v; }};
 })();

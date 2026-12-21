@@ -1,4 +1,4 @@
-// mon-ecran-version: b57003db
+// mon-ecran-version: cdc0c118
 /* QM27 (v88, lot 5) — le domaine du club : bâtiments sorciers (niveaux 1 à 5 et améliorations au choix aux niveaux 3 et 5),
    stade en quatre tribunes, Bazar (produits et prix), sponsor maillot et panneaux à négocier, supporters, emprunt à la Banque des Gobelins,
    salle des trophées et palmarès, petits événements. Sans affichage : expose window.QMB (bonus lus par le moteur) et complète window.QMC.
@@ -89,7 +89,7 @@ function completerClub(M, c){
 }
 function assurer(M){
   if (!M.manager || !M.manager.club) return null;
-  const c = club(M, M.manager.club); completerClub(M, c);
+  const c = club(M, M.manager.club); completerClub(M, c); const neuf = !c.dom;
   if (!c.dom){
     const r = rng(M, 'dom', c.id), q = Math.round(c.stade / 2000) * 2000;
     const lg = arrondi(q * 0.32, 500), ct = arrondi(q * 0.18, 500);
@@ -101,6 +101,8 @@ function assurer(M){
     signerSponsor(M, 0, true);
     for (let i = 0; i < Math.min(placesPanneaux(c), c.dom.offresPanneaux.length) - 1; i++) signerPanneau(M, 0, true);
   }
+  if (c.dom.equip === undefined){ c.dom.equip = null; offresEquip(M, c, rng(M, 'equip', c.id + M.saison));   // v207
+    if (!neuf) Q().message(M, 'Nouveau : un équipementier pour le maillot', 'Les maillots de QM27 changent : 26 modèles avec une place pour le sponsor, manches longues ou courtes, et le sponsor, l\'équipementier et le blason brodés (fiche du club › Couleurs et stade). Signe aussi avec un **équipementier** : Griffon, Sylphe, Fil d\'Or, Runa ou Toison. Chacun paie à sa façon : prime d\'objectif, ventes du Bazar, prime à la signature ou contrat long (Domaine › Bureau du président › Partenaires).', 'pres'); }
   if (!c.dom.carte){ c.dom.carte = {}; for (const p of D.CARTE.slice(0, 4)) c.dom.carte[p[0]] = {actif:true, prix:'normal'}; }   // v133 : la carte de la buvette
   /* v163 : recettes des spécialités : celles du manager (il les emporte d'un club à l'autre) et celle de son club */
   if (!M.manager.plats){ M.manager.plats = {}; for (const S of M.calendrier || []) for (const m of S.matchs) if (m.res && m.ligue !== 'sixn' && (m.dom === c.id || m.ext === c.id)){ const o = m.dom === c.id ? m.ext : m.dom; if (D.PLATS_LOCAUX[o]) M.manager.plats[o] = M.saison; } }   // partie en cours : les adversaires déjà affrontés cette saison
@@ -127,6 +129,22 @@ function signerSponsor(M, i, silence){
   c.dom.sponsor = {...o, debut:M.saison, fin:M.saison + o.ans - 1}; c.dom.offresSponsor = [];
   return {ok:true, msg:`${o.nom} sur le maillot jusqu'en ${M.saison + o.ans}`};
 }
+/* v207 : équipementier du maillot (un contrat, 1 à 4 saisons) : profils de D.EQUIPEMENTIERS */
+function offresEquip(M, c, r){
+  const base = totalSponsors(c) * EQ.partenaires.equip, v = x => arrondi(x, 1000), n = 1 + Math.floor(r() * 2);
+  const P = {griffon:() => ({fixe:v(base * 1.1), prime:v(base * 0.6), ans:3}), sylphe:() => ({fixe:v(base * 0.85), merch:0.06, ans:2 + Math.floor(r() * 2)}),
+    fildor:() => ({fixe:v(base * 0.55), merch:0.15, ans:3 + Math.floor(r() * 2)}), runa:() => ({fixe:v(base * 0.55), signature:v(base * 0.9), ans:n}),
+    toison:() => ({fixe:v(base * 0.95), ans:4})};
+  const ok = D.EQUIPEMENTIERS.filter(([id]) => (id !== 'griffon' || c.rep >= 70) && (id !== 'toison' || c.rep < 80)).sort(() => r() - 0.5).slice(0, 3);
+  c.dom.offresEquip = ok.map(([id, nom, style]) => ({id, nom, style, fixe:0, prime:0, merch:0, signature:0, ...P[id]()}));
+}
+function signerEquip(M, i){
+  const c = assurer(M), o = (c.dom.offresEquip || [])[i]; if (!o) return {ok:false, msg:'Offre introuvable.'};
+  if (c.dom.equip && c.dom.equip.fin >= M.saison) return {ok:false, msg:'Le contrat actuel court encore.'};
+  c.dom.equip = {...o, debut:M.saison, fin:M.saison + o.ans - 1}; c.dom.offresEquip = [];
+  if (o.signature) QMC.compter(c, 'rec', 'equipementier', o.signature);
+  return {ok:true, msg:`${o.nom} habille le club jusqu'en ${M.saison + o.ans}${o.signature ? ' · prime de ' + euros(o.signature) : ''}`};
+}
 const placesPanneaux = c => EQ.partenaires.panneauxBase + 2 * niv(c, 'tribunes');
 function offresPanneaux(M, c, r){
   const n = placesPanneaux(c) + 3, prix = totalSponsors(c) * EQ.partenaires.panneaux / placesPanneaux(c), pris = new Set([...(c.dom.panneaux || []).map(p => p.nom), c.dom.sponsor && c.dom.sponsor.nom]);
@@ -151,7 +169,8 @@ function recetteProduit(c, p, st){ const base = Math.pow(c.rep / 85, 2.5) * EQ.e
 function recettesBazar(c){
   const act = produitsDispo(c).filter(p => c.dom.produits[p[0]] && c.dom.produits[p[0]].actif).slice(0, placesRayon(c));
   const brut = act.reduce((s, p) => s + recetteProduit(c, p, c.dom.produits[p[0]]), 0), att = act.reduce((s, p) => s + p[2], 0);
-  return att ? brut * Math.pow(att / ATTRAIT_REF, 0.75) / (att / ATTRAIT_REF) : 0;   // rendements décroissants
+  const eq = c.dom.equip && c.dom.equip.merch ? 1 + c.dom.equip.merch : 1;   // v207 : Sylphe et Fil d'Or font vendre plus
+  return att ? eq * brut * Math.pow(att / ATTRAIT_REF, 0.75) / (att / ATTRAIT_REF) : 0;   // rendements décroissants
 }
 function reglerProduit(M, id, champ, v){
   const c = assurer(M), p = D.PRODUITS.find(x => x[0] === id); if (!p || (p[4] && !a(c, p[4]))) return {ok:false, msg:'Produit indisponible.'};
@@ -269,6 +288,7 @@ function finances(M, c, S, m, aff){
   if (d.sponsor){ QMC.compter(c, 'rec', 'sponsors', d.sponsor.fixe / n); if (gagne && m.ligue !== 'sixn' && d.sponsor.victoire) QMC.compter(c, 'rec', 'sponsors', d.sponsor.victoire); }
   for (const p of d.panneaux) QMC.compter(c, 'rec', 'panneaux', p.montant / n);
   if (a(c, 'fabricant')) QMC.compter(c, 'rec', 'sponsors', 80000 / n);
+  if (d.equip && d.equip.fin >= M.saison) QMC.compter(c, 'rec', 'equipementier', d.equip.fixe / n);   // v207
   /* Bazar */
   QMC.compter(c, 'rec', 'merch', recettesBazar(c));
   /* loges, banquets, taverne ouverte */
@@ -326,12 +346,17 @@ function avantSaison(M){
     QMC.compter(c, 'rec', 'sponsors', d.sponsor.objectif); Q().message(M, 'Prime du sponsor', `${d.sponsor.nom} verse ${euros(d.sponsor.objectif)} : l'objectif de la saison est atteint.`, 'pres'); }
   if (a(c, 'archives') && h && Object.values(h.champions || {}).includes(c.id)){ c.rep = Math.min(99, c.rep + 1); d.supp = Math.min(100, d.supp + 5); }
   if (d.sponsor && d.sponsor.fin < M.saison + 1){ Q().message(M, 'Fin du contrat de sponsor', `Le contrat avec ${d.sponsor.nom} se termine. Trois marques proposent de prendre sa place (Domaine › Bureau du président › Partenaires).`, 'pres'); d.sponsor = null; }
+  if (d.equip && d.equip.prime && h && h.manager && h.manager.club === c.id && h.manager.pos <= h.manager.objectif){
+    QMC.compter(c, 'rec', 'equipementier', d.equip.prime); Q().message(M, 'Prime de l\'équipementier', `${d.equip.nom} verse ${euros(d.equip.prime)} : l'objectif de la saison est atteint.`, 'pres'); }
+  if (d.equip && d.equip.fin < M.saison + 1){ Q().message(M, 'Fin du contrat d\'équipementier', `Le contrat avec ${d.equip.nom} se termine. D'autres marques proposent d'habiller le club (Domaine › Bureau du président › Partenaires).`, 'pres'); d.equip = null; }
+  if (!d.equip) offresEquip(M, c, r);
   d.panneaux = d.panneaux.filter(p => p.fin >= M.saison + 1);
   if (!d.sponsor) offresSponsor(M, c, r);
   offresPanneaux(M, c, r);
 }
 function apresSaison(M){
   const c = assurer(M); if (!c) return;
+  if (!c.dom.equip && (c.dom.offresEquip || []).length) Q().message(M, 'Un équipementier à choisir', 'Personne ne fabrique encore les maillots de la saison qui commence. Des marques attendent ta signature (Domaine › Bureau du président › Partenaires).', 'pres');   // v207
   if (!c.dom.sponsor && c.dom.offresSponsor.length) Q().message(M, 'Un sponsor à choisir', 'Le maillot n\'a pas de sponsor pour la saison qui commence. Trois offres attendent (Domaine › Bureau du président › Partenaires).', 'pres');
 }
 
@@ -399,7 +424,7 @@ Object.assign(QMC, {
   apresChoixClub(M, clubId){ if (base.apresChoixClub) base.apresChoixClub(M, clubId); assurer(M); },
 });
 root.QMB = {bonus, ajusterBlessure, multProgression, balaiDe, bonusMatch, bonusAffluence, finances, assurer, coutBat, lancer, amelEnAttente, choisirAmel, changerAmel, chantierAmel, coutChangement, potion,
-  signerSponsor, signerPanneau, retirerPanneau, placesPanneaux, reglerProduit, produitsDispo, placesRayon, recettesBazar, recetteProduit, PRIX,
+  signerSponsor, signerEquip, offresEquip, signerPanneau, retirerPanneau, placesPanneaux, reglerProduit, produitsDispo, placesRayon, recettesBazar, recetteProduit, PRIX,
   platsDuJeu, carteDispo, placesCarte, carteActive, multCarte, PRODUITS_BUV, dispoProduit, bonusVisiteur, goutePlat, partCarte, recettesBuvette, reglerCarte,
   emprunter, rembourser, plafondPret, tauxPret, titres, titresGroupes, visites, rang, BAT, AMEL, a};
 })(typeof window !== 'undefined' ? window : globalThis);
