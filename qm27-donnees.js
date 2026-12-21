@@ -1,4 +1,4 @@
-// mon-ecran-version: 776953e5
+// mon-ecran-version: 93736eab
 /* QM27 (v83, lot 2 : v84, lot 3 : v85) — données du jeu : nations, clubs, banques de noms, balais, commentaires, équilibrage.
    Tout est inventé (clubs, joueurs, balais) ; seul le vocabulaire du sport est gardé. Pas d'affichage ici : window.QMD.
    Ajouter une nation : une entrée dans NATIONS (+ ses noms dans NOMS), ses clubs dans CLUBS avec une ligue de LIGUES. */
@@ -370,6 +370,7 @@ const TEXTES = {
   vif_attrape:['{j} ATTRAPE LE VIF D\'OR ! +80 pour {c}. Score final : {s}.', 'C\'est fini ! {j} referme la main sur le vif d\'or. {s}.', 'Piqué vertigineux et {j} s\'empare du vif d\'or ! {s}.'],
   temps_mort:['Temps mort demandé par {c}.'],
   remplacement:['Changement pour {c} : {j} entre à la place de {k}.'],
+  remplacement_adjoint:['L\'adjoint fait tourner pour {c} : {j} entre à la place de {k}.', 'Changement décidé par l\'adjoint ({c}) : {j} remplace {k}.'],   // v210
   fin_perdu:['{j} attrape le vif d\'or… mais {c} perd quand même ! {s}.'],
 };
 

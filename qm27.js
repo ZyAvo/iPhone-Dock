@@ -1,4 +1,4 @@
-// mon-ecran-version: ccc84b0b
+// mon-ecran-version: 34a1cda6
 /* QM27 (v83, lot 2 : v84, lot 3 : v85) — moteur du jeu, sans affichage : window.QM.
    Monde (ligues, clubs, joueurs), calendrier de la saison, simulation des matchs pas à pas (15 s de jeu par pas),
    classements, fin de saison, sauvegarde. Le même code tourne dans la page et dans outils/dev/qm27-essai.mjs.
@@ -682,21 +682,40 @@ function blesser(X, eq, id){
   dire(X, 'blessure', eq, {j:nomJ(j), b:b.nom.toLowerCase(), r:n ? ` Remplacé par ${nomJ(J(X, n))}.` : ` Personne sur le banc : ${X.e[eq].nom} doit finir sans lui.`}, true, {blesse:id});
   if (n) remplacer(X, eq, id, n, true);
 }
-function remplacer(X, eq, sort, entre, blessure){
+function remplacer(X, eq, sort, entre, blessure, cle){
   const e = X.e[eq], poste = ['P', 'B', 'A', 'G'].find(p => e[p].includes(sort));
   if (!poste || !(e.banc || []).includes(entre)) return false;
   if (!blessure){ if (X.rempl[eq] <= 0) return false; X.rempl[eq]--; }
   e[poste] = e[poste].map(x => x === sort ? entre : x);
   e.banc = e.banc.filter(x => x !== entre);
+  if (e.roles && !roleValide(poste, e.roles[entre]) && e.roles[sort]) e.roles[entre] = e.roles[sort];   // v210 : l'entrant reprend le rôle du sortant (il jouait sans rôle)
   (X.sortis = X.sortis || []).push(sort);
   X.perf[entre] = X.perf[entre] || {eq, b:0, t:0, arr:0, cog:0, enc:0, vif:0, rate:0, m:0}; X.perf[entre].m = 1;
   X.perf[entre].in = X.t; if (X.perf[sort]) X.perf[sort].out = X.t;   // v102 : minutes jouées
-  dire(X, 'remplacement', eq, {j:nomJ(J(X, entre)), k:nomJ(J(X, sort))}, false);
+  dire(X, cle || 'remplacement', eq, {j:nomJ(J(X, entre)), k:nomJ(J(X, sort))}, false, cle ? {adj:1} : null);
   return true;
+}
+/* v210 : sans direct (résultat direct, « Fin ⏭ », « Jouer direct »), l'adjoint fait aussi les changements libres qui restent.
+   Toutes les 5 minutes à partir de la 25e, un changement au plus, 10 minutes au moins entre deux : il compare, poste par poste, ce que rend chaque titulaire
+   (note au poste × rendement du moment : fatigue, forme du jour, moral) à ce que rendrait un remplaçant du banc, et fait entrer
+   celui qui apporte au moins 4 % de plus. Un titulaire averti (carton jaune) compte 6 % de moins : l'adjoint le protège d'une exclusion.
+   Aucun tirage au hasard : les autres matchs ne bougent pas. */
+function changementsAdjoint(X){
+  if (X.t < 1500 || X.t % 300 !== 0) return;
+  for (const eq of [0, 1]){
+    if (!X.pol || X.pol[eq] !== 'adjoint' || X.rempl[eq] <= 0 || X.t - ((X.adjT || [])[eq] || -1e9) < 600) continue;
+    const e = X.e[eq], sorti = new Set(X.sortis || []), averti = new Set((X.cartons || []).filter(c => c.eq === eq && c.c === 'j').map(c => c.id));
+    const banc = (e.banc || []).filter(id => !sorti.has(id) && J(X, id) && !X.bless.some(b => b.id === id));
+    let best = null;
+    for (const p of ['P', 'B', 'A', 'G']) for (const t of e[p]){ const jt = J(X, t); if (!jt) continue;
+      const vt = note20(jt, p) * f(X, eq, t) * (averti.has(t) ? 0.94 : 1);
+      for (const b of banc){ const g = note20(J(X, b), p) * f(X, eq, b) / vt; if (g >= 1.04 && (!best || g > best.g)) best = {t, b, g}; } }
+    if (best && remplacer(X, eq, best.t, best.b, false, 'remplacement_adjoint')) (X.adjT || (X.adjT = [null, null]))[eq] = X.t;
+  }
 }
 function finPas(X){
   vifDor(X);
-  if (!X.fini){ jouerMoments(X); planEnMatch(X); }
+  if (!X.fini){ jouerMoments(X); planEnMatch(X); if (X.auto) changementsAdjoint(X); }
   if (!X.fini && X.t >= EQ.vifMaxMin * 60) finir(X, forces(X, 0).S >= forces(X, 1).S ? 0 : 1, true);
   return X.evNouv;
 }
@@ -734,7 +753,7 @@ function finir(X, k, force){
   dire(X, perdu ? 'fin_perdu' : 'vif_attrape', k, {j:nomJ(J(X, sid))}, true, {vif:'pris', fin:1});
   if (X.avecTexte && X.e[k].feu && k === 0 && X.domicile){ const ev = {t:X.t, k:'annonce', e:k, sc:X.score.slice(), cle:true, txt:'Une gerbe dorée jaillit au-dessus du stade : le feu d\'artifice du club salue le vif d\'or !'}; X.ev.push(ev); X.evNouv.push(ev); }   // v187
 }
-function jusquAuBout(X){ if (X.pol) X.pol = X.pol.map(q => q === 'humain' ? 'adjoint' : q); while (!X.fini) pas(X); return X; }   // v200 : sans direct, l'adjoint décide
+function jusquAuBout(X){ if (X.pol) X.pol = X.pol.map(q => q === 'humain' ? 'adjoint' : q); X.auto = true; while (!X.fini) pas(X); return X; }   // v200 : sans direct, l'adjoint décide ; v210 : changements compris
 function tempsMort(X, eq){ if (X.tm[eq] <= 0 || X.fini) return false; X.tm[eq]--; dire(X, 'temps_mort', eq, {}, false); return true; }
 
 /* notes des joueurs (sur 10) après le match */
@@ -823,8 +842,8 @@ function enjeuDe(M, m){
 }
 function simulerMatch(M, m){
   if (m.ligue !== 'sixn') for (const id of [m.dom, m.ext]) M.clubs[id].compo = compoAuto(M, id);
-  const [e0, e1] = equipesPour(M, m);
-  return jusquAuBout(creerMatch(M, e0, e1, grainePour(M, m), {date:semaine(M).date, texte:false, domicile:!m.neutre, enjeu:enjeuDe(M, m)}));
+  const [e0, e1] = equipesPour(M, m), camp = campPour(M, m), pol = camp && (m.dom === camp || m.ext === camp) ? [m.dom === camp ? 'adjoint' : null, m.ext === camp ? 'adjoint' : null] : null;   // v210 : « Jouer direct » : l'adjoint mène le match du manager
+  return jusquAuBout(creerMatch(M, e0, e1, grainePour(M, m), {date:semaine(M).date, texte:false, domicile:!m.neutre, enjeu:enjeuDe(M, m), pol}));
 }
 /* v102 : statistiques de la saison (championnat seulement). Joueur : ajoutées à j.saison ; équipes : M.statsC[club], remis à zéro
    avec les classements. Rien ici ne tire au hasard : les résultats restent identiques à graine égale. */
