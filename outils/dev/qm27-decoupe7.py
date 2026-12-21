@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-# mon-ecran-version: 694d63e0
+# mon-ecran-version: 135b88e8
 """QM27 (v197) — visuels du 16/12/2026 : plats d'Europe, emblèmes des nations du monde, portraits d'Afrique et d'Asie, produits des Caves.
-- plats-193.png (4 × 3) → buvette/l_<club>.webp (112 px) ; emblemes-monde-1.png à -4.png (4 × 4) → emblemes/<CODE>.webp (128 px) ;
+- plats-193.png (4 × 3) → buvette/l_<club>.webp (112 px) ; v209 : plats-monde-1.png à -3.png (4 × 3, PLATS_MONDE) → idem ; emblemes-monde-1.png à -4.png (4 × 4) → emblemes/<CODE>.webp (128 px) ;
 - visages-afrique-1..3.png et visages-asie-1..3.png (5 × 4) → visages/<n|a><groupe>-<i>.webp (160 px) : n = Afrique et Caraïbes, a = Asie de
   l'Est et du Sud-Est ; planche 1 : 10 f1 puis 10 f2 ; planche 2 : 10 h1 puis 10 h2 ; planche 3 : 10 h3, 5 hs, 5 fs ;
 - v198 : trophees-monde-1.png (4 × 3) et -2.png (4 × 2) → trophees/coupe-<clé>.webp (192 px) ;
@@ -85,6 +85,12 @@ def portrait(im, ref, f, cote=160):
 def la(f): return os.path.exists(os.path.join(A, f))
 PLATS = ['cardiff', 'edinburgh', 'liverpool', 'london', 'dublin', 'madrid', 'odense', 'turku', 'warszawa', 'amsterdam', 'rotterdam', 'praha']
 if la('plats-193.png'): decouper('plats-193.png', 4, 3, [(f'buvette/l_{k}.webp', 112) for k in PLATS], marge=0.02)
+# v209 : plats du monde (prompts n° 61 à 63), les 12 clubs les plus réputés de chaque continent hors d'Europe
+PLATS_MONDE = {'plats-monde-1.png':'mexico saopaulo newyork rio buenosaires toronto montreal guadalajara bogota medellin santiago seattle',
+  'plats-monde-2.png':'cairo johannesburg casablanca lagos capetown alger carthage abidjan kinshasa marrakech alexandria accra',
+  'plats-monde-3.png':'tokyo melbourne sydney beijing seoul mumbai auckland kyoto dubai osaka delhi bangkok'}
+for f, L in PLATS_MONDE.items():
+    if la(f): decouper(f, 4, 3, [(f'buvette/l_{k}.webp', 112) for k in L.split()], marge=0.02)
 EMB = {1:'USA CAN CUB DOM JAM TRI MEX GUA CRC HON SLV PAN COL VEN ECU PER', 2:'BOL BRA ARG CHI URU PAR MAR ALG TUN EGY NGA GHA SEN CIV MLI CMR',
        3:'COD GAB CGO ANG RSA KEN ETH TAN ZIM ZAM CHN JPN KOR MGL VIE THA', 4:'INA MAS PHI SGP IND IRN UAE KSA QAT AUS NZL FIJ PNG NCL TAH'}
 for n, L in EMB.items():

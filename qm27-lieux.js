@@ -1,4 +1,4 @@
-// mon-ecran-version: ef066364
+// mon-ecran-version: 824e104c
 /* QM27 (v88…v163, v164) — les lieux du club : domaine et bâtiments, stade, Bazar, buvette et carnet de recettes, partenaires, salle des trophées, banque, divination.
    Chargé après qm27-ui.js, dont il reçoit la boîte à outils (window.QMU) ; ses fonctions sont publiées dans window.QMF (v164 : découpage de qm27-ui.js). */
 (() => {
@@ -173,8 +173,10 @@ function vueBoutique(){
   if (scene) Z_().ardoiseDefile();
 }
 /* v193 : image d'un article de la buvette ; une assiette tant que l'illustration du plat n'est pas faite (D.PLATS_SANS_IMAGE) */
-/* v208 : les plats des autres continents ne sont pas encore illustrés */
-const platImg = (cle, t, emoji) => cle.startsWith('l_') && (D.PLATS_SANS_IMAGE.has(cle.slice(2)) || (window.QMW && QMW.PLATS_LOCAUX[cle.slice(2)])) ? `<span class="plat-emoji" style="display:inline-grid;place-items:center;width:${t}px;height:${t}px;font-size:${Math.round(t * 0.6)}px" aria-hidden="true">${emoji}</span>`
+/* v208 : les plats des autres continents ne sont pas encore illustrés ; v209 : sauf ceux des 12 clubs les plus réputés de chaque continent (planches n° 61 à 63) */
+const PLATS_MONDE_IMG = new Set(('mexico saopaulo newyork rio buenosaires toronto montreal guadalajara bogota medellin santiago seattle cairo johannesburg casablanca lagos capetown alger carthage abidjan kinshasa marrakech alexandria accra '
+  + 'tokyo melbourne sydney beijing seoul mumbai auckland kyoto dubai osaka delhi bangkok').split(' '));
+const platImg = (cle, t, emoji) => cle.startsWith('l_') && (D.PLATS_SANS_IMAGE.has(cle.slice(2)) || (window.QMW && QMW.PLATS_LOCAUX[cle.slice(2)] && !PLATS_MONDE_IMG.has(cle.slice(2)))) ? `<span class="plat-emoji" style="display:inline-grid;place-items:center;width:${t}px;height:${t}px;font-size:${Math.round(t * 0.6)}px" aria-hidden="true">${emoji}</span>`
   : `<img src="images/qm27/buvette/${cle}.webp" width="${t}" height="${t}" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode('${emoji}'))">`;
 /* v208 : ville d'un club, même d'un autre continent (Mondial des clubs) */
 const villeDe = id => club(id) ? club(id).ville : ((D.CLUBS.find(x => x[0] === id) || [])[2] || '');
