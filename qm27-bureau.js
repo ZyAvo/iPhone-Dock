@@ -1,4 +1,4 @@
-// mon-ecran-version: cf52c8ed
+// mon-ecran-version: 0a4b2d65
 /* QM27 (v91, lot 8) — le bureau du manager, sans affichage. Expose window.QMG et complète window.QMC. Chargé après qm27-vestiaire.js.
    Entraînement programmable : programme de la semaine en 5 séances (lundi-vendredi), intensité, ateliers par poste, modèles,
    préparation physique d'avant-saison ; l'adjoint planifie tout seul si on le laisse faire.
@@ -452,9 +452,12 @@ function cibleFocus(j, F){
   return null;
 }
 /* les focus actifs de chaque joueur du club (les focus bonus au-delà des places de l'Aire d'envol sont en pause) */
+/* v213 : les jeunes du centre de formation ont aussi leurs focus (avant : affichés, mais sans aucun effet) */
+const suivis = c => [...c.effectif, ...(c.academie || [])];
+const bonusPris = (M, c, sauf) => suivis(c).filter(id => id !== sauf && focusDe(M.joueurs[id] || {}).length > 1).length;
 function focusActifs(M, c){
   let places = bonusFocus(c); const out = {};
-  for (const id of c.effectif){ const j = M.joueurs[id]; if (!j) continue; const L = focusDe(j); if (!L.length) continue;
+  for (const id of suivis(c)){ const j = M.joueurs[id]; if (!j) continue; const L = focusDe(j); if (!L.length) continue;
     const garde = L.length > 1 && places > 0 ? (places--, L.slice(0, 2)) : L.slice(0, 1);
     const cibles = garde.map(F => cibleFocus(j, F)).filter(Boolean);
     if (cibles.length) out[id] = {a:new Set(cibles.flatMap(x => x.a)), g:new Set(cibles.flatMap(x => x.g)), poste:(cibles.find(x => x.poste) || {}).poste || null, n:garde.length}; }
@@ -465,7 +468,7 @@ function definirFocus(M, jid, rang, F){
   const L = (j.focus || []).slice(0, 2);
   if (rang === 1 && !L[0] && F) return {ok:false, txt:'Choisis d\'abord son focus principal.'};
   if (rang === 1 && F && !L[1]){
-    const pris = c.effectif.filter(id => id !== jid && focusDe(M.joueurs[id] || {}).length > 1).length;
+    const pris = bonusPris(M, c, jid);
     if (pris >= bonusFocus(c)) return {ok:false, txt:bonusFocus(c) ? `Toutes les places de focus bonus sont prises (${bonusFocus(c)} avec l'Aire d'envol au niveau ${QMC.niv(c, 'aire')}).` : 'Pas de focus bonus : il faut l\'Aire d\'envol au niveau 2.'};
   }
   if (F && F.t === 'poste'){
@@ -487,8 +490,8 @@ function apresFocus(M, c, j, A){
     j.reconv.sem++;
     if (j.reconv.sem >= SEM_POSTE){
       const de = j.poste; j.poste = A.poste; j.reconv = null; j.focus = focusDe(j).filter(F => F.t !== 'poste'); if (!j.focus.length) delete j.focus;
-      if (c.compo){ for (const p of ['P', 'B', 'A', 'G']) c.compo[p] = (c.compo[p] || []).filter(x => x !== j.id); c.compo.banc = (c.compo.banc || []).filter(x => x !== j.id); c.compo.banc.push(j.id); QMC.reparerCompo(M, c); }
-      Q().message(M, `${nomJ(j)} change de poste`, `Après une saison de travail, ${nomJ(j)} passe de ${D.POSTES[de].nom.toLowerCase()} à ${D.POSTES[j.poste].nom.toLowerCase()}. Il est sur le banc : à toi de le placer.`, 'staff');
+      if (c.compo && !j.acad){ for (const p of ['P', 'B', 'A', 'G']) c.compo[p] = (c.compo[p] || []).filter(x => x !== j.id); c.compo.banc = (c.compo.banc || []).filter(x => x !== j.id); c.compo.banc.push(j.id); QMC.reparerCompo(M, c); }
+      Q().message(M, `${nomJ(j)} change de poste`, `Après une saison de travail, ${nomJ(j)} passe de ${D.POSTES[de].nom.toLowerCase()} à ${D.POSTES[j.poste].nom.toLowerCase()}. ${j.acad ? 'Il reste au centre de formation.' : 'Il est sur le banc : à toi de le placer.'}`, 'staff');
     }
   }
   return 1.5 * A.n;
@@ -851,6 +854,6 @@ Object.assign(QMC, {
 /* l'expérience du manager : causeries plus efficaces (motivation) ; les jeunes progressent plus vite via effets().jeunes */
 if (root.QMH){ const ca = root.QMH.causerie; root.QMH.causerie = (M, X, eq, ton, moment) => { const r = ca(M, X, eq, ton, moment); const p = M.manager && M.manager.profil; if (p){ p.xp.causeries = (p.xp.causeries || 0) + 1; if (r && typeof r.delta === 'number') r.delta = Math.round(r.delta * (1 + eff(M, 'mot') * 0.04) * 100) / 100; } return r; };
   const eh = root.QMH.envoyerHibou; root.QMH.envoyerHibou = (M, o) => { const r = eh(M, o); const p = M.manager && M.manager.profil; if (p && r && r.ok) p.xp.transferts = (p.xp.transferts || 0) + 1; return r; }; }
-root.QMG = {lectureDe, SEANCES_ANCIENNES, maitrise, apresEntrainement, bonusMatch, SYSTEME, OPTIONS, CLES_T, maitrisePlan, maitriseOption, coutChangement, presets, ecartsPreset, choisirPreset, enregistrerPreset, renommerPreset, choisirTravail, plansTravailles, noterTactique, habitude, coach, construirePlans, plansDe, entrainementIA, tactiqueMatch, attendue, nouvelEntraineur, plansSaison, NOMS_STYLE, STYLES_JEU, styleCoach, poidsStyle, profilJeu, entr, assurerEntraineurs, semaineBancs, eteBancs, libererBanc, entraineurDe, nomStyleE, BANCS, CAPACITES, ROLE_ATTRS, SEM_POSTE, bonusFocus, focusDe, cibleFocus, focusActifs, definirFocus, apresFocus, noterCourbes, SEANCES, SEANCE, JOURS, ATELIERS, MODELES, plan, programmeDe, programmeAuto, definirSemaine, definirModele, modeAuto, effets, programme, apercu, fatigueTitulaires,
+root.QMG = {bonusPris, lectureDe, SEANCES_ANCIENNES, maitrise, apresEntrainement, bonusMatch, SYSTEME, OPTIONS, CLES_T, maitrisePlan, maitriseOption, coutChangement, presets, ecartsPreset, choisirPreset, enregistrerPreset, renommerPreset, choisirTravail, plansTravailles, noterTactique, habitude, coach, construirePlans, plansDe, entrainementIA, tactiqueMatch, attendue, nouvelEntraineur, plansSaison, NOMS_STYLE, STYLES_JEU, styleCoach, poidsStyle, profilJeu, entr, assurerEntraineurs, semaineBancs, eteBancs, libererBanc, entraineurDe, nomStyleE, BANCS, CAPACITES, ROLE_ATTRS, SEM_POSTE, bonusFocus, focusDe, cibleFocus, focusActifs, definirFocus, apresFocus, noterCourbes, SEANCES, SEANCE, JOURS, ATELIERS, MODELES, plan, programmeDe, programmeAuto, definirSemaine, definirModele, modeAuto, effets, programme, apercu, fatigueTitulaires,
   ATTR_MGR, profil, repartir, modifierProfil, att, eff, RECORDS, RECORD, records, initRecords, reunion, proposer, accepterOffre, chiffrer, offreInitiale, prefPresident, PHILOS, PALIERS, TXT_OBJ, noterAchat, lancerMission, arreterMission, missions:M => G(M).missions, MAX_MISSIONS, PROFILS, candidats, rapports:M => G(M).rapports || {}};
 })(typeof window !== 'undefined' ? window : globalThis);

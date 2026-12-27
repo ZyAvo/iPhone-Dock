@@ -1,4 +1,4 @@
-// mon-ecran-version: 825a377b
+// mon-ecran-version: cb0bb33a
 /* QM27 (v85, lot 3) — stade et installations, centre de formation, réputation des clubs, carrière du manager
    (offres d'autres clubs, démission, licenciement, sans club) et double poste de sélectionneur pour le Tournoi des Six Emblèmes.
    Sans affichage : complète window.QMC (qm27-club.js) et s'insère dans ses rendez-vous de la semaine et de la saison. */
@@ -66,7 +66,8 @@ function academieSemaine(M, r){
   const c = M.manager && M.manager.club ? club(M, M.manager.club) : null; if (!c || !c.academie) return;
   const resp = (c.staff.formation || {note:10}).note, prepa = c.staff.prepa.note, focus = ['technique', 'physique', 'tactique'][M.semaine % 3];
   const mult = root.QMB ? Math.max(0.5, 1 + root.QMB.bonus(c, 'progression') + root.QMB.bonus(c, 'progAcad')) : 1;   // v88 : aire d'envol, terrain miniature
-  for (const id of c.academie){ const j = M.joueurs[id]; if (j) QMC.progression(M, j, focus, 2, resp, prepa, r, null, mult); }
+  const FOC = root.QMG && root.QMG.focusActifs ? root.QMG.focusActifs(M, c) : {};   // v213 : focus individuels et nouveau poste, comme en équipe première (sans fatigue : les jeunes ne jouent pas)
+  for (const id of c.academie){ const j = M.joueurs[id]; if (!j) continue; QMC.progression(M, j, focus, 2, resp, prepa, r, null, mult, null, FOC[id] || null); if (FOC[id]) root.QMG.apresFocus(M, c, j, FOC[id]); }
 }
 function promouvoir(M, jid){
   const c = club(M, M.manager.club), j = M.joueurs[jid];
@@ -155,7 +156,7 @@ function quitterClub(M){
   c.tactique = Q().tactiqueIA(rng(M, 'ia', c.id, tic(M))); c.compo = Q().compoAuto(M, c.id);
   if (root.QMG && root.QMG.nouvelEntraineur){ mg.club = null; root.QMG.nouvelEntraineur(M, c); mg.club = c.id; }   // v152 : un nouvel entraîneur, ses idées et ses plans
   c.aVendre = []; c.suivi = []; c.entrainement = QMC.ENT_DEFAUT(); viderAcademie(M, c);
-  M.offres = [];
+  M.offres = []; M.accords = [];
   const p = (mg.postes || []).find(x => x.club === c.id && x.fin == null); if (p) p.fin = M.saison;
   mg.club = null; mg.objectif = null;
 }
@@ -215,16 +216,39 @@ function selectionSemaine(M, S, r){
     const nat = mg.selection.nat, k = Q().classement(M, 'sixn').findIndex(x => x.id === nat) + 1, vise = mg.selection.objectif || 3;
     if (k <= vise){ mg.rep = Math.min(100, Math.round((mg.rep + 3 + (k === 1 ? 4 : 0)) * 10) / 10);
       Q().message(M, 'Six Emblèmes : contrat rempli', `${D.NATIONS[nat].nom} termine ${k}${k === 1 ? 'e (vainqueur !)' : 'e'} (objectif : top ${vise}). La fédération vous garde.`, 'carriere'); }
-    else if (k >= vise + 2){ (mg.selPassees = mg.selPassees || []).push(nat); mg.selection = null; M.sel = null; mg.rep = Math.max(1, Math.round((mg.rep - 2) * 10) / 10);
+    else if (k >= vise + 2){ cloreMandat(M); (mg.selPassees = mg.selPassees || []).push(nat); mg.selection = null; M.sel = null; mg.rep = Math.max(1, Math.round((mg.rep - 2) * 10) / 10);
       Q().message(M, 'Six Emblèmes : la fédération vous remercie', `${D.NATIONS[nat].nom} termine ${k}e alors que l'objectif était le top ${vise}. Fin du double poste.`, 'carriere'); }
     else Q().message(M, 'Six Emblèmes terminé', `${D.NATIONS[nat].nom} termine ${k}e (objectif : top ${vise}). La fédération reste prudente mais vous garde.`, 'carriere');
   }
 }
+/* ---------- v212 : palmarès en sélection ---------- */
+/* mg.selHist = [{nat, debut, fin (null = en poste), v, n, d (matchs), dep (1re saison comptée, mandat repris d'une ancienne partie), c:[{c, s, so}]}]
+   c = clé du trophée (ln, nam, naf, nao, cm, sx), s = saison (tournoi l'été s + 1), so = v f sf qf g, ou e / e2 : sorti avant les demies / la finale (détail perdu) */
+const cleNations = M => (M.continent || 'eu') === 'eu' ? 'ln' : 'n' + M.continent;
+const mandatOuvert = M => { const mg = M.manager; return mg && mg.selection ? (mg.selHist || []).find(x => x.fin == null && x.nat === mg.selection.nat) : null; };
+function noterTournoi(e, c, s, so){ e.c = e.c.filter(x => x.c !== c || x.s !== s); e.c.push({c, s, so}); }
+function mandat(M, neuf){
+  const mg = M.manager, sel = mg && mg.selection; if (!sel) return null;
+  const o = mandatOuvert(M); if (o) return o;
+  const n = sel.nat, e = {nat:n, debut:sel.depuis, fin:null, v:0, n:0, d:0, c:[]};
+  if (!neuf){   // sélection prise avant la v212 : on retrouve les tournois joués grâce aux vainqueurs gardés, et les matchs de la saison en cours
+    e.dep = M.saison; const des = h => h.saison >= sel.depuis;
+    for (const h of M.histo) if (h.sixn === n && +h.saison.slice(0, 4) >= sel.depuis) noterTournoi(e, 'sx', +h.saison.slice(0, 4), 'v');
+    for (const h of (M.ldnHist || []).filter(des)) noterTournoi(e, cleNations(M), h.saison, h.v === n ? 'v' : h.f === n ? 'f' : (h.sf || []).includes(n) ? 'sf' : (M.ldn && M.ldn.saison === h.saison && M.ldn.sortie[n]) || 'e');
+    for (const h of (M.cdmHist || []).filter(des)){ const so = h.v === n ? 'v' : h.f === n ? 'f' : M.cdm && M.cdm.saison === h.saison ? M.cdm.sortie[n] : sel.bilanCdm === h.saison ? 'e2' : null; if (so) noterTournoi(e, 'cm', h.saison, so); }
+    if (sel.depuis < M.saison) for (const S of M.calendrier) if (S.type === 'sixn') for (const m of S.matchs) if (m.res && (m.dom === n || m.ext === n)) compterMatch(e, m);
+  }
+  (mg.selHist = mg.selHist || []).push(e); return e;
+}
+function compterMatch(e, m){ const k = m.dom === e.nat ? 0 : 1, x = m.res.score[k], y = m.res.score[1 - k]; e[x > y ? 'v' : x < y ? 'd' : 'n']++; }
+/* fin d'un mandat : à appeler avant de vider mg.selection */
+function cloreMandat(M){ const e = mandat(M); if (e) e.fin = M.saison; }
 function accepterSelection(M){
   const mg = M.manager; if (!mg.offreSel) return {ok:false, msg:'Offre expirée.'};
   const nat = mg.offreSel.nat, rang = forceNations(M).indexOf(nat) + 1;
   mg.selection = {nat, depuis:M.saison, objectif:Math.min(6, rang + 1), vise:viseLdn(rang)};
   M.sel = {nat, compo:null, tactique:Q().TACTIQUE_DEFAUT(), perso:false};
+  mandat(M, true);
   mg.offreSel = null;
   Q().message(M, `Sélectionneur : ${D.NATIONS[nat].nom}`, `Objectif de la fédération pour la ${D.LDN.nom} : ${TXT_VISE[mg.selection.vise]}. Convocations et consignes dans Club › Sélection.`, 'carriere');
   return {ok:true, msg:`Sélectionneur : ${D.NATIONS[nat].nom}`};
@@ -238,18 +262,20 @@ function bilanSelection(M, S){
   const mg = M.manager, sel = mg && mg.selection, L = M.ldn; if (!sel || !L || L.saison !== M.saison || sel.bilanLdn === M.saison) return;
   const n = sel.nat, so = L.sortie[n], e = S.etape, fini = e === 'f' || (e === 'g5' && so === 'g') || (e === 'qf' && so === 'qf') || (e === 'sf' && so === 'sf');
   if (!fini) return;
+  noterTournoi(mandat(M), cleNations(M), M.saison, so);   // v212
   sel.bilanLdn = M.saison;
   const k = root.QMN.RANG_SORTIE[so] || 19, vise = sel.vise || viseLdn(forceNations(M).indexOf(n) + 1), quoi = root.QMN.SORTIE[so].toLowerCase(), nomN = D.NATIONS[n].nom;
   const parcours = so === 'v' ? 'remporte la compétition !' : so === 'g' ? 'sort en phase de groupes' : so === 'f' ? 'perd en finale' : `atteint les ${quoi}`;
   if (k <= vise){ mg.rep = Math.min(100, Math.round((mg.rep + 3 + (k === 1 ? 4 : 0)) * 10) / 10);
     Q().message(M, `${D.LDN.nom} : contrat rempli`, `${nomN} ${parcours} (objectif : ${TXT_VISE[vise]}). La fédération vous garde.`, 'carriere'); }
-  else if (ECHELONS.indexOf(k) - ECHELONS.indexOf(vise) >= 2){   // deux tours en dessous de l'objectif (mg.selPassees = mg.selPassees || []).push(n); mg.selection = null; M.sel = null; mg.rep = Math.max(1, Math.round((mg.rep - 2) * 10) / 10);
+  else if (ECHELONS.indexOf(k) - ECHELONS.indexOf(vise) >= 2){   // deux tours en dessous de l'objectif ; v213 : limogeage réel (le code était avalé par ce commentaire, le manager restait en poste)
+    cloreMandat(M); (mg.selPassees = mg.selPassees || []).push(n); mg.selection = null; M.sel = null; mg.rep = Math.max(1, Math.round((mg.rep - 2) * 10) / 10);
     Q().message(M, `${D.LDN.nom} : la fédération vous remercie`, `${nomN} ${parcours} alors que l'objectif était de ${TXT_VISE[vise]}. Fin du double poste.`, 'carriere'); }
   else Q().message(M, `${D.LDN.nom} terminée`, `${nomN} ${parcours} (objectif : ${TXT_VISE[vise]}). La fédération reste prudente mais vous garde.`, 'carriere');
   sel.vise = viseLdn(forceNations(M).indexOf(n) + 1);   // objectif de la prochaine édition
 }
 function refuserSelection(M){ M.manager.offreSel = null; return {ok:true}; }
-function quitterSelection(M){ const mg = M.manager; if (!mg.selection) return {ok:false}; (mg.selPassees = mg.selPassees || []).push(mg.selection.nat); mg.selection = null; M.sel = null; return {ok:true, msg:'Vous quittez la sélection'}; }
+function quitterSelection(M){ const mg = M.manager; if (!mg.selection) return {ok:false}; cloreMandat(M); (mg.selPassees = mg.selPassees || []).push(mg.selection.nat); mg.selection = null; M.sel = null; return {ok:true, msg:'Vous quittez la sélection'}; }
 /* convocation : celle du joueur si elle est valable, complétée par les meilleurs disponibles */
 function convocation(M){
   const nat = M.manager.selection.nat, auto = Q().selection(M, nat);
@@ -272,6 +298,7 @@ function equipeSelection(M){
 }
 function apresMatchSelection(M, m){
   const mg = M.manager, k = m.dom === mg.selection.nat ? 0 : 1, a = m.res.score[k], b = m.res.score[1 - k];
+  const suivi = mandatOuvert(M), e = mandat(M); if (suivi || e.debut === M.saison) compterMatch(e, m);   // v212 : sinon, mandat() vient de compter la saison, ce match compris
   mg.rep = Math.round(borne(mg.rep + (a > b ? 0.8 : a < b ? -0.5 : 0.1), 1, 100) * 10) / 10;
 }
 
@@ -285,7 +312,7 @@ function completer3(M){
     if ((M.v || 1) < 3) Q().message(M, 'Nouveautés de QM27 : stade et carrière', `Club › Stade : agrandis le stade, améliore boutique, buvettes, tribunes et centre de formation, qui accueille des jeunes chaque été. Plus › Carrière : offres d'autres clubs, démission et, à partir d'une réputation de ${K.repSelection}, le poste de sélectionneur pendant le Tournoi des Six Emblèmes. Plus › Sauvegardes : la partie se retrouve sur un autre appareil.`, 'club'); }
 }
 Object.assign(QMC, {
-  bilanSelection,
+  bilanSelection, mandat, cloreMandat, noterTournoi,
   initMonde(M, r){ base.initMonde(M, r); M.tic = 0; },
   semaine(M, S){
     base.semaine(M, S);

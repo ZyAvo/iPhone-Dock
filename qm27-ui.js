@@ -1,4 +1,4 @@
-// mon-ecran-version: cbb066c1
+// mon-ecran-version: 2c3454d2
 /* QM27 (v83, lot 2 : v84, lot 3 : v85) — écrans : démarrage et emplacements, accueil du club, effectif et fiche joueur, tactique, match en direct,
    calendrier, classements, sauvegardes, aide. Moteur : qm27.js (window.QM) ; données : qm27-donnees.js (window.QMD).
    Sauvegarde : IndexedDB (base « qm27 », une partie par emplacement), sinon localStorage ; résumé des emplacements dans localStorage. */
@@ -1245,7 +1245,7 @@ function vueAide(){
     <p><b>Le calendrier.</b> Préparation et mercato d'été en août, championnat de septembre à avril, trêve des fêtes, mercato d'hiver en janvier. Trois trêves internationales (octobre, novembre, mars) : les championnats s'arrêtent une semaine et les sélections jouent un match amical contre une adversaire tirée au sort. L'été, une saison sur deux, la ${D.LDN.nom} réunit les ${D.SELECTIONS.length} sélections du continent : groupes, puis quarts, demies et finale ; les autres étés, une trêve en juin ou, tous les quatre ans (2028, 2032…), la Coupe du monde à 16. Les clubs ne s'entraînent pas pendant ces semaines. Plus › Calendrier : vue par mois et vue de la saison.</p>
     <p><b>Ton profil.</b> Plus › Mon profil : apparence, âge, nationalité et huit attributs de manager (tactique, motivation, gestion humaine, jeunes, préparation physique, évaluation des talents, négociation, détermination). Répartis tes points avant ton premier match ; ensuite ils progressent en fin de saison selon ce que tu as fait. Le président te propose un contrat, prolongé si sa confiance tient.</p>
     <p><b>Clubs et records.</b> Plus › Clubs et joueurs : tous les effectifs (notes estimées), missions du recruteur sur un club ou une ligue. Salle des trophées : vitrine, records du club et du championnat (avec quelques records anciens à battre), palmarès.</p>
-    <p><b>Mercato.</b> Ouvert pendant la préparation d'août et en janvier. Les agents libres signent à tout moment. Un club demande au moins la valeur du joueur (plus s'il est titulaire), le joueur un salaire selon son niveau, son ambition et la réputation de ton club. Mets des joueurs en vente pour recevoir des offres.</p>
+    <p><b>Mercato.</b> Ouvert pendant la préparation d'août et en janvier. Les agents libres signent à tout moment. Un club demande au moins la valeur du joueur (plus s'il est titulaire), le joueur un salaire selon son niveau, son ambition et la réputation de ton club. Mets des joueurs en vente pour recevoir des offres, toute l'année : acceptée hors mercato, une vente se fait au premier jour du mercato suivant, et le joueur reste avec toi d'ici là.</p>
     <p><b>Finances.</b> Billetterie et restauration à domicile, droits TV, sponsors et boutique chaque semaine ; salaires, entretien du stade et déplacements en face ; primes de classement en fin de saison. Les contrats qui arrivent à terme partent libres si tu ne les prolonges pas.</p>
     <p><b>Le domaine.</b> L'onglet Club ouvre la carte du domaine : touche un lieu (vestiaire, stade, tour du directeur, volière, zone technique, Gringotts, Poudlard, salle des trophées). Zone technique › Bâtiments : le plan et ses douze bâtiments (stade, Bazar, taverne, pensionnat des jeunes, infirmerie, aire d'envol, hangar à balais, salle commune, volière, cabinet de divination, salle des trophées, résidence). Chacun monte du niveau 1 au niveau 5 ; aux niveaux 3 et 5, tu choisis une amélioration parmi deux. Le stade s'agrandit tribune par tribune ; le Bazar vend les produits de ton choix au prix que tu fixes ; sponsor maillot et panneaux se négocient (Club › Partenaires) ; la Banque des Gobelins prête de l'argent (Finances).</p>
     <p><b>Maillots, sponsor et équipementier.</b> Dans la fiche d'un club (Couleurs et stade), choisis l'un des 26 modèles et des manches longues ou courtes : le maillot suit les couleurs du club, avec le sponsor, l'équipementier et le blason brodés. Les clubs de l'ordinateur changent de maillot chaque saison ; si deux maillots se ressemblent trop, l'équipe à l'extérieur met son maillot extérieur. L'équipementier se signe dans Partenaires : chacun paie à sa façon (prime d'objectif, ventes du Bazar, prime à la signature, contrat long).</p>
@@ -1268,13 +1268,14 @@ function blocContrat(j, mon){
   if (mon){
     const vente = U.aVendre.includes(j.id), cl = j.contrat || {};
     const infos = [cl.clause ? `Clause libératoire : <b>${eur(cl.clause)}</b>` : '', cl.primeVif ? `Prime par vif d'or : <b>${eur(cl.primeVif)}</b>` : '', j.revente ? `${j.revente.pct} % à la revente pour ${esc(club(j.revente.club).nom)}` : ''].filter(Boolean);
-    return `<div class="carte" style="margin-top:10px"><h2>Contrat</h2>${infos.length ? `<p class="petit" style="margin:0 0 8px">${infos.join(' · ')}</p>` : ''}
+    const acc = C.accordDe(M, j.id);   // v213 : vendu, départ au prochain mercato
+    return `<div class="carte" style="margin-top:10px"><h2>Contrat</h2>${acc ? `<p style="margin:0 0 8px"><b>Vendu à ${esc(club(acc.club).nom)}</b> pour ${eur(acc.montant)} : il part ${C.quandMercato(M)}, au premier jour du mercato.</p>` : ''}${infos.length ? `<p class="petit" style="margin:0 0 8px">${infos.join(' · ')}</p>` : ''}
       <div class="stat" style="grid-template-columns:1fr auto">
         <span style="text-align:left;font-weight:400">Jusqu'à la fin de la saison</span><b>${lab(j.contrat.fin)}</b>
         <span style="text-align:left;font-weight:400">Salaire</span><b>${eur(j.contrat.sal)} / semaine</b>
         <span style="text-align:left;font-weight:400">Valeur estimée</span><b>${eur(v)}</b>
       </div>
-      <div class="btns" style="margin-top:12px"><button class="btn sec" data-act="prolonger" data-j="${j.id}">Prolonger</button><button class="btn sec" data-act="vendre" data-j="${j.id}">${vente ? 'Retirer de la vente' : 'Mettre en vente'}</button>${C.mercatoOuvert(QM.semaine(M)) ? `<button class="btn sec" data-act="preter" data-j="${j.id}">Prêter</button>` : ''}</div>
+      <div class="btns" style="margin-top:12px"><button class="btn sec" data-act="prolonger" data-j="${j.id}">Prolonger</button>${acc ? '' : `<button class="btn sec" data-act="vendre" data-j="${j.id}">${vente ? 'Retirer de la vente' : 'Mettre en vente'}</button>`}${C.mercatoOuvert(QM.semaine(M)) ? `<button class="btn sec" data-act="preter" data-j="${j.id}">Prêter</button>` : ''}</div>
       <button class="btn sec plein" style="margin-top:8px;color:var(--mauvais)" data-act="liberer" data-j="${j.id}">Résilier le contrat (${eur(C.coutLiberation(M, j))})</button></div>`;
   }
   const suivi = U.suivi.includes(j.id), libre = !j.club, viv = j.viv && window.QMREU ? QMREU.blocFiche(j) : '';   // v203
@@ -1300,6 +1301,12 @@ function ligneMercato(j, d){
     <div class="t"><b>${flag(j.nat)} ${esc(nomJ(j))}</b><span>${j.age} ans · ${d || (j.club ? esc(club(j.club).sigle) + ' · ' + eur(C.valeur(M, j)) : 'libre · demande ' + eur(C.salaireDemande(j, club(M.manager.club))) + '/sem.')}</span></div>
     ${MERC.role && MERC.role.startsWith(j.poste + ':') ? badgeHTML(j, j.poste, MERC.role.split(':')[1]) : (b => b ? imgBadge(b[0], b[1], 22, `Meilleur badge (${b[0][1].toLowerCase()}) : ${roleNom(j.poste, b[1])}${b[0][3] ? ' (estimé)' : ''}`) : '')(meilleurBadge(j))}<span class="etoiles petit" aria-label="potentiel">${'★'.repeat(C.potentielEstime(M, j))}</span><span class="note ${classeNote(n)}${nv.exact ? '' : ' flou'}">${nv.txt}</span></button>`;
 }
+/* v213 : ventes conclues hors mercato, en attente du premier jour de la fenêtre */
+function accordsHTML(){
+  const L = (M.accords || []).filter(a => M.joueurs[a.j]); if (!L.length) return '';
+  return `<div class="carte"><h2>Ventes conclues <span class="mut petit">départ ${C.quandMercato(M)}</span></h2><div class="liste">${L.map(a => { const j = M.joueurs[a.j];
+    return `<button class="el" data-act="joueur" data-j="${j.id}">${blason(a.club, 'p')}<div class="t"><b>${esc(nomJ(j))}</b><span>${esc(club(a.club).nom)}</span></div><span class="d">${eur(a.montant)}</span></button>`; }).join('')}</div></div>`;
+}
 function vueMercato(){
   const U = club(M.manager.club), S = QM.semaine(M), ouvert = C.mercatoOuvert(S), fen = C.prochaineFenetre(M);
   if (M.offres.length && MERC.onglet === 'recherche' && !MERC.vu){ MERC.onglet = 'offres'; MERC.vu = 1; }
@@ -1318,9 +1325,10 @@ function vueMercato(){
     corps = (vols ? `<div class="carte"><h2>Hiboux en vol</h2><div class="liste">${vols}</div></div>` : '') + (window.QMREU ? QMREU.hiboux() : '') + contres;   // v203 : hiboux vers l'étranger
     corps += M.offres.length ? M.offres.map(o => { const j = M.joueurs[o.j], c = club(o.club);
       return `<div class="carte"><div class="ligne">${blason(c.id)}<div style="flex:1;min-width:0"><b>${esc(c.nom)}</b><div class="petit mut">veut ${esc(nomJ(j))} (${QM.note(j)}) · valeur ${eur(C.valeur(M, j))}</div></div><b>${eur(o.montant)}</b></div>
-        <p class="petit mut" style="margin:6px 0 10px">Offre valable jusqu'au ${fmtDate((M.calendrier[o.expire] || QM.semaine(M)).date)}.</p>
+        <p class="petit mut" style="margin:6px 0 10px">Offre valable jusqu'au ${fmtDate((M.calendrier[o.expire] || M.calendrier[M.calendrier.length - 1]).date).replace(/\.$/, '')}.${ouvert ? '' : ` Mercato fermé : si tu acceptes, il part ${C.quandMercato(M)}, au premier jour du mercato.`}</p>
         <div class="btns"><button class="btn sec" data-act="refuserOffre" data-o="${o.id}">Refuser</button><button class="btn" data-act="accepterOffre" data-o="${o.id}">Accepter</button></div></div>`; }).join('')
-      : (vols || contres || (window.QMRE && QMRE.hiboux(M).length) ? '' : '<div class="carte"><p class="mut" style="margin:0">Aucune offre pour l\'instant. Mets des joueurs en vente (fiche du joueur) pour attirer les acheteurs pendant le mercato.</p></div>');
+      : (vols || contres || (window.QMRE && QMRE.hiboux(M).length) ? '' : '<div class="carte"><p class="mut" style="margin:0">Aucune offre pour l\'instant. Mets des joueurs en vente (fiche du joueur) pour attirer les acheteurs : les offres arrivent toute l\'année, plus souvent pendant le mercato.</p></div>');
+    corps += accordsHTML();   // v213
   } else if (MERC.onglet === 'recherche'){
     corps = `${filtres()}<div id="mercListe">${listeMercato('recherche', U)}</div><p class="petit mut">Les 60 premiers selon le tri. Notes : estimation de ton recruteur (fourchette tant qu'il ne connaît pas bien le joueur). ★ : potentiel estimé.</p>`;
   } else if (MERC.onglet === 'libres'){
@@ -1336,8 +1344,8 @@ function vueMercato(){
       return `<button class="el" data-act="joueur" data-j="${j.id}">${blason(c.id, 'p')}<div class="t"><b>${esc(nomJ(j))}</b><span style="white-space:normal">${esc(c.nom)} : ${e.de ? eur(e.prix) + ' · il faut ' + eur(Math.round(e.prix * C.SURENCHERE / 5000) * 5000) + ' pour passer devant' : 'contrat proposé'} · conclu ${e.quand || quand0}</span></div></button>`; }).join('')}</div></div>` : ''}
     <div class="carte"><div class="liste">${L.map(j => ligneMercato(j)).join('') || '<p class="mut">Aucun joueur suivi : touche « Suivre » dans la fiche d\'un joueur.</p>'}</div></div>`;
   } else if (MERC.onglet === 'ventes'){
-    const L = U.aVendre.map(id => M.joueurs[id]).filter(Boolean);
-    corps = `<div class="carte"><div class="liste">${L.map(j => ligneMercato(j, 'valeur ' + eur(C.valeur(M, j)) + ' · ' + eur(j.contrat.sal) + '/sem.')).join('') || '<p class="mut">Aucun joueur en vente. Ouvre la fiche d\'un joueur de ton effectif et touche « Mettre en vente ».</p>'}</div></div>`;
+    const L = U.aVendre.filter(id => !C.accordDe(M, id)).map(id => M.joueurs[id]).filter(Boolean);
+    corps = accordsHTML() + `<div class="carte"><div class="liste">${L.map(j => ligneMercato(j, 'valeur ' + eur(C.valeur(M, j)) + ' · ' + eur(j.contrat.sal) + '/sem.')).join('') || '<p class="mut">Aucun joueur en vente. Ouvre la fiche d\'un joueur de ton effectif et touche « Mettre en vente ».</p>'}</div></div>`;
   } else {
     corps = `<div class="carte"><div class="liste">${M.transferts.slice(0, 40).map(t => `<div class="el">${t.vers ? blason(t.vers, 'p') : ''}<div class="t"><b>${esc(t.nom)}</b><span>${t.de ? esc(club(t.de).nom) : 'Agent libre'} → ${esc(club(t.vers).nom)} · ${fmtDate(t.d)}</span></div><span class="d">${t.montant ? eur(t.montant) : 'libre'}</span></div>`).join('') || '<p class="mut">Pas encore de transfert.</p>'}</div></div>`;
   }
@@ -1486,13 +1494,16 @@ function blocJeune(j){
     <p class="petit mut" style="margin:0 0 10px">${j.age} ans. À 19 ans, il passe pro s'il a le niveau, sinon il quitte le centre. Promu, il signe 3 saisons pour un petit salaire.</p>
     <div class="btns"><button class="btn sec" data-act="libererJeune" data-j="${j.id}" style="color:var(--mauvais)">Libérer</button><button class="btn" data-act="promouvoir" data-j="${j.id}">Promouvoir en équipe première</button></div></div>`;
 }
+/* v213 : le focus d'un jeune et l'avancée de son nouveau poste, dans la liste du centre */
+function focusJeune(j){ const G_ = window.QMG, X_ = window.QMX, F = G_ && X_ ? G_.focusDe(j) : []; if (!F.length) return '';
+  return `<span>${F.map(x => `<span class="badge${x.t === 'poste' ? ' tit' : ''}">${esc(X_.NOMS_FOCUS({...x, p:j.poste}))}</span>`).join(' ')}</span>${j.reconv ? `<span>${j.reconv.sem} / ${G_.SEM_POSTE} semaines</span>` : ''}`; }
 function vueFormation(){
   const c = club(M.manager.club), L = (c.academie || []).map(id => M.joueurs[id]).filter(Boolean).sort((a, b) => C.potentielEstime(M, b) - C.potentielEstime(M, a) || QM.note(b) - QM.note(a));
   const resp = c.staff.formation, scene = Z_() && Z_().sceneDispo('formation');   // v132 : le pensionnat illustré
   VUE.innerHTML = `<div><h1 class="grand">Centre de formation</h1><p class="sous">Niveau ${C.niv(c, 'formation')} · responsable : ${esc(resp.p + ' ' + resp.n)} (${resp.note}/20) · ${L.length}/${E.carriere.academieMax} jeunes</p></div>
   ${scene ? Z_().sceneHTML('formation') : ''}
-  <div class="carte" id="jeunes" style="scroll-margin-top:70px"><div class="liste">${L.map(j => `<button class="el" data-act="joueur" data-j="${j.id}">${posteB(j.poste)}<div class="t"><b>${flag(j.nat)} ${esc(nomJ(j))}</b><span>${j.age} ans · ${D.POSTES[j.poste].nom.toLowerCase()}</span></div><span class="etoiles" aria-label="potentiel">${'★'.repeat(C.potentielEstime(M, j))}${'☆'.repeat(5 - C.potentielEstime(M, j))}</span><span class="note ${classeNote(QM.note(j))}">${QM.note(j)}</span></button>`).join('') || '<p class="mut">Le centre est vide : la prochaine promotion arrive l\'été.</p>'}</div></div>
-  <div class="carte aide"><h2>Comment ça marche</h2><p>Chaque été, ${1 + C.niv(c, 'formation')} jeunes de 15-16 ans arrivent. Leur potentiel dépend du niveau du centre (Club › Stade) et du responsable de la formation (Club › Staff). Ils s'entraînent chaque semaine ; promus, ils jouent et progressent plus vite.</p></div>`;
+  <div class="carte" id="jeunes" style="scroll-margin-top:70px"><div class="liste">${L.map(j => `<button class="el" data-act="joueur" data-j="${j.id}">${posteB(j.poste)}<div class="t"><b>${flag(j.nat)} ${esc(nomJ(j))}</b><span>${j.age} ans · ${D.POSTES[j.poste].nom.toLowerCase()}</span>${focusJeune(j)}</div><span class="etoiles" aria-label="potentiel">${'★'.repeat(C.potentielEstime(M, j))}${'☆'.repeat(5 - C.potentielEstime(M, j))}</span><span class="note ${classeNote(QM.note(j))}">${QM.note(j)}</span></button>`).join('') || '<p class="mut">Le centre est vide : la prochaine promotion arrive l\'été.</p>'}</div></div>
+  <div class="carte aide"><h2>Comment ça marche</h2><p>Chaque été, ${1 + C.niv(c, 'formation')} jeunes de 15-16 ans arrivent. Leur potentiel dépend du niveau du centre (Club › Stade) et du responsable de la formation (Club › Staff). Ils s'entraînent chaque semaine ; touche un jeune pour choisir son focus (une capacité, un rôle ou un nouveau poste). Promus, ils jouent et progressent plus vite.</p></div>`;
 }
 /* ---------- v88 : le domaine du club (qm27-domaine.js : window.QMB) ---------- */
 const B = window.QMB;
@@ -1739,7 +1750,7 @@ const ACT = {
   mercRetire:d => { const def = {poste:'tous', age:99, valMax:0, salMax:0, noteMin:0, nat:'', fin:false, moyens:false, attr:'', role:'', badge:''}; if (d.k === 'role') MERC.badge = ''; if (d.k === 'age'){ MERC.age = 99; MERC.ageMin = 15; } else MERC[d.k] = def[d.k]; garderMerc(); rendre(); },
   mercTri:d => { MERC.tri = d.t; garderMerc(); rendre(); },
   suivre:d => { const on = C.suivre(M, d.j); sauver(); toast(on ? `Joueur supervisé : premier rapport du recruteur${C.mercatoOuvert(QM.semaine(M)) ? '' : ''}${club(M.manager.club).suivi.length > E.scouting.plein ? ` (plus de ${E.scouting.plein} joueurs suivis : son temps se partage)` : ''}` : 'Plus supervisé'); ficheJoueur(d.j); },
-  vendre:d => { const on = C.mettreEnVente(M, d.j); sauver(); toast(on ? 'Mis en vente : les offres arrivent pendant le mercato' : 'Retiré de la vente'); ficheJoueur(d.j); if (U.vue === 'effectif' || U.vue === 'mercato') rendre(); },
+  vendre:d => { const on = C.mettreEnVente(M, d.j); sauver(); toast(on ? (C.mercatoOuvert(QM.semaine(M)) ? 'Mis en vente' : 'Mis en vente : des offres peuvent arriver, départ au prochain mercato') : 'Retiré de la vente'); ficheJoueur(d.j); if (U.vue === 'effectif' || U.vue === 'mercato') rendre(); },
   liberer:d => { const j = M.joueurs[d.j]; if (!confirm(`Résilier le contrat de ${nomJ(j)} ? Coût : ${eurT(C.coutLiberation(M, j))}.`)) return; const r = C.liberer(M, d.j); toast(r.msg); if (r.ok){ retirerFeuille(); sauver(); rendre(); } },
   offre:d => { OFFRE = null; ficheOffre(d.j, 'transfert'); },
   prolonger:d => { OFFRE = null; ficheOffre(d.j, 'prolonger'); },

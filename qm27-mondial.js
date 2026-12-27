@@ -1,4 +1,4 @@
-// mon-ecran-version: 81cc52d0
+// mon-ecran-version: 44f9a50f
 /* QM27 (v194) — le monde entier, lots 3 à 5 : les trois continents où l'on n'entraîne pas, la Coupe du monde des sélections, le départ à l'étranger ; v195 : le Mondial des clubs.
    Seul le continent du manager (M.continent, « eu » si absent) a de vrais effectifs : même vitesse et même poids de sauvegarde qu'avant. Les autres
    vivent en mode léger : chaque résultat est une fonction de (graine, saison, championnat, réputations), calculée à la demande et jamais enregistrée.
@@ -259,6 +259,7 @@ function semaineCdm(M, S){
 function bilanCdm(M, S){
   const mg = M.manager, sel = mg && mg.selection, C = M.cdm; if (!sel || !C.sortie[sel.nat] || sel.bilanCdm === M.saison) return;
   const so = C.sortie[sel.nat], e = S.etape; if (!(e === 'f' || (e === 'g3' && so === 'g') || (e === 'qf' && so === 'qf') || (e === 'sf' && so === 'sf'))) return;
+  if (root.QMC && root.QMC.mandat) root.QMC.noterTournoi(root.QMC.mandat(M), 'cm', M.saison, so);   // v212 : palmarès du sélectionneur
   sel.bilanCdm = M.saison;
   const rang = {v:1, f:2, sf:4, qf:8, g:16}[so], F = Object.keys(C.sortie).map(n => [n, force(M, n)]).sort((a, b) => b[1] - a[1]).findIndex(x => x[0] === sel.nat) + 1, vise = F <= 2 ? 2 : F <= 5 ? 4 : F <= 10 ? 8 : 16, bien = rang <= vise;
   mg.rep = Math.round(borne(mg.rep + (bien ? 3 : 0) + (rang === 1 ? 6 : 0), 1, 100) * 10) / 10;
@@ -406,7 +407,7 @@ const annulerDepart = M => { M.manager.signe = null; return {ok:true, msg:'Tu re
 /* le départ : le continent quitté passe en mode léger, le nouveau reçoit ses effectifs ; le manager garde sa réputation, son palmarès, son profil et ses messages */
 function partir(M){
   const mg = M.manager, s = mg.signe, an = M.saison, ancien = mg.club && M.clubs[mg.club] ? M.clubs[mg.club].nom : null;
-  cloreSaison(M);
+  cloreSaison(M); if (root.QMC && root.QMC.cloreMandat) root.QMC.cloreMandat(M);   // v212 : le mandat de sélectionneur s'arrête là, son palmarès suit le manager
   for (const l of Object.values(M.ligues)) Object.assign(M.monde.rep, repSuivante(M, l.clubs.filter(id => DEF[id]), M.monde.rangs.l[l.id].filter(id => DEF[id])));
   const neuf = id => Object.keys(D.REMPLACE).find(k => D.REMPLACE[k] === id) || id;   // une partie d'avant v193 : Canterbury laisse sa place à Liverpool en mode léger
   for (const l of Object.keys(M.ligues)) M.monde.rangs.l[l] = M.monde.rangs.l[l].map(neuf);

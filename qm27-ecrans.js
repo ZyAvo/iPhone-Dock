@@ -1,4 +1,4 @@
-// mon-ecran-version: c759c9ac
+// mon-ecran-version: 4b62ddef
 /* QM27 (v91, lot 8) — écrans du domaine et du bureau. Chargé après qm27-ui.js, dont il reçoit la boîte à outils (window.QMU).
    Carte du domaine (accueil Club) et ses lieux, bureau du président, profil du manager, salle des trophées et records,
    boîte de réception, effectif en colonnes, annuaire des clubs, calendrier par mois et par saison, entraînement programmable, menu Plus. */
@@ -656,7 +656,7 @@ function lectureProgression(j, c, Cb, Gm){
   return {j, F, n, cb, d, mois, est, marge, rep, gains:gainsSaison(j)};
 }
 function vueProgression(){
-  const M_ = M(), c = moi(), Gm = G(), nb = Gm.bonusFocus(c), pris = c.effectif.filter(id => Gm.focusDe(M_.joueurs[id] || {}).length > 1).length;
+  const M_ = M(), c = moi(), Gm = G(), nb = Gm.bonusFocus(c), pris = Gm.bonusPris(M_, c);
   const Cb = c.courbes && c.courbes.saison === M_.saison ? c.courbes.n : {}, f = U.progF || (U.progF = {poste:'', jeunes:false, tri:'note'});
   const TOUS = c.effectif.map(id => M_.joueurs[id]).filter(Boolean).map(j => lectureProgression(j, c, Cb, Gm));
   /* résumé */
@@ -710,7 +710,7 @@ function ficheFocus(jid, msg){
       ...(D.ROLES[j.poste] || []).map(x => { const b = window.QM.badge ? window.QM.badge(j, j.poste, x[0]) : null; return {t:'role', k:x[0], n:'Rôle : ' + x[1].toLowerCase() + (b ? ` (badge ${b[1].toLowerCase()})` : '')}; }),   // v155 : badge actuel dans le rôle
       ...['P', 'B', 'A', 'G'].filter(p => p !== j.poste).map(p => ({t:'poste', k:p, n:'Devenir ' + D.POSTES[p].nom.toLowerCase()}))];
     return `<div class="chips" style="flex-wrap:wrap;overflow:visible">${rang === 0 || cur ? `<button class="chip${cur ? '' : ' on'}" data-act="focusPose" data-j="${jid}" data-r="${rang}" data-t="" data-k="">Aucun</button>` : ''}${L.map(x => `<button class="chip${on(x)}" data-act="focusPose" data-j="${jid}" data-r="${rang}" data-t="${x.t}" data-k="${x.k}">${esc(x.n)}</button>`).join('')}</div>`; };
-  const nb = Gm.bonusFocus(c), pris = c.effectif.filter(id => id !== jid && Gm.focusDe(M_.joueurs[id] || {}).length > 1).length;
+  const nb = Gm.bonusFocus(c), pris = Gm.bonusPris(M_, c, jid);
   feuille(`${teteF(esc(nomJ(j)), `${D.POSTES[j.poste].nom} · ${j.age} ans · note ${QM_().note(j, j.poste)}`, avatarDe(j))}
     ${msg ? `<p style="color:var(--mauvais);margin:0 0 8px">${esc(msg)}</p>` : ''}
     ${attrsFocus(j, F)}
@@ -764,6 +764,26 @@ const LOOK = {
 const persoMgr = () => { const mg = M().manager, p = G() ? G().profil(M()) : null; return {id:'manager', p:(mg.nom || 'M').split(' ')[0], n:mg.nom, nat:p ? p.nat : 'FRA', age:p ? p.age : 40, look:p && p.look}; };
 const avatarMgr = (cls) => avatarDe(persoMgr(), cls, M().manager.club || null);
 Z.avatarMgr = avatarMgr; Z.sceneHTML = sceneHTML; Z.sceneDispo = sceneDispo;   // v117 : scènes utilisables par les écrans de qm27-ui.js (finances)
+/* v212 : palmarès du manager en sélection : un bloc par mandat (trophées, puis les autres tournois), le plus récent d'abord */
+const SORTIE_SEL = {f:'finaliste', sf:'demi-finaliste', qf:'quart de finaliste', g:'sorti en phase de groupes', e:'sorti avant les demi-finales', e2:'sorti avant la finale'};
+const nomTournoi = c => c === 'cm' ? 'Coupe du monde' : c === 'sx' ? D.TOURNOI.nom : ((window.QMW ? QMW.CONTINENTS : []).find(x => x.id === (c === 'ln' ? 'eu' : c.slice(1))) || {nations:D.LDN.nom}).nations;
+const titresSel = mg => (mg.selHist || []).reduce((t, e) => t + e.c.filter(x => x.so === 'v').length, 0);
+function palmaresSelection(){
+  const M_ = M(), mg = M_.manager; if (C.mandat) C.mandat(M_);   // reprend un mandat commencé avant la v212
+  const H = (mg.selHist || []).slice().reverse(), perdus = [...new Set(mg.selPassees || [])].filter(n => !H.some(e => e.nat === n)); if (!H.length && !perdus.length) return '';
+  const nT = titresSel(mg), ete = s => `été ${s + 1}`;
+  const bloc = e => {
+    const L = e.c.slice().sort((a, b) => b.s - a.s), G = new Map(), j = e.v + e.n + e.d;
+    for (const x of L) if (x.so === 'v'){ if (!G.has(x.c)) G.set(x.c, {cle:x.c, titre:nomTournoi(x.c), saisons:[]}); G.get(x.c).saisons.push(ete(x.s)); }
+    const T = [...G.values()].sort((a, b) => (b.cle === 'cm') - (a.cle === 'cm') || b.saisons.length - a.saisons.length), R = L.filter(x => x.so !== 'v');
+    return `<div class="el">${blason(e.nat, '', 1)}<div class="t"><b>${esc(nat(e.nat).nom)}</b><span>${lab(e.debut)} → ${e.fin == null ? 'aujourd\'hui' : lab(e.fin)}</span></div></div>
+      <p class="petit mut" style="margin:4px 0 8px">${j ? `${plur(j, 'match', 'matchs')} : ${plur(e.v, 'victoire')}, ${plur(e.n, 'nul')}, ${plur(e.d, 'défaite')}` : 'Aucun match compté'}${e.dep != null && e.dep > e.debut ? ` (depuis ${lab(e.dep)})` : ''}</p>
+      ${T.length ? window.QMF.palmaresClubHTML(T) : ''}
+      ${R.length ? `<div class="liste">${R.map(x => `<div class="el"><div class="t"><b>${esc(nomTournoi(x.c))}</b><span>${ete(x.s)} · ${SORTIE_SEL[x.so] || ''}</span></div></div>`).join('')}</div>` : ''}
+      ${L.length ? '' : '<p class="petit mut" style="margin:0">Aucun tournoi terminé avec cette sélection.</p>'}`; };
+  return `<div class="carte"><h2>Palmarès en sélection <span class="mut petit">${nT ? plur(nT, 'titre') : 'aucun titre'}</span></h2>
+    ${H.map(bloc).join('<div class="sep"></div>')}${perdus.map(n => `${H.length ? '<div class="sep"></div>' : ''}<div class="el">${blason(n, '', 1)}<div class="t"><b>${esc(nat(n).nom)}</b><span>Ancien mandat, résultats non gardés</span></div></div>`).join('')}</div>`;
+}
 /* v174 : Mon profil et Carrière fusionnés : deux onglets (vues « profil » et « carriere », qui restent deux entrées de l'historique) */
 function vueProfil(onglet){
   onglet = onglet === 'carriere' || U.vue === 'carriere' ? 'carriere' : 'profil';
@@ -771,12 +791,14 @@ function vueProfil(onglet){
   const titres = M_.histo.filter(h => h.manager && h.manager.pos === 1).length;
   const nOff = Z.nbOffresCarriere();
   const onglets = `<div class="onglets" role="tablist">${[['profil', 'Profil'], ['carriere', `Carrière${nOff ? ` <span class="badge neuf">${nOff}</span>` : ''}`]].map(([k, n]) => `<button role="tab" class="${onglet === k ? 'on' : ''}" data-act="vue" data-v="${k}" aria-selected="${onglet === k}">${n}</button>`).join('')}</div>`;
+  const selection = onglet === 'carriere' ? palmaresSelection() : '';
   const bilan = `<div class="carte"><h2>Bilan</h2>
       <div class="stat" style="grid-template-columns:1fr auto"><span style="text-align:left;font-weight:400">Saisons terminées</span><b>${mg.saisons.length}</b>
       <span style="text-align:left;font-weight:400">Titres de champion</span><b>${titres}</b>
-      <span style="text-align:left;font-weight:400">Clubs entraînés</span><b>${new Set((mg.postes || []).map(x => x.club)).size}</b></div>
+      ${selection ? `<span style="text-align:left;font-weight:400;font-size:inherit;color:inherit">Titres en sélection</span><b>${titresSel(mg)}</b>` : ''}
+      <span style="text-align:left;font-weight:400;font-size:inherit;color:inherit">Clubs entraînés</span><b>${new Set((mg.postes || []).map(x => x.club)).size}</b></div>
       ${window.QMR && mg.prix && mg.prix.length ? `<h4 class="sous-t">Prix</h4>${window.QMR.palmaresHTML(mg.prix, esc)}` : ''}
-</div>`;
+</div>${selection}`;
   VUE.innerHTML = `<div class="tete-mg">${`<span class="avp g">${avatarMgr('g')}</span>`}<div style="min-width:0"><h1 class="grand">${esc(mg.nom)}</h1><p class="sous">${flag(p.nat)} ${p.age} ans · ${c ? esc(c.nom) : 'sans club'} · réputation ${Math.round(mg.rep)}</p>
     <button class="btn sec" data-act="editerProfil" style="margin-top:6px">Modifier le profil</button></div></div>
 ${onglets}
@@ -965,7 +987,7 @@ function tableJoueurs(L, ctx){
       return `${grp && grp !== grpAv ? `<div class="tj-grp" role="row">${grp}</div>` : ''}<button class="tj-l ${j.bless || j.inter || j.susp ? 'indispo' : ''}" role="row" data-act="joueur" data-j="${j.id}">
         <span style="width:40px" class="tj-p">${posteB(j.poste)}${st ? `<i class="st ${st[1]}" title="${st[2]}">${st[0]}</i>` : ''}</span>
         <span style="width:20px" class="tj-c tj-abs">${j.bless ? `<i class="abs-b" title="Blessé : ${esc(j.bless.nom)}, ${j.bless.jours} j" aria-label="Blessé ${j.bless.jours} jours">✚</i>` : j.susp ? `<i class="crt r" title="Suspendu : ${esc(j.susp.r)}, ${j.susp.n} match${j.susp.n > 1 ? 's' : ''}" aria-label="Suspendu">${j.susp.n}</i>` : j.inter ? '<i class="abs-i" title="En sélection" aria-label="En sélection">✈︎</i>' : ''}</span>
-        <span class="tj-n">${flag(j.nat)}<b>${j.num != null && ctx.K ? `<span class="num">${j.num}</span>` : ''}${esc(j.p[0])}. ${esc(j.n)}</b>${j.pret ? '<i class="tag">prêt</i>' : ''}${U_ && U_.aVendre.includes(j.id) ? '<i class="tag">vente</i>' : ''}${!ctx.K && U_ && U_.suivi.includes(j.id) ? '<i class="tag or">suivi</i>' : ''}</span>
+        <span class="tj-n">${flag(j.nat)}<b>${j.num != null && ctx.K ? `<span class="num">${j.num}</span>` : ''}${esc(j.p[0])}. ${esc(j.n)}</b>${j.pret ? '<i class="tag">prêt</i>' : ''}${U_ && C.accordDe(M(), j.id) ? '<i class="tag">vendu</i>' : U_ && U_.aVendre.includes(j.id) ? '<i class="tag">vente</i>' : ''}${!ctx.K && U_ && U_.suivi.includes(j.id) ? '<i class="tag or">suivi</i>' : ''}</span>
         <span style="width:34px" class="tj-c">${j.age}</span>
         ${CC.map(([k, , w]) => `<span class="tj-c" style="width:${w}px">${v[k][1]}</span>`).join('')}</button>`; }).join('') || '<p class="mut" style="padding:10px">Personne ici.</p>'}</div>`;
 }

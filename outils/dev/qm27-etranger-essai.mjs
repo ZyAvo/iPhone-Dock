@@ -1,4 +1,4 @@
-// mon-ecran-version: 93a4ac72
+// mon-ecran-version: 36c0828c
 // QM27 (v203) : contrôle du recrutement à l'étranger. Usage : node outils/dev/qm27-etranger-essai.mjs [saisons] [sauvegarde.json]   (environ 1 min par saison)
 // 1. effectifs lointains déterministes et stables d'une saison à l'autre ; 2. cellule (embauche, continent, connaissance, missions, rapports, frais) ;
 // 3. vivier (80 au plus, hors de la sauvegarde, recréé à l'identique) ; 4. offres par hibou, prix et envie selon les continents, signature, acclimatation ;
@@ -10,7 +10,8 @@ const FICHIERS = readFileSync('outils/dev/qm27-essai.mjs', 'utf8').match(/for \(
 for (const f of FICHIERS) vm.runInContext(readFileSync(f, 'utf8'), ctx, {filename:f});
 const {QM, QMD:D, QMW:W, QMRE:X, QMC, QMH} = ctx; let ko = 0;
 const ok = (c, t) => { if (!c) ko++; console.log(`${c ? 'OK ' : '!! '}${t}`); };
-const sem = M => { if (QM.deuxTemps(M)) { QM.miSemaine(M); } QM.terminerSemaine(M, null); };
+const sem = M => { const c = M.clubs[M.manager.club]; if (c) c.compo = QM.compoAuto(M, c.id);   // v213 : la composition du manager est respectée, l'essai la refait donc chaque semaine
+  if (QM.deuxTemps(M)) { QM.miSemaine(M); } QM.terminerSemaine(M, null); };
 const jusqua = (M, f, max = 80) => { let n = 0; while (!f(M) && n++ < max) sem(M); return n <= max; };
 const SAISONS = +(process.argv[2] || 2);
 

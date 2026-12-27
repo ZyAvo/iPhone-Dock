@@ -1,4 +1,4 @@
-// mon-ecran-version: 5488e572
+// mon-ecran-version: eb41e9da
 /* QM27 (v90, lot 7) — vestiaire et mercato, sans affichage. Expose window.QMH et complète window.QMC. Chargé après qm27-domaine.js.
    Vestiaire : ambiance, leaders, clans, mentorat, causeries, presse (La Gazette du sorcier).
    Mercato : attributs connus selon le travail du recruteur, offres par hibou (réponse la semaine suivante, contre-offres, clubs qui doublent),
@@ -459,7 +459,7 @@ Object.assign(QMC, {
   },
   migrer(M){ const v = M.v || 1; base.migrer(M); H()(M); if (M.manager && v < 6) Q().message(M, 'Nouveautés de QM27 : vestiaire et mercato', 'Club › Vestiaire : ambiance, leaders, clans et mentorat. Causeries avant le match et aux temps morts, conférence de presse après (La Gazette du sorcier). Mercato : les attributs des autres joueurs sont des fourchettes tant que ton recruteur ne les a pas vus jouer ; les offres partent par hibou et la réponse arrive la semaine suivante ; clauses (libératoire, revente, prime au vif d\'or) et prêts. En option dans les Réglages : paris et pots-de-vin.', 'club'); M.v = Q().VERSION; },
   accepterOffre(M, oid){ const o = M.offres.find(x => x.id === oid), j = o && M.joueurs[o.j], U = monClub(M); if (j && j.pret) return {ok:false, msg:'Ce joueur est en prêt.'};
-    const rv = j && j.revente ? {...j.revente} : null; const res = base.accepterOffre(M, oid); if (res.ok && rv && j){ j.revente = rv; payerRevente(M, j, o.montant, U); } return res; },
+    const rv = j && j.revente ? {...j.revente} : null; const res = base.accepterOffre(M, oid); if (res.ok && !res.accord && rv && j){ j.revente = rv; payerRevente(M, j, o.montant, U); } return res; },
   proposerTransfert(M, jid, montant, sal, ans){ return envoyerHibou(M, {j:jid, type:'achat', montant, sal, ans, pct:0, clause:0, primeVif:false}); },
 });
 if (QMC.NOMS_REC){ QMC.NOMS_REC.prets = 'Prêts (part des salaires)'; QMC.NOMS_REC.paris = 'Paris'; }

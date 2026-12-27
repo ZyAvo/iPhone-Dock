@@ -1,4 +1,4 @@
-// mon-ecran-version: 821c1900
+// mon-ecran-version: 6f8bab47
 /* QM27 (v161, v164) — la fiche joueur en page entière : onglets, tuiles, attributs, moral, carrière, flèches et glisser.
    Chargé après qm27-ui.js, dont il reçoit la boîte à outils (window.QMU) ; ses fonctions sont publiées dans window.QMF (v164 : découpage de qm27-ui.js). */
 (() => {
@@ -141,7 +141,7 @@ function actionsFJ(j){
   if (j.acad) return (U_.academie || []).includes(j.id) ? [['promouvoir', 'Promouvoir en équipe première'], ['libererJeune', 'Libérer', 'rouge']] : [];
   if (j.pret) return j.club === moi && j.pret.vers === moi && j.pret.option ? [['leverOption', `Lever l'option d'achat · ${eur(j.pret.option)}`]] : [];
   if (j.club !== moi) return [['offre', j.club ? 'Faire une offre' : 'Proposer un contrat'], ['suivre', U_.suivi.includes(j.id) ? 'Ne plus superviser' : 'Superviser'], ...(j.viv ? [['xRetirer', 'Retirer du vivier', 'rouge']] : [])];
-  return [['prolonger', 'Prolonger'], ['vendre', U_.aVendre.includes(j.id) ? 'Retirer de la vente' : 'Mettre en vente'],
+  return [['prolonger', 'Prolonger'], C.accordDe(QU.M, j.id) ? null : ['vendre', U_.aVendre.includes(j.id) ? 'Retirer de la vente' : 'Mettre en vente'],
     C.mercatoOuvert(window.QM.semaine(QU.M)) ? ['preter', 'Prêter'] : null, ['focusJ', 'Choisir ses focus'],
     B.a(U_, 'apothicaire') ? ['potion', 'Potion de forme (+2)'] : null, ['liberer', `Résilier (${eur(C.coutLiberation(QU.M, j))})`, 'rouge']].filter(Boolean);
 }

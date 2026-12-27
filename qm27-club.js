@@ -1,4 +1,4 @@
-// mon-ecran-version: bc40f303
+// mon-ecran-version: 301b9e8b
 /* QM27 (v84, lot 2 ; v85 : installations) — gestion du club, sans affichage : window.QMC.
    Staff, contrats et salaires, valeur des joueurs, finances de la semaine, entraînement et progression, cohésion, balais,
    mercato (offres du joueur, agents libres, ventes, transferts entre clubs de l'ordinateur), prolongations, blessures (médecin).
@@ -280,7 +280,7 @@ function transfert(M, jid, versId, montant, sal, ans){
   j.contrat = {fin:M.saison + ans, sal}; j.arrivee = M.saison * 100 + M.semaine; if (montant) compter(vers, 'dep', 'achats', montant);
   vers.cohesion = Math.max(30, vers.cohesion - 4);
   if (estJoueur(M, versId) && root.QMG && root.QMG.noterAchat) root.QMG.noterAchat(M, j, montant);   // v97 : enveloppe des transferts, philosophie « vedette »
-  M.offres = M.offres.filter(o => o.j !== jid);
+  M.offres = M.offres.filter(o => o.j !== jid); if (M.accords) M.accords = M.accords.filter(a => a.j !== jid);
   if (de) reparerCompo(M, de);
   reparerCompo(M, vers);
   if (de && !estJoueur(M, de.id) && de.effectif.length < 15) completerEffectif(M, de, Q().hasard(Q().melange(M.graine, 'refill', jid, M.semaine)));
@@ -401,6 +401,38 @@ function offresIA(M, S, r){
     Q().message(M, `${c.nom} passe à l'action pour ${nomJ(j)}`, `${c.nom} propose ${euros(montant)}, et ${nomJ(j)} n'attend que ça. Réponds dans le mercato (onglet Club) avant deux semaines.`, 'mercato'); }
 }
 
+/* ---------- v213 : ventes hors mercato ---------- */
+/* Un joueur mis en vente reçoit des offres toute l'année. Acceptée mercato fermé, une offre devient un accord (M.accords : {id, j, club, montant}) :
+   le joueur reste et joue, puis part, et l'argent arrive, au premier jour du mercato suivant (ouvrirMercato, appelé dès que ce jour devient le jour en cours). */
+const accords = M => M.accords || (M.accords = []);
+const accordDe = (M, jid) => (M.accords || []).find(a => a.j === jid) || null;
+const quandMercato = M => { const f = prochaineFenetre(M); return f && f.type !== 'prepa' ? 'en janvier' : 'cet été'; };
+/* pas d'accord pour un joueur dont le contrat finit avant le mercato suivant : il partira libre */
+const vendableHors = (M, j) => !!prochaineFenetre(M) || (j.contrat && j.contrat.fin > M.saison);
+function offresHors(M, S){
+  const U = club(M, M.manager.club); if (!U.aVendre.length) return;
+  const r = Q().hasard(Q().melange(M.graine, 'horsMercato', M.saison, M.semaine)), pris = new Set([...M.offres.map(o => o.j), ...accords(M).map(a => a.j)]);
+  for (const id of U.aVendre){
+    const j = M.joueurs[id]; if (!j || pris.has(id) || j.pret || r() >= ECO.offreHors || !vendableHors(M, j)) continue;
+    const montant = arrondi(valeur(M, j) * (0.75 + r() * 0.3), 5000), sal = salaireDemande(j, U), engage = c => accords(M).reduce((t, a) => t + (a.club === c.id ? a.montant : 0), 0);
+    const L = Object.values(M.clubs).filter(c => c.id !== U.id && (c.budget - engage(c)) * 0.7 >= montant && masse(M, c) + sal <= c.masseMax * 1.1 && Math.abs(c.rep - U.rep) <= 30);
+    if (!L.length) continue; const c = r.choix(L);
+    M.offres.push({id:'o' + (M.prochainId++), j:id, club:c.id, montant, expire:M.semaine + 3});
+    Q().message(M, `Offre pour ${nomJ(j)}`, `${c.nom} propose ${euros(montant)}. Le mercato est fermé : si tu acceptes, ${nomJ(j)} reste avec toi et part ${quandMercato(M)}, au premier jour du mercato. Réponds dans le mercato (onglet Offres) avant trois semaines.`, 'mercato');
+  }
+}
+function ouvrirMercato(M){
+  if (!M.accords || !M.accords.length || !aClub(M) || !mercatoOuvert(Q().semaine(M))) return;
+  const L = M.accords; M.accords = [];
+  for (const a of L){
+    const j = M.joueurs[a.j], c = club(M, a.club), annule = raison => Q().message(M, `Vente annulée : ${j ? nomJ(j) : a.nom}`, raison, 'mercato');
+    if (!j || j.club !== M.manager.club || !M.clubs[a.club]){ annule(j ? 'Ce joueur n\'est plus dans ton effectif.' : 'Ce joueur a pris sa retraite.'); continue; }
+    M.offres = M.offres.filter(o => o.j !== a.j); M.offres.push({id:a.id, j:a.j, club:a.club, montant:a.montant, expire:M.semaine + 1});
+    const res = root.QMC.accepterOffre(M, a.id);   // même chemin qu'une vente ordinaire (pourcentage à la revente compris)
+    if (!res.ok){ M.offres = M.offres.filter(o => o.id !== a.id); annule(`Accord avec ${c.nom} pour ${euros(a.montant)} : ${res.msg}`); }
+  }
+}
+
 /* ---------- Actions du joueur ---------- */
 const refus = (msg, contre) => ({ok:false, msg, contre});
 function verifierPlace(M, U, sal, montant){
@@ -441,8 +473,14 @@ function accepterOffre(M, oid){
   const o = M.offres.find(x => x.id === oid), U = club(M, M.manager.club);
   if (!o) return refus('Offre expirée.');
   const j = M.joueurs[o.j], c = club(M, o.club);
-  if (U.effectif.length <= ECO.effectifMin) return refus(`Il faut garder au moins ${ECO.effectifMin} joueurs.`);
+  if (U.effectif.length - accords(M).length <= ECO.effectifMin) return refus(`Il faut garder au moins ${ECO.effectifMin} joueurs.`);
   if (c.budget < o.montant) { M.offres = M.offres.filter(x => x.id !== oid); return refus(`${c.nom} n'a plus les moyens : offre retirée.`); }
+  if (!mercatoOuvert(Q().semaine(M))){   // v213 : accord maintenant, départ au premier jour du mercato
+    if (!vendableHors(M, j)) return refus(`${nomJ(j)} est en fin de contrat : prolonge son contrat, sinon il partira libre avant le mercato.`);
+    M.offres = M.offres.filter(x => x.j !== o.j); accords(M).push({id:o.id, j:o.j, club:o.club, montant:o.montant, nom:nomJ(j)});
+    Q().message(M, `Accord : ${nomJ(j)} ira à ${c.nom}`, `Vente conclue pour ${euros(o.montant)}. ${nomJ(j)} reste dans ton effectif et part ${quandMercato(M)}, au premier jour du mercato ; l'argent arrive à ce moment-là.`, 'mercato');
+    return {ok:true, accord:true, msg:`Accord conclu : ${nomJ(j)} part ${quandMercato(M)}`};
+  }
   transfert(M, o.j, o.club, o.montant, salaireDemande(j, c), 2 + (j.age < 27 ? 1 : 0));
   Q().message(M, `${nomJ(j)} part à ${c.nom}`, `Vendu ${euros(o.montant)}.`, 'mercato');
   return {ok:true, msg:`${nomJ(j)} vendu ${euros(o.montant)}`};
@@ -458,6 +496,7 @@ const coutLiberation = (M, j) => arrondi(j.contrat.sal * semainesRestantes(M, j)
 function liberer(M, jid){
   const j = M.joueurs[jid], U = club(M, M.manager.club);
   if (!j || j.club !== U.id) return refus('Joueur introuvable.');
+  if (accordDe(M, jid)) return refus(`${nomJ(j)} est déjà vendu : il part ${quandMercato(M)}.`);
   if (U.effectif.length <= ECO.effectifMin) return refus(`Il faut garder au moins ${ECO.effectifMin} joueurs.`);
   const cout = coutLiberation(M, j);
   compter(U, 'dep', 'indemnites', cout); libererJoueur(M, j);
@@ -503,6 +542,7 @@ function semaine(M, S){
   finances(M, S);
   balaisIA(M);
   if (mercatoOuvert(S)){ mercatoIA(M, S, r, Q().deuxTemps && aClub(M) ? 0.5 : 1); if (aClub(M)) offresIA(M, S, r); }   // v166 : l'autre moitié des transferts se fait mercredi (miSemaine)
+  else if (aClub(M)) offresHors(M, S);   // v213
   M.offres = M.offres.filter(o => o.expire > M.semaine);
   if (aClub(M)){
     const U = club(M, M.manager.club);
@@ -606,6 +646,6 @@ function potentielEstime(M, j){
 }
 
 root.QMC = {nouveauClub, usure:user, noterCarriere, niv, multInst, entretienInst, coutNiveau, facteurTaille, compter, finVide, creerStaff, numLibre, transfert, libererJoueur, reparerCompo, progression, completerClub, besoin, initMonde, migrer, semaine, avantSaison, apresSaison, nouveauJoueur, dureeBlessure, salaireDemande, valeur, masse, masseMax, prixRef, remplissage, euros,
-            mercatoOuvert, prochaineFenetre, miSemaine, resoudreEncheres, enchereSur, SURENCHERE, proposerTransfert, accepterOffre, refuserOffre, mettreEnVente, suivre, liberer, coutLiberation, prolonger, embaucher,
+            mercatoOuvert, prochaineFenetre, ouvrirMercato, accordDe, quandMercato, miSemaine, resoudreEncheres, enchereSur, SURENCHERE, proposerTransfert, accepterOffre, refuserOffre, mettreEnVente, suivre, liberer, coutLiberation, prolonger, embaucher,
             UNITES_GALLION, acheterBalais, reglerPrix, potentielEstime, prixClub, exigenceJoueur, NOMS_REC, NOMS_DEP, ENT_DEFAUT, revenusSaison};
 })(typeof window !== 'undefined' ? window : globalThis);

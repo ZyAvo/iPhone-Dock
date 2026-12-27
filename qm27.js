@@ -1,4 +1,4 @@
-// mon-ecran-version: 34a1cda6
+// mon-ecran-version: 3f0e5b81
 /* QM27 (v83, lot 2 : v84, lot 3 : v85) — moteur du jeu, sans affichage : window.QM.
    Monde (ligues, clubs, joueurs), calendrier de la saison, simulation des matchs pas à pas (15 s de jeu par pas),
    classements, fin de saison, sauvegarde. Le même code tourne dans la page et dans outils/dev/qm27-essai.mjs.
@@ -814,9 +814,8 @@ function equipesPour(M, m){
   if (root.QMH) E.forEach(e => Object.assign(e, root.QMH.bonusMatch(M, M.clubs[e.id])));   // v90 : ambiance du vestiaire
   return E;
 }
-/* le match du joueur, prêt à être joué en direct */
-function preparerMatch(M, m){
-  const camp = campPour(M, m);
+/* v213 : les deux équipes du match du manager : sa composition (absents remplacés) ou sa convocation, l'adversaire au mieux */
+function equipesDuJoueur(M, m, camp){
   let faits = [], e0, e1;
   if (m.ligue !== 'sixn'){
     for (const id of [m.dom, m.ext]) if (id !== camp){ M.clubs[id].compo = compoAuto(M, id); }
@@ -827,6 +826,11 @@ function preparerMatch(M, m){
     faits = moi.changements || [];
     [e0, e1] = m.dom === camp ? [moi, autre] : [autre, moi];
   }
+  return {e0, e1, faits};
+}
+/* le match du joueur, prêt à être joué en direct */
+function preparerMatch(M, m){
+  const camp = campPour(M, m), {e0, e1, faits} = equipesDuJoueur(M, m, camp);
   const X = creerMatch(M, e0, e1, grainePour(M, m), {date:semaine(M).date, domicile:!m.neutre, enjeu:enjeuDe(M, m), pol:[m.dom === camp ? 'humain' : null, m.ext === camp ? 'humain' : null]});   // v200 : moments
   X.idMatch = m.id; X.joueur = m.dom === camp ? 0 : 1; X.changements = faits; X.sixn = m.ligue === 'sixn';
   if (!X.sixn && root.QMG && root.QMG.attendue) X.attendue = root.QMG.attendue(M, M.clubs[X.e[1 - X.joueur].id]);   // v152 : ce que l'adjoint attendait d'eux
@@ -841,8 +845,10 @@ function enjeuDe(M, m){
   return rg(m.dom) >= 0 && rg(m.dom) < 4 && rg(m.ext) >= 0 && rg(m.ext) < 4;
 }
 function simulerMatch(M, m){
-  if (m.ligue !== 'sixn') for (const id of [m.dom, m.ext]) M.clubs[id].compo = compoAuto(M, id);
-  const [e0, e1] = equipesPour(M, m), camp = campPour(M, m), pol = camp && (m.dom === camp || m.ext === camp) ? [m.dom === camp ? 'adjoint' : null, m.ext === camp ? 'adjoint' : null] : null;   // v210 : « Jouer direct » : l'adjoint mène le match du manager
+  const camp = campPour(M, m), mien = !!camp && (m.dom === camp || m.ext === camp); let e0, e1;
+  if (mien) ({e0, e1} = equipesDuJoueur(M, m, camp));   // v213 : « Jouer direct » garde la composition du manager (avant : remplacée, et perdue, par la compo automatique)
+  else { if (m.ligue !== 'sixn') for (const id of [m.dom, m.ext]) M.clubs[id].compo = compoAuto(M, id); [e0, e1] = equipesPour(M, m); }
+  const pol = mien ? [m.dom === camp ? 'adjoint' : null, m.ext === camp ? 'adjoint' : null] : null;   // v210 : « Jouer direct » : l'adjoint mène le match du manager
   return jusquAuBout(creerMatch(M, e0, e1, grainePour(M, m), {date:semaine(M).date, texte:false, domicile:!m.neutre, enjeu:enjeuDe(M, m), pol}));
 }
 /* v102 : statistiques de la saison (championnat seulement). Joueur : ajoutées à j.saison ; équipes : M.statsC[club], remis à zéro
@@ -997,6 +1003,7 @@ function terminerSemaine(M, X){
   M.semaine++;
   const N = semaine(M);
   if (N && N.type === 'bilan') finDeSaison(M);
+  if (C() && C().ouvrirMercato) C().ouvrirMercato(M);   // v213 : premier jour du mercato de janvier, les ventes déjà conclues se font
   convoquer(M);
   if (M.manager && N && N.tour && clubJoueur(M)){ const J = convoques(M, clubJoueur(M)).map(id => M.joueurs[id]), L = J.map(nomJ);
     if (L.length) message(M, `${D.TOURNOI.court} : ${L.length} ${L.length > 1 ? 'internationaux absents' : 'international absent'}`, `Tour ${N.tour} du ${D.TOURNOI.nom} : ${L.length > 1 ? 'ils jouent avec leur sélection et manqueront' : 'il joue avec sa sélection et manquera'} le match du club.\n\n${J.map(j => `- [[${j.inter || j.nat}]] ${nomJ(j)}`).join('\n')}`, 'sixn'); }   // v174 : en liste
@@ -1093,6 +1100,7 @@ function saisonSuivante(M){
   if (M.annonceBascule){ message(M, ...M.annonceBascule, 'club'); delete M.annonceBascule; }   // v106
   if (clubJoueur(M)){ M.manager.objectif = objectif(M, M.manager.club); M.manager.bilan = {g:0, n:0, p:0};
     message(M, `Saison ${M.saison}-${String(M.saison + 1).slice(2)}`, `Nouvel objectif du président : ${M.manager.objectif.txt.toLowerCase()}.`, 'pres'); }
+  if (C() && C().ouvrirMercato) C().ouvrirMercato(M);   // v213 : premier jour du mercato d'été
 }
 /* v106 : partie à 3 championnats (B&I, France, Italie) → 4 championnats de 16 (britannique, latin, scandinave, d'Europe centrale).
    Les 20 clubs de D.RESERVE sortent du jeu (sauf le club du joueur, remplacé par le club gardé le plus faible de sa nation) ;
