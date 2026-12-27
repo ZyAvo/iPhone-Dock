@@ -1,4 +1,4 @@
-// mon-ecran-version: 82a3b71f
+// mon-ecran-version: 55f0d999
 /* QM27 (v96) — analyse tactique, sans affichage. Expose window.QMT. Chargé après qm27.js (et les modules du club).
    - EFFETS : ce que change chaque consigne (lu dans le moteur, qm27.js › pas, vifDor), en tendances de −2 à +2.
    - adequation : un joueur est-il fait pour sa place, son rôle et les consignes demandées ? (vert / orange / rouge, avec les raisons)
@@ -103,19 +103,23 @@ const ecart = (j, poste, L) => moy(L.map(k => at(j, k))) - moy(BASE[poste].map(k
 function adequation(j, poste, role, T){
   if (!j || !poste) return null;
   const raisons = [], plus = [];
-  const roles = ROLE_ATTR[poste] || {}, r = roles[role] ? ecart(j, poste, roles[role]) : 0;
+  const roles = ROLE_ATTR[poste] || {}, r0 = roles[role] ? ecart(j, poste, roles[role]) : 0;
+  /* v215 : un rôle travaillé (matchs, focus) finit par convenir : l'écart remonte vers EQ.roleAd.cible */
+  const ad = roles[role] && j.poste === poste && Q().adaptation ? Q().adaptation(j, role) : 0, r = r0 + ad * Math.max(0, D.EQ.roleAd.cible - r0);
   const meilleur = Object.entries(roles).map(([k, L]) => [k, ecart(j, poste, L)]).sort((a, b) => b[1] - a[1])[0];
   const nomRole = k => ((D.ROLES[poste] || []).find(x => x[0] === k) || [, k])[1];
-  if (roles[role] && r < -1.2) raisons.push(`rôle ${nomRole(role).toLowerCase()} peu naturel${meilleur && meilleur[0] !== role ? ` (plutôt ${nomRole(meilleur[0]).toLowerCase()})` : ''}`);
-  else if (roles[role] && r >= 1) plus.push(`fait pour le rôle ${nomRole(role).toLowerCase()}`);
+  if (roles[role] && r < -1.2) raisons.push(`rôle ${nomRole(role).toLowerCase()} peu naturel${meilleur && meilleur[0] !== role ? ` (plutôt ${nomRole(meilleur[0]).toLowerCase()})` : ''}${ad ? `, il s'y adapte : ${Math.round(ad * 100)} %` : ''}`);
+  else if (roles[role] && ad >= 1 && r0 < 1) plus.push(`rôle ${nomRole(role).toLowerCase()} appris`);
+  else if (roles[role] && r0 >= 1) plus.push(`fait pour le rôle ${nomRole(role).toLowerCase()}`);
   const ec = [];
   if (T) for (const [k, M] of Object.entries(DEMANDE)){ const d = M[String(T[k])]; if (!d || !d[0].includes(poste)) continue;
     const e = ecart(j, poste, d[1]); ec.push(e); if (e < -1.5) raisons.push(d[2]); }
   let score = (roles[role] ? r : 0) * 0.55 + (ec.length ? moy(ec) : 0) * 0.45;
   const hors = j.poste !== poste; if (hors){ score -= 3; raisons.unshift(`joue hors de son poste (${D.POSTES[j.poste].nom.toLowerCase()})`); }
   const ch = j.charge || 0; if (T && ch >= 60 && (T.rythme === 3 || (poste === 'P' && T.sans === 'pressing'))){ score -= 0.8; raisons.push(`chargé (${Math.round(ch)}) : ce rythme va l'user`); }
-  const niveau = score >= 0.2 && !hors ? 'bon' : score >= -1.1 && !hors ? 'moyen' : 'faible';
-  return {niveau, score:Math.round(score * 10) / 10, raisons, plus, meilleurRole:meilleur ? meilleur[0] : role, roles:Object.fromEntries(Object.entries(roles).map(([k, L]) => [k, Math.round(ecart(j, poste, L) * 10) / 10]))};
+  /* v215 : rôle appris à 100 % : toujours vert ; une consigne qui lui va mal reste dans les raisons (« à surveiller ») */
+  const niveau = (score >= 0.2 || ad >= 1) && !hors ? 'bon' : score >= -1.1 && !hors ? 'moyen' : 'faible';
+  return {niveau, adapt:ad, score:Math.round(score * 10) / 10, raisons, plus, meilleurRole:meilleur ? meilleur[0] : role, roles:Object.fromEntries(Object.entries(roles).map(([k, L]) => [k, Math.round(ecart(j, poste, L) * 10) / 10]))};
 }
 /* adéquation de toute une composition : {id: résultat} */
 function adequationCompo(M, K, T){

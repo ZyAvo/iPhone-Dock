@@ -1,4 +1,4 @@
-// mon-ecran-version: 3f0e5b81
+// mon-ecran-version: a66b509e
 /* QM27 (v83, lot 2 : v84, lot 3 : v85) — moteur du jeu, sans affichage : window.QM.
    Monde (ligues, clubs, joueurs), calendrier de la saison, simulation des matchs pas à pas (15 s de jeu par pas),
    classements, fin de saison, sauvegarde. Le même code tourne dans la page et dans outils/dev/qm27-essai.mjs.
@@ -170,7 +170,12 @@ function typique(poste, k){ const T = TYPC[poste] || (TYPC[poste] = {}); if (T[k
 function refRole(poste, role){ const R = (D.ROLE_DEF[poste] || {})[role]; if (!R) return 12; let s = 0, n = 0; for (const k in R.at){ s += typique(poste, k) * R.at[k]; n += R.at[k]; } return s / n; }
 const valA = (j, k) => k.startsWith('g:') ? (j.g ? ga(j, k.slice(2)) : 6) : at(j, k);
 function scoreRole(j, poste, role){ const R = (D.ROLE_DEF[poste] || {})[role]; if (!j) return 0; if (!R) return note20(j, poste); let s = 0, n = 0; for (const k in R.at){ s += valA(j, k) * R.at[k]; n += R.at[k]; } return s / n; }
-function execRole(j, poste, role){ if (!j) return 1; if (j.poste !== poste) return 0.8; return borne(1 + (scoreRole(j, poste, role) - note20(j, poste)) * 0.05, 0.85, 1.1); }
+/* v215 : adaptation d'un joueur à un rôle (j.adR = {rôle: points}, club du manager seulement) : de 0 à 1 en EQ.roleAd.points points. Elle efface peu à peu le malus
+   d'un rôle peu naturel (jusqu'à −15 %), sans jamais donner de bonus : un joueur fait pour le rôle reste meilleur. */
+const adaptation = (j, role) => j && j.adR && j.adR[role] ? Math.min(1, j.adR[role] / EQ.roleAd.points) : 0;
+function apprendreRole(j, role, part){ if (!j || !role || !(part > 0)) return; const R = EQ.roleAd, T = j.adR || (j.adR = {});
+  T[role] = Math.min(R.points, Math.round(((T[role] || 0) + part * (j.age <= 21 ? R.jeune : j.age >= 29 ? R.vieux : 1)) * 100) / 100); }
+function execRole(j, poste, role){ if (!j) return 1; if (j.poste !== poste) return 0.8; const x = borne(1 + (scoreRole(j, poste, role) - note20(j, poste)) * 0.05, 0.85, 1.1); return x < 1 ? x + (1 - x) * adaptation(j, role) : x; }
 const qualiteRole = (j, poste, role) => borne(0.5 + (scoreRole(j, poste, role) - refRole(poste, role)) / 8, 0, 1.6) * execRole(j, poste, role);   // 0,5 pour un joueur typique du poste
 function badge(j, poste, role){ poste = poste || (j && j.poste); if (!j || j.poste !== poste) return null; if (execRole(j, poste, role) < 0.97) return null; const s = scoreRole(j, poste, role) - refRole(poste, role); return D.BADGES.find(b => s >= b[2]) || null; }   // écart à la valeur typique du rôle, pour un rôle qui lui va (au moins son niveau au poste, à 0,6 point près)
 function roleAuto(j, poste){ return (D.ROLES[poste] || []).map(x => [x[0], qualiteRole(j, poste, x[0])]).sort((a, b) => b[1] - a[1])[0][0]; }
@@ -895,6 +900,7 @@ function appliquerMatch(M, m, X){
     for (const id of joues){
       const j = M.joueurs[id]; if (!j || !X.perf[id] || !X.perf[id].m) continue;
       const n = notes[id];
+      if (duJoueur && club && (k ? m.ext : m.dom) === camp && roleValide(j.poste, (e.roles || {})[id])) apprendreRole(j, e.roles[id], Math.min(1, Math.max(0, (X.perf[id].out ?? X.t) - (X.perf[id].in ?? 0)) / Math.max(1, X.t) * 1.25));   // v215 : match entier compté dès 80 % du temps joué
       if (club && !enLigue && j.saison){ ajout(j.saison, 'em', 1); ajout(j.saison, 'eb', X.perf[id].b); if (n) j.saison.en = Math.round(((j.saison.en || 0) + n) * 10) / 10; }
       if (enLigue){ j.saison.m++; j.saison.b += X.perf[id].b; j.saison.v += X.perf[id].vif; j.saison.cog += X.perf[id].cog; j.saison.arr += X.perf[id].arr; if (n) j.saison.notes += n;
         statsJoueur(j.saison, X.perf[id], X, id, notes); }
@@ -1014,6 +1020,13 @@ function finirMatchDuJoueur(M, X){
   const L = matchsDuJoueur(M), m = L.find(x => x.id === X.idMatch), reste = L.some(x => x !== m && !x.res);
   if (m && reste){ appliquerMatch(M, m, X); if (m.ligue === 'sixn'){ if (C()) C().apresMatchSelection(M, m); } else apresMatchManager(M, m); return {semaineFinie:false, m}; }
   terminerSemaine(M, X); return {semaineFinie:true, m};
+}
+/* v214 : « Jouer direct » et « Avancer » : un seul match du manager à la fois. S'il en reste un autre cette semaine (Ligue des Anneaux le mercredi puis
+   championnat le samedi, ou sélection puis club), seul le premier est joué ; avant, toute la semaine passait, et le second match ne comptait ni pour
+   le bilan ni pour la confiance du président. */
+function avancer(M){
+  const L = matchsDuJoueur(M).filter(m => !m.res); if (L.length < 2){ terminerSemaine(M, null); return {semaineFinie:true}; }
+  const X = preparerMatch(M, L[0]); X.idMatch = L[0].id; return finirMatchDuJoueur(M, jusquAuBout(X));
 }
 function attente(M, clubId, adv){ const a = M.clubs[clubId].rep, b = adv.rep || 60; return borne(0.5 + (a - b) / 60, 0.15, 0.85); }
 function apresMatchManager(M, m){
@@ -1206,8 +1219,8 @@ function langueNoms(mode){ LANGUE_NOMS = ['local', 'en', 'fr'].includes(mode) ? 
 const ligueDe = (M, id) => M.ligues[id] || D.LIGUES_ANCIENNES[id] || (root.QMW && root.QMW.ligue && root.QMW.ligue(id)) || {id, nom:String(id), court:String(id), clubs:[]};
 root.QM = {detecterMoment, choisirMoment, bonChoix, modsDe, compoAuto, note20, arbitrePour, nommer, langueNoms, AGE_JEUNE, ligueDe, roundRobin, creerClub, basculer, chargeFacteur, plancherFatigue, matchsDuJoueur, convoquer, convoques, finirMatchDuJoueur, natJoueur, VERSION, clubJoueur, campJoueur, tactiqueIA, apresMatchManager, finDeSaison, hasard, melange, note, note20, noteBrute, POIDS_NOTE, POIDS_NOTE_G, partNote, meilleurPoste, at, ga, ATT, IDX, POIDS, rolesAuto, roleAuto, creerJoueur, borne, dispo, nouveauMonde, choisirClub, compoAuto, verifierCompo, titulaires, TACTIQUE_DEFAUT,
            semaine, matchDuJoueur, preparerMatch, simulerMatch, creerMatch, equipeClub, selection, pas, jusquAuBout, tempsMort, remplacer, resume, notesMatch,
-           terminerSemaine, miSemaine, deuxTemps, enMilieu, etape, saisonSuivante, classement, objectif, serialiser, charger, nomJ, message, attente,
+           terminerSemaine, avancer, miSemaine, deuxTemps, enMilieu, etape, saisonSuivante, classement, objectif, serialiser, charger, nomJ, message, attente,
            manies, aManie, maniesPour, sansDe, CONTRE, completerTactique,
-           rendement:(X, eq, id) => f(X, eq, id), scoreRole, execRole, qualiteRole, refRole, typique, badge, synergiesDe, antiSynergiesDe, leviers, optimiserRoles, enjeuDe, forces, maitriseDe, maitriseEquipe, equipesPour, grainePour, campPour, meteoPour, probas, lv, multFatigue, poidsTireurs, qualiteTir, nbRole, role:(X, eq, id) => role(X, eq, id),   // v96 : analyse tactique (qm27-tactique.js)
+           rendement:(X, eq, id) => f(X, eq, id), scoreRole, execRole, adaptation, apprendreRole, qualiteRole, refRole, typique, badge, synergiesDe, antiSynergiesDe, leviers, optimiserRoles, enjeuDe, forces, maitriseDe, maitriseEquipe, equipesPour, grainePour, campPour, meteoPour, probas, lv, multFatigue, poidsTireurs, qualiteTir, nbRole, role:(X, eq, id) => role(X, eq, id),   // v96 : analyse tactique (qm27-tactique.js)
            meteoPrevue:(M, m, S) => meteoPour(hasard(grainePour(M, m)), S.date)};   // v88 : boule de cristal
 })(typeof window !== 'undefined' ? window : globalThis);

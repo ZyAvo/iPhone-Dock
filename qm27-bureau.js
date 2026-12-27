@@ -1,4 +1,4 @@
-// mon-ecran-version: 0a4b2d65
+// mon-ecran-version: feadde3a
 /* QM27 (v91, lot 8) — le bureau du manager, sans affichage. Expose window.QMG et complète window.QMC. Chargé après qm27-vestiaire.js.
    Entraînement programmable : programme de la semaine en 5 séances (lundi-vendredi), intensité, ateliers par poste, modèles,
    préparation physique d'avant-saison ; l'adjoint planifie tout seul si on le laisse faire.
@@ -445,7 +445,7 @@ const focusDe = j => (j.focus || []).filter(Boolean);
 /* attributs travaillés par un focus : {a:[index], g:[index], poste} */
 function cibleFocus(j, F){
   if (F.t === 'cap'){ const C = CAPACITES.find(x => x[0] === F.k); return C ? {a:C[2].map(IDX), g:(C[3] || []).map(IDXG)} : null; }
-  if (F.t === 'role'){ const L = (ROLE_ATTRS[j.poste] || {})[F.k]; if (!L) return null; return {a:L.filter(x => typeof x === 'string').map(IDX), g:(L.find(x => Array.isArray(x)) || []).map(IDXG)}; }
+  if (F.t === 'role'){ const L = (ROLE_ATTRS[j.poste] || {})[F.k]; if (!L) return null; return {a:L.filter(x => typeof x === 'string').map(IDX), g:(L.find(x => Array.isArray(x)) || []).map(IDXG), role:F.k}; }
   if (F.t === 'poste'){ const w = Q().POIDS[F.k], PN = Q().partNote ? Q().partNote(F.k) : null;   // v160 : les attributs qui font la note au poste (5 % ou plus)
     if (PN) return {a:Q().ATT.map((k, i) => (PN[k] || 0) >= 0.05 ? i : -1).filter(i => i >= 0), g:F.k === 'G' ? D.GARDIEN.map((g, i) => (PN['g:' + g[0]] || 0) >= 0.05 ? i : -1).filter(i => i >= 0) : [], poste:F.k};
     return {a:w.map((x, i) => x === 3 ? i : -1).filter(i => i >= 0), g:F.k === 'G' ? D.GARDIEN.map((x, i) => i) : [], poste:F.k}; }
@@ -460,7 +460,7 @@ function focusActifs(M, c){
   for (const id of suivis(c)){ const j = M.joueurs[id]; if (!j) continue; const L = focusDe(j); if (!L.length) continue;
     const garde = L.length > 1 && places > 0 ? (places--, L.slice(0, 2)) : L.slice(0, 1);
     const cibles = garde.map(F => cibleFocus(j, F)).filter(Boolean);
-    if (cibles.length) out[id] = {a:new Set(cibles.flatMap(x => x.a)), g:new Set(cibles.flatMap(x => x.g)), poste:(cibles.find(x => x.poste) || {}).poste || null, n:garde.length}; }
+    if (cibles.length) out[id] = {a:new Set(cibles.flatMap(x => x.a)), g:new Set(cibles.flatMap(x => x.g)), poste:(cibles.find(x => x.poste) || {}).poste || null, roles:cibles.map(x => x.role).filter(Boolean), n:garde.length}; }
   return out;
 }
 function definirFocus(M, jid, rang, F){
@@ -486,6 +486,7 @@ function definirFocus(M, jid, rang, F){
 /* fin de semaine pour un joueur du club : fatigue des focus, apprentissage d'un nouveau poste */
 function apresFocus(M, c, j, A){
   if (!A) return 0;
+  if (!j.bless) for (const r of A.roles || []) Q().apprendreRole(j, r, 1);   // v215 : un focus sur un rôle aide aussi à s'y adapter
   if (A.poste && j.reconv && j.reconv.p === A.poste && !j.bless){
     j.reconv.sem++;
     if (j.reconv.sem >= SEM_POSTE){

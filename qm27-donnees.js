@@ -1,4 +1,4 @@
-// mon-ecran-version: b2d113bc
+// mon-ecran-version: e3d361a7
 /* QM27 (v83, lot 2 : v84, lot 3 : v85) — données du jeu : nations, clubs, banques de noms, balais, commentaires, équilibrage.
    Tout est inventé (clubs, joueurs, balais) ; seul le vocabulaire du sport est gardé. Pas d'affichage ici : window.QMD.
    Ajouter une nation : une entrée dans NATIONS (+ ses noms dans NOMS), ses clubs dans CLUBS avec une ligue de LIGUES. */
@@ -418,6 +418,7 @@ const EQ = {
      feu:{A:[[240,{cible:'J',but:0.06}],[480,{but:-0.02}]],B:[[300,{evite:'J',but:0.05}]]},
      sup:{A:[[240,{tir:1.3,but:0.05}],[480,{butC:0.03}]],B:[[600,{tir:1.1,but:0.02}]]},
      ecart:{A:[[600,{vit:0.6}]],B:[[600,{tir:1.3,butC:0.02,but:0.04}]]}}},
+  roleAd:{points:36, jeune:1.25, vieux:0.8, cible:1.2},   // v215 : adaptation à un rôle : 1 point par match joué dans ce rôle, 1 par semaine de focus ; plus vite jusqu'à 21 ans, moins vite dès 29 ; cible = écart du rôle une fois appris (pastille)
   syn:{matchs:10, max:3},   // v196 : rodage d'un duo en synergie (matchs ensemble, effet au bout)
   style:{k:1.3, contre:0.02, contreRepli:0.04, duel:0.042},
   lev:{constr:0.07, finit:0.045, garde:0.07, recup:0.07, rempart:0.045, bouclier:0.4, marteau:0.4, ange:0.75, vif:0.35, gene:0.3, contre:0.12, decr:[1, 0.6, 0.35, 0.2],
