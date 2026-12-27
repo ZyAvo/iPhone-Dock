@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-# mon-ecran-version: 135b88e8
+# mon-ecran-version: 9c7806cb
 """QM27 (v197) — visuels du 16/12/2026 : plats d'Europe, emblèmes des nations du monde, portraits d'Afrique et d'Asie, produits des Caves.
-- plats-193.png (4 × 3) → buvette/l_<club>.webp (112 px) ; v209 : plats-monde-1.png à -3.png (4 × 3, PLATS_MONDE) → idem ; emblemes-monde-1.png à -4.png (4 × 4) → emblemes/<CODE>.webp (128 px) ;
+- plats-193.png (4 × 3) → buvette/l_<club>.webp (112 px) ; v209 et v211 : plats-monde-1.png à -16.png (4 × 3, sauf la 7 en 3 × 4, PLATS_MONDE) → idem ; emblemes-monde-1.png à -4.png (4 × 4) → emblemes/<CODE>.webp (128 px) ;
 - visages-afrique-1..3.png et visages-asie-1..3.png (5 × 4) → visages/<n|a><groupe>-<i>.webp (160 px) : n = Afrique et Caraïbes, a = Asie de
   l'Est et du Sud-Est ; planche 1 : 10 f1 puis 10 f2 ; planche 2 : 10 h1 puis 10 h2 ; planche 3 : 10 h3, 5 hs, 5 fs ;
 - v198 : trophees-monde-1.png (4 × 3) et -2.png (4 × 2) → trophees/coupe-<clé>.webp (192 px) ;
@@ -16,11 +16,19 @@ from PIL import Image
 from scipy import ndimage as nd
 A = sys.argv[1]; O = sys.argv[2] if len(sys.argv) > 2 else 'images/qm27'
 
-def decouper(fichier, cols, rows, sorties, seuil=26, marge=0.04, pose=False, ajoure=(), poussiere=25):   # pose : objet posé en bas de son carré (socles des coupes alignés) ; ajoure : cases aux petits creux fins à rendre transparents (cordes, fougère), pas pour un sujet blanc
+def decouper(fichier, cols, rows, sorties, seuil=26, marge=0.04, pose=False, ajoure=(), poussiere=25, plats=False, anses=()):   # pose : objet posé en bas de son carré (socles des coupes alignés) ; ajoure : cases aux petits creux fins à rendre transparents (cordes, fougère), pas pour un sujet blanc
     a = np.asarray(Image.open(os.path.join(A, fichier)).convert('RGB')).astype(np.int16); H, W = a.shape[:2]
     ref = np.median(np.concatenate([a[0], a[-1], a[:, 0], a[:, -1]]), 0)
     dist = np.sqrt(((a - ref) ** 2).sum(-1)); fg = dist > seuil
+    # v211, plats=True : une volute de vapeur détachée va au plat qui est dessous, même si elle déborde dans la rangée du dessus ; aucun creux n'est percé
+    # (riz blanc, œuf, crème, proches de la couleur du fond), sauf les anses des cases `anses` (creux de plus de 400 px)
     lab, N = nd.label(fg); t = nd.sum(fg, lab, range(1, N + 1)); cent = nd.center_of_mass(fg, lab, range(1, N + 1)); cases = {}
+    if plats:
+        bo = nd.find_objects(lab); gros = [k for k in range(N) if t[k] > 12000]; assert len(gros) == cols * rows, f'{fichier} : {len(gros)} plats trouvés'
+        def ecart(k, g):   # distance de la volute k au cadre du plat g ; un plat situé au-dessus compte quatre fois plus
+            (cy, cx), (sy, sx) = cent[k], bo[g]; dx = max(sx.start - cx, cx - sx.stop, 0); return dx + max(sy.start - cy, 0) + 4 * max(cy - sy.stop, 0)
+        for k in range(N):
+            if k not in gros and t[k] >= poussiere: cent[k] = cent[min(gros, key=lambda g: ecart(k, g))]
     for k in range(N):
         if t[k] < poussiere: continue
         cy, cx = cent[k]; cases.setdefault((min(rows - 1, int(cy // (H / rows))), min(cols - 1, int(cx // (W / cols)))), []).append(k + 1)
@@ -29,7 +37,7 @@ def decouper(fichier, cols, rows, sorties, seuil=26, marge=0.04, pose=False, ajo
         m0 = np.isin(lab, cases.get(divmod(i, cols), [])); m = nd.binary_fill_holes(m0); tr, nt = nd.label(m & ~m0)
         for h in range(1, nt + 1):
             z = tr == h
-            if np.median(dist[z]) < (18 if i in ajoure else 9): m[z] = False
+            if (i in anses and z.sum() > 400 if plats else True) and np.median(dist[z]) < (18 if i in ajoure else 9): m[z] = False
         ys, xs = np.nonzero(m); assert len(ys), f'{fichier} : case {i} vide'
         y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
         al = np.where(m, 255.0, 0.0); bord = m & nd.binary_dilation(~m, iterations=2); al[bord] = np.clip((dist[bord] - 8) / 40, 0, 1) * 255
@@ -88,9 +96,23 @@ if la('plats-193.png'): decouper('plats-193.png', 4, 3, [(f'buvette/l_{k}.webp',
 # v209 : plats du monde (prompts n° 61 à 63), les 12 clubs les plus réputés de chaque continent hors d'Europe
 PLATS_MONDE = {'plats-monde-1.png':'mexico saopaulo newyork rio buenosaires toronto montreal guadalajara bogota medellin santiago seattle',
   'plats-monde-2.png':'cairo johannesburg casablanca lagos capetown alger carthage abidjan kinshasa marrakech alexandria accra',
-  'plats-monde-3.png':'tokyo melbourne sydney beijing seoul mumbai auckland kyoto dubai osaka delhi bangkok'}
+  'plats-monde-3.png':'tokyo melbourne sydney beijing seoul mumbai auckland kyoto dubai osaka delhi bangkok',
+  # v211 : les 156 autres (prompts n° 64 à 76), par réputation dans chaque continent ; la 16 réunit les 4 derniers de chacun
+  'plats-monde-4.png':'vancouver quito montevideo caracas neworleans cali guayaquil rosario quebec salem barranquilla habana',
+  'plats-monde-5.png':'sanjose cusco florianopolis panama valparaiso asuncion kingston oaxaca maracaibo lapaz mendoza guatemala',
+  'plats-monde-6.png':'santodomingo merida manaus sansalvador portofspain antigua nazca cartago copan meridave bariloche montegobay',
+  'plats-monde-7.png':'xela barquisimeto santiagocuba potosi ciudaddeleste santiagodom colon iquitos salto manta piriapolis limon',
+  'plats-monde-8.png':'dakar nairobi douala durban kumasi yaounde luanda addisabeba fes oran kano lubumbashi',
+  'plats-monde-9.png':'brazzaville benincity luxor bamako mombasa tanger libreville harare lusaka constantine sousse saintlouis',
+  'plats-monde-10.png':'zanzibar djerba enugu yamoussoukro pointenoire kairouan capecoast polokwane aswan arusha kisangani portgentil',
+  'plats-monde-11.png':'tombouctou kisumu victoriafalls thies foumban goma harar tamale limbe bahirdar malanje livingstone',
+  'plats-monde-12.png':'tehran jakarta riyadh singapore kolkata wellington kualalumpur xian doha busan manila isfahan',
+  'plats-monde-13.png':'christchurch hangzhou denpasar wuhan chennai jeddah adelaide fukuoka hanoi shiraz chiangmai yogyakarta',
+  'plats-monde-14.png':'penang surabaya hobart gyeongju cebu suva jeju malacca sharjah rotorua danang alrayyan',
+  'plats-monde-15.png':'papeete ulaanbaatar noumea portmoresby jurong yazd alula songkhla rasalkhaimah siquijor lautoka loei',
+  'plats-monde-16.png':'izalco castro sanfernando yoro man franceville djanet impfondo moorea dalanzadgad goroka bourail'}
 for f, L in PLATS_MONDE.items():
-    if la(f): decouper(f, 4, 3, [(f'buvette/l_{k}.webp', 112) for k in L.split()], marge=0.02)
+    if la(f): decouper(f, *((3, 4) if f == 'plats-monde-7.png' else (4, 3)), [(f'buvette/l_{k}.webp', 112) for k in L.split()], marge=0.02, plats=True, anses=[i for i, k in enumerate(L.split()) if k in ('harar', 'wellington', 'goroka')])   # v211 : la 7 est arrivée en 3 × 4
 EMB = {1:'USA CAN CUB DOM JAM TRI MEX GUA CRC HON SLV PAN COL VEN ECU PER', 2:'BOL BRA ARG CHI URU PAR MAR ALG TUN EGY NGA GHA SEN CIV MLI CMR',
        3:'COD GAB CGO ANG RSA KEN ETH TAN ZIM ZAM CHN JPN KOR MGL VIE THA', 4:'INA MAS PHI SGP IND IRN UAE KSA QAT AUS NZL FIJ PNG NCL TAH'}
 for n, L in EMB.items():
