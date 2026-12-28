@@ -28,7 +28,7 @@ Aucun secret dans le dépôt : codes, montants, clés restent sur l'appareil ou 
 ```
 (racine du dépôt)
 ├── index.html                 ← écran d'accueil
-├── actus.html, sport.html, ecarts.html, videos.html, tv.html, invest.html, cachee.html, etat.html, reglages.html
+├── actus.html, sport.html, ecarts.html, videos.html, tv.html, invest.html, robots.html, cachee.html, etat.html, reglages.html
 ├── ambreval.html (+ ambreval*.js), qm27.html (+ qm27*.js), dm27.html (+ dm27*.js)   ← les jeux
 ├── noyau.js, themes.js, tv.js, synchro.js, sw.js   ← noyau commun, thèmes, TV, synchronisation, mise en mémoire
 ├── configuration.xlsx         ← tes réglages (classeur)

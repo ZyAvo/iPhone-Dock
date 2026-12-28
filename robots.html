@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="mon-ecran-version" content="9b4ef90c">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Robots</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<style>
+:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0;font-size:14px}
+img{max-width:100%}
+[hidden]{display:none!important}
+</style>
+<script src="config/config.js"></script>
+<script src="noyau.js?v=a0832c9d"></script>
+<script src="themes.js?v=99d8b346"></script>
+<script>/* page désactivée dans Réglages › Pages et widgets : on s'arrête là (aucun chargement) */Noyau.accueil.garde('invest');</script>
+<link rel="preload" href="polices/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="commun.css?v=5b436a95">
+<style>
+/* Layout : en-tête collant en verre (retour, actualiser, titre) ; une carte par source de données
+   (résumé coloré en tête, détails dépliables) */
+:root{
+  --base:#e7ecef;
+  --blob-1:rgba(163,206,241,.95); --blob-2:rgba(96,150,186,.55); --blob-3:rgba(39,76,119,.35);
+  --ink:#10233a; --ink-soft:#56636f;
+  --glass:rgba(255,255,255,.22); --glass-tint:rgba(163,206,241,.10);
+  --rim-1:rgba(255,255,255,.95); --rim-2:rgba(255,255,255,.12); --rim-3:rgba(255,255,255,.6);
+  --spec:rgba(255,255,255,.55);
+  --shadow:0 14px 34px -16px rgba(39,76,119,.45);
+  --head:rgba(231,236,239,.72);
+  --card:rgba(255,255,255,.6); --line:rgba(39,76,119,.12);
+  --accent:#274c77; --on-accent:#e7ecef;
+  --t-brick:#274c77; --t-slate:#6096ba; --t-olive:#3d6b97; --t-plum:#1b3656;
+  --t-teal:#4c86b0; --t-ochre:#8b8c89; --t-char:#2f3e50; --t-rose:#7fb0d8;
+  --f-ui:"Geist", -apple-system, "SF Pro Text", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --base:#08121f;
+  --blob-1:rgba(39,76,119,.85); --blob-2:rgba(96,150,186,.45); --blob-3:rgba(163,206,241,.22);
+  --ink:#e7ecef; --ink-soft:#a7b6c4;
+  --glass:rgba(231,236,239,.07); --glass-tint:rgba(163,206,241,.06);
+  --rim-1:rgba(231,236,239,.55); --rim-2:rgba(231,236,239,.04); --rim-3:rgba(163,206,241,.35);
+  --spec:rgba(231,236,239,.16);
+  --shadow:0 14px 34px -14px rgba(0,0,0,.75);
+  --head:rgba(8,18,31,.66);
+  --card:rgba(231,236,239,.06); --line:rgba(231,236,239,.1); --accent:#a3cef1; --on-accent:#08121f;
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --base:#08121f;
+  --blob-1:rgba(39,76,119,.85); --blob-2:rgba(96,150,186,.45); --blob-3:rgba(163,206,241,.22);
+  --ink:#e7ecef; --ink-soft:#a7b6c4;
+  --glass:rgba(231,236,239,.07); --glass-tint:rgba(163,206,241,.06);
+  --rim-1:rgba(231,236,239,.55); --rim-2:rgba(231,236,239,.04); --rim-3:rgba(163,206,241,.35);
+  --spec:rgba(231,236,239,.16);
+  --shadow:0 14px 34px -14px rgba(0,0,0,.75);
+  --head:rgba(8,18,31,.66);
+  --card:rgba(231,236,239,.06); --line:rgba(231,236,239,.1); --accent:#a3cef1; --on-accent:#08121f;
+  color-scheme:dark;
+}
+
+*,*::before,*::after{box-sizing:border-box}
+body{
+  margin:0;font-family:var(--f-ui);color:var(--ink);
+  background-color:var(--base);
+  -webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased;
+  overflow-x:hidden;
+}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top, 0px);z-index:10;background:var(--head);
+  backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:12px}
+
+/* verre */
+.glass{position:relative;isolation:isolate;background:linear-gradient(160deg, var(--glass), var(--glass-tint));box-shadow:var(--shadow);
+  backdrop-filter:blur(30px) saturate(1.8) brightness(1.05);-webkit-backdrop-filter:blur(30px) saturate(1.8) brightness(1.05)}
+.glass::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;
+  background:radial-gradient(120% 70% at 15% 0%, var(--spec), transparent 55%)}
+.glass::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;
+  background:linear-gradient(145deg, var(--rim-1), var(--rim-2) 35%, var(--rim-2) 65%, var(--rim-3));
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+
+.wrap{max-width:560px;margin:0 auto;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px))}
+
+html.desk .wrap{max-width:860px}
+/* ---------- En-tête ---------- */
+header{position:sticky;top:env(safe-area-inset-top, 0px);z-index:5;background:var(--head);
+  backdrop-filter:blur(30px) saturate(1.6);-webkit-backdrop-filter:blur(30px) saturate(1.6);
+  border-bottom:1px solid var(--line)}
+header .wrap{padding-block:10px 12px;display:flex;flex-direction:column;gap:10px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.back{display:flex;align-items:center;gap:2px;color:var(--accent);font-weight:500;font-size:1rem;padding-block:6px}
+.back svg,.icon-btn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.icon-btn{color:var(--accent);width:38px;height:38px;display:grid;place-items:center;border-radius:50%}
+.icon-btn.spin svg{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.title-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+h1{font-weight:700;font-size:2.2rem;letter-spacing:-.035em;margin:0;line-height:1}
+.stamp{font-size:.74rem;color:var(--ink-soft);font-variant-numeric:tabular-nums;white-space:nowrap}
+
+.tabs{display:flex;gap:4px;padding:4px;border-radius:18px;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;scroll-snap-align:center;padding:8px 14px;border-radius:14px;font-size:.85rem;font-weight:500;color:var(--ink-soft);white-space:nowrap;
+  transition:background .2s ease,color .2s ease}
+.tab[aria-selected="true"]{background:var(--accent);color:var(--on-accent);font-weight:600}
+
+/* ---------- État ---------- */
+main .wrap{padding-block:14px 40px;display:flex;flex-direction:column;gap:12px}
+.sum{border-radius:24px;padding:16px 18px;display:flex;align-items:center;gap:14px}
+.sum b{font-size:1.1rem;letter-spacing:-.01em}
+.sum p{margin:2px 0 0;font-size:.82rem;color:var(--ink-soft)}
+.lamp{width:14px;height:14px;border-radius:50%;flex:none;background:var(--lc);box-shadow:0 0 0 4px color-mix(in oklab, var(--lc) 22%, transparent)}
+.ok{--lc:#1e8a4c}.warn{--lc:#e08a12}.err{--lc:#d63c3c}.none{--lc:#8b8c89}
+.part{border-radius:24px;overflow:hidden}
+.part > summary{list-style:none;display:flex;align-items:center;gap:12px;padding:14px 16px;cursor:pointer}
+.part > summary::-webkit-details-marker{display:none}
+.part > summary .t{flex:1;min-width:0}
+.part > summary b{display:block;font-size:1rem}
+.part > summary small{display:block;font-size:.8rem;color:var(--ink-soft);margin-top:2px}
+.part > summary .chev{width:18px;height:18px;fill:none;stroke:var(--ink-soft);stroke-width:2;transition:transform .2s ease}
+.part[open] > summary .chev{transform:rotate(90deg)}
+.body{padding:0 16px 14px;font-size:.84rem}
+.rows{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.rows th,.rows td{text-align:left;padding:6px 4px;border-top:1px solid var(--line);vertical-align:top}
+.rows th{font-size:.68rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft);font-weight:600;border-top:0}
+.rows td.n{text-align:right;white-space:nowrap}
+.tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.72rem;font-weight:600;background:color-mix(in oklab, var(--lc) 16%, transparent);color:color-mix(in oklab, var(--lc) 80%, var(--ink))}
+.note{color:var(--ink-soft);font-size:.8rem;margin:8px 0 0;line-height:1.45}
+.mono{font-family:ui-monospace, SFMono-Regular, Menlo, monospace;font-size:.72rem;overflow-wrap:anywhere;color:var(--ink-soft)}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+.btn{padding:10px 14px;border-radius:14px;font-weight:600;font-size:.86rem;background:var(--card);border:1px solid var(--line);color:var(--ink)}
+.btn.main{background:var(--accent);color:var(--on-accent);border-color:transparent}
+/* ---------- Toucher visible et fondu entre les pages ---------- */
+@view-transition{navigation:auto}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.22s}
+
+  background:radial-gradient(circle, color-mix(in oklab, var(--accent) 45%, transparent), color-mix(in oklab, var(--accent) 22%, transparent) 55%, rgba(255,255,255,.15) 72%);
+  box-shadow:0 0 0 2.5px rgba(255,255,255,.9), 0 0 0 4px color-mix(in oklab, var(--accent) 45%, transparent), 0 4px 16px rgba(0,0,0,.22);animation:tapdot .6s ease-out forwards}
+
+  padding:10px 16px;border-radius:999px;background:var(--accent, #274c77);color:var(--on-accent, #e7ecef);font:600 .85rem/1.2 var(--f-ui, system-ui);box-shadow:0 10px 26px -10px rgba(0,0,0,.5);
+  animation:majin .3s ease-out}
+
+
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+/* Thèmes de couleurs et fond dégradé : themes.js (v42) */
+
+/* ---------- Robots ---------- */
+:root{--up:#1e7a46;--down:#b4442c;--warn:#a35d00;--c1:#2a78d6;--c2:#d95926;--c3:#7b8794}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){--up:#5fd08e;--down:#ff8a70;--warn:#f0b04a;--c1:#3987e5;--c2:#d95926;--c3:#93a1af} }
+:root[data-theme="dark"]{--up:#5fd08e;--down:#ff8a70;--warn:#f0b04a;--c1:#3987e5;--c2:#d95926;--c3:#93a1af}
+.up{color:var(--up)}.down{color:var(--down)}.flat{color:var(--ink-soft)}
+.card{border-radius:24px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.card h2{margin:0;font-size:1rem;letter-spacing:-.01em}
+.card h2 small{font-weight:400;font-size:.78rem;color:var(--ink-soft);margin-left:6px;letter-spacing:0}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.duo .n{display:flex;align-items:center;gap:7px;font-size:.84rem;color:var(--ink-soft)}
+.pt{width:10px;height:10px;border-radius:50%;flex:none}
+.val{font-size:1.75rem;font-weight:600;letter-spacing:-.03em;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap}
+.duo small{display:block;font-size:.8rem;color:var(--ink-soft);margin-top:2px}
+.meneur{font-size:.94rem;line-height:1.45;margin:0;padding-top:12px;border-top:1px solid var(--line)}
+.meneur span{color:var(--ink-soft);display:block;font-size:.82rem;margin-top:2px}
+.jauge{height:8px;border-radius:99px;background:color-mix(in oklab, var(--ink) 12%, transparent);overflow:hidden}
+.jauge i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.8rem;color:var(--ink-soft)}
+.leg span{display:inline-flex;align-items:center;gap:6px}
+.leg i{width:14px;height:0;border-top:2.5px solid;border-radius:2px}
+.leg i.d{border-top-style:dashed}
+.g{position:relative;touch-action:pan-y}
+.g svg{display:block;width:100%;height:auto;overflow:visible}
+.g text{font:500 11px var(--f-ui);fill:var(--ink-soft);font-variant-numeric:tabular-nums}
+.bulle{position:absolute;top:0;pointer-events:none;background:var(--sheet-solid, var(--base));border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:.78rem;line-height:1.5;box-shadow:0 8px 22px -12px rgba(0,0,0,.5);white-space:nowrap;font-variant-numeric:tabular-nums}
+.bulle b{font-weight:600}
+.lig{display:flex;gap:12px;align-items:baseline;padding:10px 0;border-top:1px solid var(--line)}
+.lig:first-of-type{border-top:0}
+.lig .x{flex:1;min-width:0}
+.lig b{font-size:.94rem}
+.lig small{display:block;font-size:.8rem;color:var(--ink-soft);line-height:1.45;margin-top:1px;overflow-wrap:anywhere}
+.lig .d{text-align:right;flex:none;font-variant-numeric:tabular-nums;white-space:nowrap}
+.lig .d b{font-weight:600}
+.liste{display:flex;flex-direction:column}
+details.lig{display:block}
+details.lig>summary{list-style:none;display:flex;gap:12px;align-items:baseline;cursor:pointer;min-height:44px;align-items:center}
+details.lig{padding:4px 0}
+details.lig>summary::-webkit-details-marker{display:none}
+details.lig p{margin:2px 0 8px;font-size:.84rem;line-height:1.5;color:var(--ink-soft)}
+.et{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.72rem;font-weight:600;background:color-mix(in oklab, var(--ink) 9%, transparent);color:var(--ink);white-space:nowrap;margin-left:6px}
+.et.up{background:color-mix(in oklab, var(--up) 16%, transparent);color:var(--up)}
+.et.warn{background:color-mix(in oklab, var(--warn) 16%, transparent);color:var(--warn)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.stats b{display:block;font-size:1.2rem;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.stats span{font-size:.78rem;color:var(--ink-soft)}
+.al{border-radius:18px;padding:12px 14px;font-size:.88rem;line-height:1.45;display:flex;gap:10px;background:color-mix(in oklab, var(--warn) 14%, var(--base));color:var(--ink)}
+.al svg{flex:none;width:20px;height:20px;fill:none;stroke:var(--warn);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;margin-top:1px}
+.plus{align-self:flex-start;padding:10px 0;color:var(--accent);font-weight:600;font-size:.88rem;min-height:44px}
+.lier input{font:16px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;width:100%}
+.lier form{display:flex;flex-direction:column;gap:10px}
+.lier p,.pied{margin:0;font-size:.86rem;line-height:1.5;color:var(--ink-soft)}
+.pied{text-align:center;font-size:.76rem}
+.pied button{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
+.rf{width:100%;border-collapse:collapse;font-size:.84rem;font-variant-numeric:tabular-nums}
+.rf th{font-weight:500;font-size:.76rem;color:var(--ink-soft);text-align:right;padding:4px 0 6px 8px}
+.rf td{text-align:right;padding:8px 0 8px 8px;border-top:1px solid var(--line);white-space:nowrap}
+.rf th:first-child,.rf td:first-child{text-align:left;padding-left:0;white-space:normal}
+.tabs{align-self:stretch}.tab{flex:1 0 auto;text-align:center}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <a class="back" href="invest.html"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Invest.</a>
+      <button class="icon-btn glass" id="refreshBtn" type="button" aria-label="Actualiser"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+    </div>
+    <div class="title-row"><h1>Robots</h1><span class="stamp" id="stamp"></span></div>
+    <div class="tabs glass" role="tablist" aria-label="Sections" id="onglets">
+      <button class="tab" role="tab" type="button" data-tab="duel">Duel</button>
+      <button class="tab" role="tab" type="button" data-tab="ops">Opérations</button>
+      <button class="tab" role="tab" type="button" data-tab="dec">Décisions</button>
+      <button class="tab" role="tab" type="button" data-tab="ia">IA</button>
+    </div>
+  </div>
+</header>
+<main><div class="wrap" id="out" role="tabpanel"></div></main>
+
+<script>
+/* Robots de trading (v216) : suivi en lecture seule. Le serveur des robots (programme « suivi ») dépose un résumé sur ntfy.sh, à une adresse
+   secrète. Ce code n'est PAS dans le dépôt : il se colle une fois et reste sur l'appareil (clé « robots:code »).
+   Adresses : <code> = résumé du moment (JSON) ; <code>-o opérations, <code>-d décisions, <code>-g duel et avis de l'IA (« z1: » + gzip en base64).
+   ntfy garde 12 h : la page garde elle-même l'historique déjà reçu (« robots:donnees »). */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS = {get(k, d){ try{ const v = JSON.parse(localStorage.getItem(k)); return v ?? d; }catch{ return d; } }, set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch{ return false; } }, del(k){ try{ localStorage.removeItem(k); }catch{} }};
+const BON = /^kr-[a-z0-9]{20,40}$/, DEPART = 50, MINI = 30;
+let CODE = LS.get('robots:code', ''), D = LS.get('robots:donnees', {}), TAB = LS.get('robots:onglet', 'duel'), PANNE = '', TOUT = {}, chargeA = 0;
+if (!['duel', 'ops', 'dec', 'ia'].includes(TAB)) TAB = 'duel';
+
+/* ---------- textes ---------- */
+const nb = (v, d = 2) => Number(v).toLocaleString('fr-FR', {minimumFractionDigits:d, maximumFractionDigits:d});
+const net = (v, d = 2) => Math.abs(v) < .5 * 10 ** -d ? 0 : v;                       // pas de « -0,00 »
+const eur = v => nb(v) + '\u00a0€';
+const sg = (v, d = 2) => { v = net(v, d); return (v > 0 ? '+' : v < 0 ? '−' : '') + nb(Math.abs(v), d); };
+const se = v => sg(v) + '\u00a0€', sp = v => sg(v, 1) + '\u00a0%', sr = v => v == null ? '' : sg(v) + '\u00a0R';
+const cl = v => net(v) > 0 ? 'up' : net(v) < 0 ? 'down' : 'flat';
+const cours = v => v == null ? '' : Number(v).toLocaleString('fr-FR', {maximumSignificantDigits:6}) + '\u00a0€';
+const jour = j => { const [a, m, d] = String(j).split('-').map(Number); return new Date((a < 100 ? 2000 + a : a), m - 1, d); };
+const jm = d => d.toLocaleDateString('fr-FR', {day:'numeric', month:'short'});
+const cleJ = d => d.toLocaleDateString('fr-CA');
+const quand = t => { const d = new Date(t * 1000), h = d.toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'}), a = cleJ(new Date()), k = cleJ(d);
+  return (k === a ? 'aujourd’hui' : k === cleJ(new Date(Date.now() - 864e5)) ? 'hier' : jm(d)) + ' à ' + h; };
+const duree = s => { const m = Math.round(s / 60); if (m < 60) return Math.max(1, m) + ' min'; const h = Math.round(m / 60); return h < 48 ? h + ' h' : Math.round(h / 24) + ' jours'; };
+const maj = s => s ? s[0].toUpperCase() + s.slice(1) : '';
+const pl = (n, m) => `${n} ${m}${n > 1 ? 's' : ''}`;
+
+/* ---------- lecture ---------- */
+async function lire(suffixe){
+  const r = await fetch(`https://ntfy.sh/${CODE}${suffixe}/json?poll=1&since=latest`, {cache:'no-store'});
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  let t = null;
+  for (const l of (await r.text()).split('\n')){ try{ const m = JSON.parse(l); if (m.event === 'message' && m.message) t = m.message; }catch{} }
+  if (!t) return null;
+  if (t.startsWith('z1:')){
+    if (!('DecompressionStream' in window)) throw new Error('iOS');
+    const o = Uint8Array.from(atob(t.slice(3)), c => c.charCodeAt(0));
+    t = await new Response(new Blob([o]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  }
+  const j = JSON.parse(t); return j && j.v === 1 ? j : null;
+}
+/* ajoute ce qui est nouveau à ce que l'appareil a déjà, sans doublon */
+function fondre(anciens, nouveaux, cle, max){
+  const m = new Map(); for (const x of [...(anciens || []), ...(nouveaux || [])]) if (x) m.set(cle(x), x);
+  return [...m.values()].slice(-max);
+}
+async function load(){
+  if (!CODE) return render();
+  $('#refreshBtn').classList.add('spin'); chargeA = Date.now();
+  const l = await Promise.allSettled(['', '-o', '-d', '-g'].map(lire)), [a, o, d, g] = l.map(x => x.status === 'fulfilled' ? x.value : null);
+  const rate = l.filter(x => x.status === 'rejected');
+  PANNE = !rate.length ? '' : rate.some(x => /iOS/.test(x.reason)) ? 'Cet appareil est trop ancien pour lire l’historique (il faut iOS 16.4 ou plus récent).' : rate.length === 4 ? 'Le résumé n’a pas pu être lu. Voici les dernières données reçues sur cet appareil.' : 'Une partie des données n’a pas pu être lue.';
+  if (a) D.direct = a;
+  if (o) D.ops = fondre(D.ops, o.ops, x => [x.b, x.t, x.s, x.p].join(), 1500).sort((x, y) => x.t - y.t);
+  if (d){ D.avis = d.avis; D.refus = fondre(D.refus, d.refus, x => [x.t, x.p].join(), 300).sort((x, y) => x.t - y.t); D.notables = fondre(D.notables, d.notables, x => [x.b, x.t, x.k, x.p].join(), 400).sort((x, y) => x.t - y.t); }
+  if (g){ D.jours = fondre(D.jours, g.jours, x => x[0], 1500).sort((x, y) => x[0] < y[0] ? -1 : 1); D.ia = fondre(D.ia, g.ia, x => x.t, 200).sort((x, y) => x.t - y.t); }
+  if (!LS.set('robots:donnees', D)) LS.set('robots:donnees', {direct:D.direct, avis:D.avis, jours:D.jours, ia:D.ia, ops:(D.ops || []).slice(-200)});
+  $('#refreshBtn').classList.remove('spin'); render();
+}
+
+/* ---------- courbe du duel ---------- */
+const SERIES = [{i:1, n:'Robot 1', c:'var(--c1)'}, {i:3, n:'Robot 2', c:'var(--c2)'}, {i:5, n:'Bitcoin gardé', c:'var(--c3)', d:true}];
+let PTS = [], LARG = 340;
+function courbe(J){
+  const W = LARG = innerWidth > 700 ? 780 : 340, H = innerWidth > 700 ? 280 : 190, g = 4, dr = 40, h = 10, b = 24, vals = J.flatMap(x => SERIES.map(s => x[s.i])).filter(v => v != null);
+  let mi = Math.min(DEPART, ...vals), ma = Math.max(DEPART, ...vals); const m = Math.max(.6, (ma - mi) * .08); mi -= m; ma += m;
+  const pas = [.5, 1, 2, 5, 10, 20, 50].find(p => (ma - mi) / p <= 5) || 100, X = i => g + (W - g - dr) * (J.length < 2 ? .5 : i / (J.length - 1)), Y = v => h + (H - h - b) * (1 - (v - mi) / (ma - mi));
+  let o = '';
+  for (let v = Math.ceil(mi / pas) * pas; v <= ma; v += pas) o += `<line x1="${g}" x2="${W - dr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-width="${v === DEPART ? 2 : 1}"/><text x="${W - dr + 6}" y="${Y(v) + 4}">${nb(v, pas < 1 ? 1 : 0)} €</text>`;
+  const nl = Math.min(3, J.length); for (let k = 0; k < nl; k++){ const i = nl === 1 ? 0 : Math.round(k * (J.length - 1) / (nl - 1)); o += `<text x="${X(i)}" y="${H - 6}" text-anchor="${nl === 1 ? 'middle' : k === 0 ? 'start' : k === nl - 1 ? 'end' : 'middle'}">${esc(jm(jour(J[i][0])))}</text>`; }
+  for (const s of [...SERIES].reverse()){
+    const p = J.map((x, i) => x[s.i] == null ? null : [X(i), Y(x[s.i])]).filter(Boolean); if (!p.length) continue;
+    if (p.length > 1) o += `<polyline points="${p.map(q => q.map(z => z.toFixed(1)).join()).join(' ')}" fill="none" stroke="${s.c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"${s.d ? ' stroke-dasharray="5 4"' : ''}/>`;
+    const q = p[p.length - 1]; o += `<circle cx="${q[0]}" cy="${q[1]}" r="4" fill="${s.c}" stroke="var(--base)" stroke-width="2"/>`;
+  }
+  PTS = J.map((x, i) => ({x:X(i) / W, j:x}));
+  const der = J[J.length - 1];
+  return `<div class="leg">${SERIES.filter(s => J.some(x => x[s.i] != null)).map(s => `<span><i class="${s.d ? 'd' : ''}" style="border-color:${s.c}"></i>${s.n}</span>`).join('')}</div>
+    <div class="g" id="g"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Valeur de chaque robot, jour par jour, pour 50 € au départ. Au ${esc(jm(jour(der[0])))} : ${SERIES.filter(s => der[s.i] != null).map(s => `${s.n} ${eur(der[s.i])}`).join(', ')}.">${o}<line id="gl" y1="${h}" y2="${H - b}" stroke="var(--ink-soft)" stroke-width="1" visibility="hidden"/></svg><div class="bulle" id="gb" hidden></div></div>`;
+}
+function viser(e){
+  const g = e.target.closest && e.target.closest('#g'), b = $('#gb'); if (!b) return;
+  if (!g || !PTS.length){ b.hidden = true; $('#gl').setAttribute('visibility', 'hidden'); return; }
+  const r = g.getBoundingClientRect(), f = (e.clientX - r.left) / r.width, p = PTS.reduce((a, q) => Math.abs(q.x - f) < Math.abs(a.x - f) ? q : a), l = $('#gl');
+  l.setAttribute('x1', p.x * LARG); l.setAttribute('x2', p.x * LARG); l.setAttribute('visibility', 'visible');
+  b.innerHTML = `<b>${esc(jm(jour(p.j[0])))}</b>` + SERIES.filter(s => p.j[s.i] != null).map(s => `<br><span class="pt" style="display:inline-block;width:8px;height:8px;background:${s.c}"></span> ${s.n} <b>${eur(p.j[s.i])}</b>`).join('');
+  b.hidden = false; b.style.left = Math.min(Math.max(0, p.x * r.width - b.offsetWidth / 2), r.width - b.offsetWidth) + 'px';
+}
+document.addEventListener('pointermove', viser); document.addEventListener('pointerdown', viser);
+
+/* ---------- onglets ---------- */
+const vide = t => `<div class="card glass"><p class="pied" style="text-align:left;font-size:.9rem">${t}</p></div>`;
+const vraies = () => (D.ops || []).filter(x => x.s === 'v' && !x.essai);
+function duelHTML(){
+  const a = D.direct || {}, r1 = a.r1, r2 = a.r2, d = a.duel, J = D.jours || [], ventes = vraies().filter(x => x.b === 1).length;
+  const carte = (n, c, v, bas) => `<div><span class="n"><span class="pt" style="background:${c}"></span>${n}</span><div class="val">${v == null ? '–' : eur(v)}</div>${v == null ? '' : `<span class="${cl(v - DEPART)}">${se(v - DEPART)}</span>`}<small>${bas}</small></div>`;
+  let mot = 'Le duel commencera après une journée terminée pour chaque robot.';
+  if (d){ const e = d.g1 - d.g2; mot = (net(e) === 0 ? 'Égalité' : `<b>Robot ${e > 0 ? 1 : 2}</b> mène de <b>${eur(Math.abs(e))}</b>`) + ` depuis le ${esc(jm(jour(d.depuis)).replace(/\.$/, ''))}.<span>Gains comptés jusqu’au ${esc(jm(jour(d.au)))} : ${se(d.g1)} pour robot 1, ${se(d.g2)} pour robot 2.</span>`; }
+  const pos = (r1 && r1.pos) || [];
+  return `<section class="card glass"><div class="duo">${carte('Robot 1', 'var(--c1)', r1 && r1.val, r1 ? 'à l’instant du résumé' : 'pas de données')}${carte('Robot 2', 'var(--c2)', r2 && r2.val, r2 ? `fin de journée, ${esc(jm(jour(r2.j)))}` : 'aucune journée terminée')}</div>
+      <p class="meneur">${mot}</p>
+      <div><div class="jauge" role="img" aria-label="${ventes} ventes sur ${MINI}"><i style="width:${Math.min(100, ventes / MINI * 100)}%"></i></div>
+      <p class="pied" style="text-align:left;margin-top:6px">${ventes < MINI ? `Trop tôt pour conclure : ${pl(ventes, 'vente')} de robot 1 sur ${MINI} au minimum.` : `${ventes} ventes de robot 1 : on peut commencer à comparer.`}</p></div></section>
+    ${J.length ? `<section class="card glass"><h2>50 € au départ<small>valeur en fin de journée</small></h2>${courbe(J.slice(-120))}</section>` : ''}
+    <section class="card glass"><h2>Positions de robot 1</h2>${pos.length ? `<div class="liste">${pos.map(p => `<div class="lig"><div class="x"><b>${esc(p.p)}</b><small>Achetée ${esc(quand(p.le))}, ${eur(p.cout)}<br>Vente sous ${cours(p.stop)}${p.sec ? `, secours chez Bitvavo à ${cours(p.sec)}` : ', <b>pas de stop de secours</b>'}</small></div><div class="d">${p.g == null ? '' : `<b class="${cl(p.g)}">${sp(p.g)}</b><small>${cours(p.x)}</small>`}</div></div>`).join('')}</div>` : `<p class="pied" style="text-align:left">Aucune. ${r1 ? `Les ${eur(r1.cash)} sont en caisse.` : ''}</p>`}</section>
+    ${a.fictif || a.btc && a.btc.val ? `<section class="card glass"><h2>Pour comparer</h2><div class="liste">${a.btc && a.btc.val ? `<div class="lig"><div class="x"><b>Bitcoin gardé</b><small>50 € achetés le premier jour, frais compris</small></div><div class="d"><b>${eur(a.btc.val)}</b><small class="${cl(a.btc.val - DEPART)}">${se(a.btc.val - DEPART)}</small></div></div>` : ''}${a.fictif ? `<div class="lig"><div class="x"><b>Robot 1 fictif</b><small>mêmes règles, ${eur(a.fictif.dep)} fictifs</small></div><div class="d"><b>${eur(a.fictif.val)}</b><small class="${cl(a.fictif.val - a.fictif.dep)}">${se(a.fictif.val - a.fictif.dep)}</small></div></div>` : ''}</div></section>` : ''}`;
+}
+function opsHTML(){
+  const l = [...(D.ops || [])].reverse(); if (!l.length) return vide('Aucune opération pour l’instant. Chaque achat et chaque vente apparaîtra ici, avec sa raison.');
+  const v = vraies(), r = v.map(x => x.r).filter(x => x != null), som = v.reduce((a, x) => a + (x.g || 0), 0), deux = new Set(l.map(x => x.b)).size > 1, n = TOUT.ops ? l.length : 20;
+  const lig = x => `<details class="lig"><summary><div class="x"><b>${esc(x.p)}</b><span class="et">${x.s === 'a' ? 'achat' : 'vente'}</span>${x.essai ? '<span class="et">essai</span>' : ''}${deux ? `<span class="et">robot ${x.b}</span>` : ''}<small>${esc(maj(quand(x.t)))}</small></div>
+      <div class="d">${x.s === 'v' ? `<b class="${cl(x.g || 0)}">${se(x.g || 0)}</b><small>${sr(x.r)}</small>` : `<b>${eur(x.e || 0)}</b><small>${cours(x.x)}</small>`}</div></summary><p>${esc(maj(x.txt))}.</p></details>`;
+  return `<section class="card glass"><div class="stats"><div><b>${v.length}</b><span>${v.length > 1 ? 'ventes' : 'vente'}, dont ${v.filter(x => x.g > 0).length} gagnante${v.filter(x => x.g > 0).length > 1 ? 's' : ''}</span></div><div><b class="${cl(som)}">${se(som)}</b><span>résultat total</span></div><div><b>${r.length ? sr(r.reduce((a, x) => a + x, 0) / r.length) : '–'}</b><span>en moyenne par vente</span></div></div>
+      <p class="pied" style="text-align:left">1 R = la perte prévue au départ si le stop est touché. +2 R = gagné deux fois ce qui était risqué.</p></section>
+    <section class="card glass"><h2>Opérations<small>touche une ligne pour la raison</small></h2><div class="liste">${l.slice(0, n).map(lig).join('')}</div>${l.length > n ? `<button class="plus" type="button" data-tout="ops">Voir les ${l.length} opérations</button>` : ''}</section>`;
+}
+const ETQ = {attente:['attend', ''], garde:['garde', 'up'], achat:['acheté', 'up'], vente:['vendu', ''], refus:['achat bloqué', 'warn'], sortie:['vend', ''], echec:['échec', 'warn'], secours:['stop de secours', '']};
+function decHTML(){
+  const A = D.avis || [], R = [...(D.refus || [])].reverse(), N = [...(D.notables || [])].filter(x => x.k !== 'secours').reverse(); if (!A.length && !N.length) return vide('Aucune décision pour l’instant. Le robot donne son avis sur chaque crypto toutes les 4 heures.');
+  const deux = new Set(A.map(x => x.b)).size > 1, ordre = {garde:0, achat:0, refus:1, vente:2, sortie:2}, n = TOUT.dec ? N.length : 12;
+  const L = [...A].sort((x, y) => (ordre[x.k] ?? 3) - (ordre[y.k] ?? 3) || (x.p < y.p ? -1 : 1));
+  const lig = (x, t) => { const [m, c] = ETQ[x.k] || [x.k, '']; return `<div class="lig"><div class="x"><b>${esc(x.p)}</b><span class="et ${c}">${esc(m)}</span>${deux ? `<span class="et">robot ${x.b}</span>` : ''}<small>${t ? esc(maj(quand(x.t))) + '. ' : ''}${esc(maj(x.txt))}.</small></div></div>`; };
+  const par = {}; for (const x of R) (par[x.raison] = par[x.raison] || []).push(x);
+  const moy = (l, i) => { const v = l.map(x => x.apres[i]).filter(z => z != null); return v.length ? `<span class="${cl(v.reduce((a, z) => a + z, 0) / v.length)}">${sp(v.reduce((a, z) => a + z, 0) / v.length)}</span>` : '…'; };
+  return `${A.length ? `<section class="card glass"><h2>Dernier avis<small>${esc(quand(Math.max(...A.map(x => x.t))))}</small></h2><div class="liste">${L.map(x => lig(x)).join('')}</div></section>` : ''}
+    ${R.length ? `<section class="card glass"><h2>Achats bloqués<small>ce que le cours a fait ensuite</small></h2><table class="rf"><thead><tr><th>Raison</th><th>1 jour</th><th>3 jours</th><th>7 jours</th></tr></thead><tbody>${Object.entries(par).map(([k, l]) => `<tr><td>${esc(maj(k))} <span class="flat">(${l.length})</span></td><td>${moy(l, 0)}</td><td>${moy(l, 1)}</td><td>${moy(l, 2)}</td></tr>`).join('')}</tbody></table>
+      <p class="pied" style="text-align:left">Une hausse veut dire que le blocage a fait rater un gain, une baisse qu’il a évité une perte.</p></section>` : ''}
+    ${N.length ? `<section class="card glass"><h2>Journal</h2><div class="liste">${N.slice(0, n).map(x => lig(x, true)).join('')}</div>${N.length > n ? `<button class="plus" type="button" data-tout="dec">Voir les ${N.length} lignes</button>` : ''}</section>` : ''}`;
+}
+function iaHTML(){
+  const l = [...(D.ia || [])].reverse(); if (!l.length) return vide('Les avis de Claude ne sont pas encore lancés. Ils arriveront ici chaque semaine, datés, avec ce qui leur donnerait tort. Ils ne passent aucun ordre : on les compare aux cours plus tard.');
+  return `<section class="card glass"><h2>Avis de Claude<small>sans argent, aucun ordre</small></h2><div class="liste">${l.map(x => `<div class="lig"><div class="x"><b>${esc(maj(x.avis))}</b><small>${esc(maj(quand(x.t)))}</small><small style="color:var(--ink);font-size:.88rem;margin-top:4px">${esc(x.txt)}</small>${x.tort ? `<small>Aurait tort si : ${esc(x.tort)}</small>` : ''}</div></div>`).join('')}</div></section>`;
+}
+function alertes(){
+  const a = D.direct, l = [], now = Date.now() / 1000; if (PANNE) l.push(esc(PANNE)); if (!a) return l; const r = a.r1;
+  if (now - a.t > 75 * 60) l.push(`<b>Plus de nouvelles du serveur depuis ${duree(now - a.t)}.</b> ${r && r.pos.some(p => p.sec) ? 'Les stops de secours posés chez Bitvavo restent actifs.' : 'Vérifie qu’il est allumé.'}`);
+  else if (r && r.reel && a.t - r.vu > 900) l.push(`<b>Robot 1 ne tourne plus depuis ${duree(a.t - r.vu)}.</b> Le serveur, lui, répond.`);
+  if (r && r.stop) l.push('<b>« robot stop » est posé :</b> robot 1 n’envoie plus aucun ordre.');
+  if (r && r.st !== 'actif') l.push(`<b>Robot 1 est ${r.st === 'pause' ? 'en pause' : 'arrêté'}.</b> ${esc(r.mo)}`);
+  if (r && !r.reel) l.push('Le mode réel de robot 1 est désactivé : ces chiffres ne bougent plus.');
+  return l;
+}
+function lierHTML(){
+  return `<section class="card glass lier"><h2>Relier cet appareil aux robots</h2><p>Sur le serveur, tape <b>suivi code</b>, puis colle ici le code affiché. Il reste sur cet appareil et donne seulement le droit de lire.</p>
+    <form id="lier"><input id="codeIn" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="kr-…" aria-label="Code de suivi"><button class="btn main" type="submit">Relier</button><p id="codeMsg" aria-live="polite"></p></form></section>`;
+}
+function render(){
+  $('#onglets').hidden = !CODE; $('#refreshBtn').hidden = !CODE;
+  document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === TAB));
+  $('#stamp').textContent = CODE && D.direct ? 'il y a ' + duree(Date.now() / 1000 - D.direct.t) : '';
+  if (!CODE){ $('#out').innerHTML = lierHTML(); return; }
+  const w = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.01"/></svg>';
+  $('#out').innerHTML = alertes().map(t => `<div class="al" role="status">${w}<span>${t}</span></div>`).join('')
+    + (D.direct || D.ops ? ({duel:duelHTML, ops:opsHTML, dec:decHTML, ia:iaHTML})[TAB]() : vide(chargeA && !$('#refreshBtn').classList.contains('spin') ? 'Rien reçu pour l’instant. Vérifie sur le serveur que « suivi envoyer » répond, puis actualise.' : 'Chargement…'))
+    + `<p class="pied">Lecture seule : cette page ne peut rien acheter ni vendre. <button type="button" data-oublier>Retirer le code</button></p>`;
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-tab]'); if (t){ TAB = t.dataset.tab; LS.set('robots:onglet', TAB); render(); scrollTo(0, 0); return; }
+  const v = e.target.closest('[data-tout]'); if (v){ TOUT[v.dataset.tout] = true; render(); return; }
+  if (e.target.closest('[data-oublier]')){ CODE = ''; D = {}; LS.del('robots:code'); LS.del('robots:donnees'); render(); }
+});
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'lier') return; e.preventDefault();
+  const c = $('#codeIn').value.trim().toLowerCase();
+  if (!BON.test(c)){ $('#codeMsg').textContent = 'Ce n’est pas un code de suivi : il commence par « kr- » et fait 27 caractères.'; return; }
+  CODE = c; LS.set('robots:code', c); render(); load();
+});
+$('#refreshBtn').addEventListener('click', load);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - chargeA > 60e3) load(); });
+setInterval(() => { if (!document.hidden && CODE && Date.now() - chargeA > 5 * 60e3) load(); }, 30e3);
+render(); load();
+</script>
+<!-- ==TIRER== Tirer vers le bas pour recharger (comme Safari) -->
+<style>
+
+  display:grid;place-items:center;pointer-events:none;opacity:0;transform:translateY(-60px);
+  background:var(--sheet-solid, var(--base, #eef2f5));color:var(--ink-soft, #56636f);box-shadow:0 6px 18px -8px rgba(0,0,0,.45);border:1px solid var(--line, rgba(0,0,0,.1))}
+
+
+
+
+
+
+</style>
+<div class="ptr" id="ptr" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg></div>
+<script src="commun.js?v=fc411b5f"></script>
+<!-- ==FIN TIRER== -->
+</body>
+</html>
