@@ -1,4 +1,4 @@
-// mon-ecran-version: eb5e9d83
+// mon-ecran-version: 44ee63c3
 // Extrait les réglages actuels écrits dans le code des pages → reference.json (état « avant »)
 import fs from 'node:fs'; import vm from 'node:vm';
 const D = process.argv[2], OUT = process.argv[3];
@@ -25,11 +25,11 @@ function brut(src, name){
   throw new Error('expression illisible ' + name);
 }
 const one = lit;
-const sport = rd('sport.html'), actus = rd('actus.html'), invest = rd('invest.html'), videos = rd('videos.html'), index = rd('index.html'), cotes = rd('outils/cotes-data.mjs'), tvxml = rd('outils/chaines-tv.xml'), themes = rd('themes.js');
+const sport = rd('sport.html'), actus = rd('actus.html'), invest = rd('trading-placements.js'), videos = rd('videos.html'), index = rd('index.html'), cotes = rd('outils/cotes-data.mjs'), tvxml = rd('outils/chaines-tv.xml'), themes = rd('themes.js');
 const ref = {
   sport:{regions:lit(sport, 'REGIONS'), leagues:lit(sport, 'LEAGUES'), favoris:one(sport, 'FAV_DEFAULT')},
   actus:{fr:lit(actus, 'TABS_FR'), autres:lit(actus, 'TABS_AUTRES'), en:lit(actus, 'TABS_EN')},
-  marches:{indices:lit(invest, 'INDICES'), suivi:lit(invest, 'SUIVI')},
+  marches:{indices:lit(invest, 'INDICES'), suivi:lit(invest, 'SUIVI_CLASSEUR')},
   videos:{plateformes:lit(videos, 'PLATEFORMES'), chaines_yt:lit(videos, 'CHAINES_YT')},
   tv:{chaines:[...tvxml.matchAll(/<channel site="([^"]*)" site_id="([^"]*)" lang="([^"]*)" xmltv_id="([^"]*)">([^<]*)<\/channel>/g)].map(m => ({site:m[1], site_id:m[2], lang:m[3], xmltv_id:m[4], nom:m[5]}))},
   cotes:{sites:one(cotes, 'BOOKS'), comps:lit(cotes, 'COMPS')},

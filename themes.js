@@ -1,4 +1,4 @@
-// mon-ecran-version: 99d8b346
+// mon-ecran-version: 31800299
 /* Mon Écran — thèmes de couleurs (v42), communs à toutes les pages.
    Chargé dans <head> juste après noyau.js : applique le thème et le mode choisis dans État avant l'affichage,
    écrit les couleurs du thème et le fond dégradé (calque fixe : sur iPhone, Safari ignore « background-attachment:fixed »
@@ -44,7 +44,30 @@ const THEMES = [
   {id:'grimoire', nom:'Grimoire', d:'Bois sombre, bordeaux et or, comme QM27', c:['#1f150f', '#7a1f2b', '#d4a23a', '#f2e4c4', '#2e4a3b'], accent:'#8f2433', glyphe:'#b8862a',
    clair:{'blob-1':'rgba(212,162,58,.5)', 'blob-2':'rgba(122,31,43,.38)', 'blob-3':'rgba(46,74,59,.38)', 'blob-4':'rgba(242,228,196,.9)', 'ink':'#2a1a12', 'ink-soft':'#6b5544', 'ink-faint':'#9c8672'},
    sombre:{'accent':'#d4a23a', 'on-accent':'#1f150f', 'accent-soft':'rgba(212,162,58,.16)', 'blob-1':'rgba(122,31,43,.75)', 'blob-2':'rgba(46,74,59,.6)', 'blob-3':'rgba(212,162,58,.3)', 'blob-4':'rgba(60,36,22,.9)', 'ink':'#f2e4c4', 'ink-soft':'#cdb894', 'ink-faint':'#998568'}},
+  /* v222 : palettes calculées, rangées par genre (g). img:0 : pas d'images d'icône fabriquées, l'icône est dessinée sur l'appareil */
+  {id:"plage", nom:"Plage", d:"Sable, corail et mer", g:'vif', img:0, c:['#264653', '#2a9d8f', '#e9c46a', '#f4a261', '#e76f51']},
+  {id:"tropique", nom:"Tropique", d:"Menthe, bleu lagon, rose vif", g:'vif', img:0, c:['#06d6a0', '#118ab2', '#073b4c', '#ffd166', '#ef476f']},
+  {id:"neon", nom:"Néon", d:"Rose, violet et bleu électrique", g:'vif', img:0, c:['#f72585', '#7209b7', '#3a0ca3', '#4361ee', '#4cc9f0']},
+  {id:"pop", nom:"Pop", d:"Jaune, orange, rose, bleu", g:'vif', img:0, c:['#ffbe0b', '#fb5607', '#ff006e', '#8338ec', '#3a86ff']},
+  {id:"citron", nom:"Citron vert", d:"Du jaune au bleu profond", g:'vif', img:0, c:['#d9ed92', '#99d98c', '#52b69a', '#168aad', '#1e6091']},
+  {id:"coton", nom:"Coton et lavande", d:"Rose, lilas et bleu pastel", g:'doux', img:0, c:['#cdb4db', '#ffc8dd', '#ffafcc', '#bde0fe', '#a2d2ff'], accent:'#7a5aa6'},
+  {id:"sorbet", nom:"Sorbet", d:"Pêche, rose et mauve", g:'doux', img:0, c:['#f7b2bd', '#f9dcc4', '#fec89a', '#b8c0ff', '#c8b6ff']},
+  {id:"sable", nom:"Sable", d:"Lin, beige et brun léger", g:'doux', img:0, c:['#edede9', '#d6ccc2', '#f5ebe0', '#e3d5ca', '#8a7563']},
+  {id:"bordeaux", nom:"Bordeaux poudré", d:"Lie-de-vin et rose ancien", g:'doux', img:0, c:['#6d2e46', '#a26769', '#d5b9b2', '#ece2d0', '#2f1b25']},
+  {id:"foret", nom:"Forêt", d:"Du vert tendre au sapin", g:'nature', img:0, c:['#d8f3dc', '#95d5b2', '#52b788', '#2d6a4f', '#1b4332']},
+  {id:"sauge", nom:"Sauge et miel", d:"Olive, crème et caramel", g:'nature', img:0, c:['#606c38', '#283618', '#fefae0', '#dda15e', '#bc6c25']},
+  {id:"terre", nom:"Terre cuite", d:"Argile, sauge et abricot", g:'nature', img:0, c:['#e07a5f', '#f4f1de', '#3d405b', '#81b29a', '#f2cc8f']},
+  {id:"ocean", nom:"Océan", d:"Tous les bleus de la mer", g:'nature', img:0, c:['#03045e', '#0077b6', '#00b4d8', '#90e0ef', '#caf0f8']},
+  {id:"automne", nom:"Automne", d:"Écorce, mousse et châtaigne", g:'nature', img:0, c:['#582f0e', '#7f4f24', '#a68a64', '#656d4a', '#333d29']},
+  {id:"nordique", nom:"Nordique", d:"Gris bleu, glacier et mousse", g:'sobre', img:0, c:['#2e3440', '#5e81ac', '#88c0d0', '#d8dee9', '#a3be8c']},
+  {id:"graphite", nom:"Graphite", d:"Nuances de gris", g:'sobre', img:0, c:['#212529', '#495057', '#adb5bd', '#dee2e6', '#f8f9fa']},
+  {id:"brume", nom:"Brume et rouge", d:"Gris ardoise, touche rouge", g:'sobre', img:0, c:['#edf2f4', '#8d99ae', '#2b2d42', '#ef233c', '#d90429']},
+  {id:"ligne", nom:"Ligne d'eau", d:"La palette de la maquette Trading", g:'sobre', img:0, c:['#10304b', '#e9eef1', '#2f8f6b', '#1f5f99', '#8be3bc'], accent:'#1f5f99'},
+  {id:"cafe", nom:"Café", d:"Expresso, noisette et crème", g:'sombre', img:0, c:['#3e2723', '#6f4e37', '#a67b5b', '#ecb176', '#fed8b1']},
+  {id:"violette", nom:"Nuit violette", d:"Violet profond et lilas", g:'sombre', img:0, c:['#10002b', '#3c096c', '#7b2cbf', '#c77dff', '#e0aaff']},
 ];
+const GENRES = {'bleu': 'sobre', 'gris': 'sobre', 'ardoise': 'sobre', 'minuit': 'sombre', 'encre': 'sombre', 'petrole': 'sombre', 'azur': 'vif', 'corail': 'vif', 'menthe': 'vif', 'aurore': 'sombre', 'framboise': 'vif', 'grimoire': 'sombre'};   // v222 : genre des thèmes d'avant
+THEMES.forEach(x => { x.g = x.g || GENRES[x.id] || 'sobre'; });
 /* thèmes que connaît le classeur actuel (onglet Apparence) : les autres sont proposés même s'il ne les cite pas */
 const CONNUS_V41 = ['bleu', 'gris', 'ardoise', 'minuit', 'encre', 'petrole', 'azur'];
 const CFGv = (k, d) => { try{ return window.CFG ? CFG(k, d) : d; }catch{ return d; } };
@@ -155,17 +178,24 @@ const FOND = `.app-logo{display:inline-block;width:.9em;height:.9em;border-radiu
   + `@supports (background-image:radial-gradient(in oklab, red, blue)){body::after{background-image:${GRAIN},${taches('in oklab ')}}}\n`;
 
 /* ---------- thème perso ---------- */
-function perso(){ try{ const p = JSON.parse(LS.lire('theme:perso')); return p && Array.isArray(p.c) && p.c.length >= 2 ? {id:'perso', nom:String(p.nom || 'Mon thème').slice(0, 30), d:'Mon thème', c:p.c.slice(0, 5), perso:true, ...(p.av ? {av:p.av} : {})} : null; }catch{ return null; } }
+/* v222 : plusieurs palettes perso. « theme:perso » garde sa forme d'avant pour la première ({nom, c, av}, id « perso ») ; les autres sont dans plus:[{id:'p-…', nom, c, av}] */
+const lirePerso = () => { try{ const p = JSON.parse(LS.lire('theme:perso')); return p && typeof p === 'object' ? p : {}; }catch{ return {}; } };
+const unPerso = (p, id) => p && Array.isArray(p.c) && p.c.length >= 2 ? {id, nom:String(p.nom || 'Ma palette').slice(0, 30), d:'Ma palette', g:'perso', c:p.c.filter(h => HEX.test(h)).slice(0, 5), perso:true, ...(p.av ? {av:p.av} : {})} : null;
+function persos(){ const p = lirePerso(), vus = new Set(['perso']);
+  return [unPerso(p, 'perso'), ...(Array.isArray(p.plus) ? p.plus : []).map(x => /^p-[a-z0-9]{1,20}$/.test(x && x.id) && !vus.has(x.id) && vus.add(x.id) ? unPerso(x, x.id) : null)].filter(x => x && x.c.length >= 2); }
+const perso = () => persos().find(p => p.id === 'perso') || null;
 /* couleurs lues dans un texte : adresse coolors.co (…/ff6b6b-ffa36c-…), codes #rrggbb séparés par des espaces, virgules… */
 function lireCouleurs(txt){
-  const s = String(txt || ''), m = s.match(/coolors\.co\/(?:palette\/)?([0-9a-f]{6}(?:-[0-9a-f]{6})+)/i);
-  const l = m ? m[1].split('-') : (s.match(/#?\b[0-9a-f]{6}\b/gi) || []);
-  return [...new Set(l.map(h => '#' + h.replace('#', '').toLowerCase()))].slice(0, 5);
+  const s = String(txt || ''), m = s.match(/coolors\.co\/(?:[a-z-]+\/)*([0-9a-f]{6}(?:-[0-9a-f]{6})+)/i);          // v222 : toutes les adresses de coolors.co (palette/, visualizer/, gradient-palette/…)
+  const l = [...new Set((m ? m[1].split('-') : (s.match(/#?\b[0-9a-f]{6}\b/gi) || [])).map(h => '#' + h.replace('#', '').toLowerCase()))];
+  if (l.length <= 5) return l;
+  const o = l.map(h => [h, oklch(h)[0]]).sort((a, b) => a[1] - b[1]), pris = new Set([0, 1, 2, 3, 4].map(i => o[Math.round(i * (o.length - 1) / 4)][0]));   // plus de 5 couleurs : 5 réparties de la plus foncée à la plus claire
+  return l.filter(h => pris.has(h));
 }
 
 let apercu = null;
 function ecrireCSS(){
-  const p = perso(), l = [...THEMES, ...(p ? [p] : []), ...(apercu ? [apercu] : [])];
+  const l = [...THEMES, ...persos(), ...(apercu ? [apercu] : [])];
   let el = document.getElementById('themes-css');
   if (!el){ el = document.createElement('style'); el.id = 'themes-css'; (document.head || document.documentElement).appendChild(el); }
   el.textContent = FOND + l.map(t => { try{ return cssDe(t); }catch{ return ''; } }).join('');
@@ -181,14 +211,14 @@ const JEU_THEME = 'grimoire', MODES = ['clair', 'sombre'];
 const modeJeu = () => { const m = LS.lire((JEU() || 'qm27') + ':mode'); return MODES.includes(m) ? m : 'auto'; };
 function poserMode(){ const d = document.documentElement, m = dansJeu() ? modeJeu() : (LS.lire('mode') || CFGv('apparence.mode', ''));
   if (m === 'clair') d.dataset.theme = 'light'; else if (m === 'sombre') d.dataset.theme = 'dark'; else if (dansJeu()) delete d.dataset.theme; }
-const existe = id => id === 'bleu' || (id === 'perso' ? !!perso() : THEMES.some(t => t.id === id));
+const existe = id => id === 'bleu' || persos().some(t => t.id === id) || THEMES.some(t => t.id === id);
 function poser(id){ const d = document.documentElement; if (id && id !== 'bleu' && (existe(id) || id === 'apercu')) d.dataset.palette = id; else delete d.dataset.palette; }
 const actuel = () => { if (dansJeu()) return JEU_THEME; const p = LS.lire('palette') || DEF(); return existe(p) ? p : 'bleu'; };
 
 function liste(){
   const choisis = CFGv('apparence.palettes', null), connus = CFGv('apparence.palettes_connues', null) || CONNUS_V41;
   const l = choisis ? THEMES.filter(t => choisis.includes(t.id) || !connus.includes(t.id)) : THEMES.slice();
-  const p = perso(); return p ? [...l, p] : l;
+  return [...l, ...persos()];
 }
 
 
@@ -204,7 +234,7 @@ const enHex = v => { const t = String(v || '').trim(), m = t.match(/rgba?\(\s*(\
 const auMoins = (hex, L) => { const o = oklch(hex); return o[0] >= L ? hex : couleur(L, o[1], o[2]); };
 const proches = (x, y) => { const a = oklch(x), b = oklch(y), r = Math.PI / 180;
   return Math.hypot(a[0] - b[0], a[1] * Math.cos(a[2] * r) - b[1] * Math.cos(b[2] * r), a[1] * Math.sin(a[2] * r) - b[1] * Math.sin(b[2] * r)) < .09; };
-function themeDe(id){ return id === 'perso' ? perso() : id === 'apercu' ? apercu : THEMES.find(t => t.id === id) || THEMES[0]; }
+function themeDe(id){ return (id === 'apercu' ? apercu : THEMES.find(t => t.id === id) || persos().find(t => t.id === id)) || THEMES[0]; }
 function logoCouleurs(t){
   t = t || THEMES[0];
   const V = variables(t), c = {...(t.id === 'bleu' ? BLEU_BASE.clair : {}), ...V.clair}, s = {...(t.id === 'bleu' ? BLEU_BASE.sombre : {}), ...V.sombre};
@@ -268,12 +298,14 @@ function dessinerPNG(svg, px){
   }catch{ res(null); } });
 }
 function poserIcones(){
+  if (/(?:^|\/)trading(?:\.html)?\/?$/.test(location.pathname)) return;   // v223 : l'appli Trading garde son icône
   if (dansJeu()) return;   // v169 : QM27 garde ses icônes et son manifeste (qm27.html) ; v184 : DM27 aussi (dm27.html)
   try{
     const l = logoActuel(), pal = document.documentElement.dataset.palette || 'bleu', svg = logoSVG(l, pal);
     lien('icon', 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg), 'image/svg+xml');
     if (l === LOGO_DEF && pal === 'bleu'){ lien('apple-touch-icon', 'apple-touch-icon.png'); lien('manifest', 'manifest.json'); }
-    else if (pal === 'perso' || pal === 'apercu'){ lien('manifest', `icones/manifest-${l}-bleu.json`); dessinerPNG(svg, 180).then(u => lien('apple-touch-icon', u || `icones/${l}-bleu-180.png`)); }
+    else if (pal === 'apercu' || (themeDe(pal) || {}).perso || (themeDe(pal) || {}).img === 0){   // v222 : palettes perso et nouvelles palettes, dessinées ici
+       lien('manifest', `icones/manifest-${l}-bleu.json`); dessinerPNG(svg, 180).then(u => lien('apple-touch-icon', u || `icones/${l}-bleu-180.png`)); }
     else { lien('apple-touch-icon', `icones/${l}-${pal}-180.png`); lien('manifest', `icones/manifest-${l}-${pal}.json`); }
     document.querySelectorAll('[data-logo-app]').forEach(el => { el.innerHTML = logoSVG(l, pal); });
   }catch(e){}
@@ -287,40 +319,98 @@ const POLICES = [
   {id:'cinzel', nom:'Cinzel', d:'Capitales gravées dans la pierre', famille:'"Cinzel", "Trajan Pro", serif', fichier:'Cinzel-Variable.woff2', poids:'400 900', ajust:'letter-spacing:.01em'},
   {id:'almendra', nom:'Almendra', d:'Calligraphie médiévale', famille:'"Almendra", "Palatino", serif', fichier:'Almendra-Bold.woff2', poids:'700'},
   {id:'fell', nom:'IM Fell English', d:'Vieux livre imprimé', famille:'"IM Fell English", "Iowan Old Style", serif', fichier:'IMFellEnglish-Regular.woff2', poids:'400', ajust:'font-weight:400!important'},
+  /* v222 : polices libres (LICENCE-apparence.txt). g : genre ; corps:1 si elle convient aussi au texte ; taille : ajustement pour garder la hauteur de Geist */
+  {id:'inter', nom:"Inter", d:"Nette, faite pour les écrans", famille:'"K Inter", system-ui, sans-serif', fichier:'Inter-Variable.woff2', poids:'100 900', g:'sans', corps:1, taille:97},
+  {id:'dm-sans', nom:"DM Sans", d:"Ronde et calme", famille:'"K DM Sans", system-ui, sans-serif', fichier:'DmSans-Variable.woff2', poids:'100 1000', g:'sans', corps:1, taille:105},
+  {id:'manrope', nom:"Manrope", d:"Moderne, chiffres clairs", famille:'"K Manrope", system-ui, sans-serif', fichier:'Manrope-Variable.woff2', poids:'200 800', g:'sans', corps:1, taille:98},
+  {id:'figtree', nom:"Figtree", d:"Simple et amicale", famille:'"K Figtree", system-ui, sans-serif', fichier:'Figtree-Variable.woff2', poids:'300 900', g:'sans', corps:1, taille:106},
+  {id:'outfit', nom:"Outfit", d:"Géométrique, très ronde", famille:'"K Outfit", system-ui, sans-serif', fichier:'Outfit-Variable.woff2', poids:'100 900', g:'sans', corps:1, taille:114},
+  {id:'plus-jakarta-sans', nom:"Plus Jakarta Sans", d:"Élégante, un peu large", famille:'"K Plus Jakarta Sans", system-ui, sans-serif', fichier:'PlusJakartaSans-Variable.woff2', poids:'200 800', g:'sans', corps:1, taille:99},
+  {id:'space-grotesk', nom:"Space Grotesk", d:"Technique, lettres marquées", famille:'"K Space Grotesk", system-ui, sans-serif', fichier:'SpaceGrotesk-Variable.woff2', poids:'300 700', g:'carac', corps:1, taille:109},
+  {id:'nunito', nom:"Nunito", d:"Bouts arrondis, douce", famille:'"K Nunito", system-ui, sans-serif', fichier:'Nunito-Variable.woff2', poids:'200 1000', g:'sans', corps:1, taille:110},
+  {id:'atkinson-hyperlegible-next', nom:"Atkinson Hyperlegible", d:"Pensée pour les malvoyants", famille:'"K Atkinson Hyperlegible", system-ui, sans-serif', fichier:'AtkinsonHyperlegibleNext-Variable.woff2', poids:'200 800', g:'sans', corps:1, taille:107},
+  {id:'bricolage-grotesque', nom:"Bricolage Grotesque", d:"Affiche française, du relief", famille:'"K Bricolage Grotesque", system-ui, sans-serif', fichier:'BricolageGrotesque-Variable.woff2', poids:'200 800', g:'carac', corps:1, taille:100},
+  {id:'syne', nom:"Syne", d:"Large et décalée", famille:'"K Syne", system-ui, sans-serif', fichier:'Syne-Variable.woff2', poids:'400 800', g:'carac', corps:0, taille:106},
+  {id:'unbounded', nom:"Unbounded", d:"Très large, futuriste", famille:'"K Unbounded", system-ui, sans-serif', fichier:'Unbounded-Variable.woff2', poids:'200 900', g:'carac', corps:0, taille:94},
+  {id:'fraunces', nom:"Fraunces", d:"Rétro et généreuse", famille:'"K Fraunces", Georgia, serif', fichier:'Fraunces-Variable.woff2', poids:'100 900', g:'serif', corps:1, taille:110},
+  {id:'newsreader', nom:"Newsreader", d:"Journal en ligne", famille:'"K Newsreader", Georgia, serif', fichier:'Newsreader-Variable.woff2', poids:'200 800', g:'serif', corps:1, taille:114},
+  {id:'lora', nom:"Lora", d:"Livre, courbes douces", famille:'"K Lora", Georgia, serif', fichier:'Lora-Variable.woff2', poids:'400 700', g:'serif', corps:1, taille:106},
+  {id:'playfair-display', nom:"Playfair Display", d:"Magazine, forts contrastes", famille:'"K Playfair Display", Georgia, serif', fichier:'PlayfairDisplay-Variable.woff2', poids:'400 900', g:'serif', corps:0, taille:103},
+  {id:'source-serif-4', nom:"Source Serif", d:"Lecture longue", famille:'"K Source Serif", Georgia, serif', fichier:'SourceSerif4-Variable.woff2', poids:'200 900', g:'serif', corps:1, taille:112},
+  {id:'archivo-narrow', nom:"Archivo Narrow", d:"Étroite, tient plus de texte", famille:'"K Archivo Narrow", system-ui, sans-serif', fichier:'ArchivoNarrow-Variable.woff2', poids:'400 700', g:'carac', corps:1, taille:101},
+  {id:'systeme', nom:"Police de l'appareil", d:'San Francisco sur iPhone', famille:'-apple-system, "SF Pro Text", system-ui, sans-serif', g:'sans', corps:1},
 ];
 const NOMS_POL = {cinzel:'Cinzel', almendra:'Almendra', fell:'IM Fell English'};
+const JEUX_POL = ['geist', 'cinzel', 'almendra', 'fell'];                                       // choix proposés dans QM27 et DM27
+const nomFace = P => NOMS_POL[P.id] || 'K ' + P.nom;
+const face = P => P && P.fichier ? `@font-face{font-family:"${nomFace(P)}";src:url(polices/${P.fichier}) format("woff2");font-weight:${P.poids};font-style:normal;font-display:swap${P.taille ? `;size-adjust:${P.taille}%` : ''}}\n` : '';
+const polDe = id => POLICES.find(x => x.id === id);
+/* v222 : trois rôles. titres : « police » (réglage d'avant) ; sous-titres : « police:sous » (sinon comme les titres) ; texte : « police:corps » (sinon Geist) */
+const roles = () => ({titres:policeKiosk(), sous:polDe(LS.lire('police:sous')) ? LS.lire('police:sous') : 'idem', corps:(polDe(LS.lire('police:corps')) || {}).corps ? LS.lire('police:corps') : 'geist'});
+const CLES_POL = {titres:['police', 'geist'], sous:['police:sous', 'idem'], corps:['police:corps', 'geist']};
+let rolesVus = null;                                                                             // aperçu sans rien garder
+function poserRoles(){
+  const d = document.documentElement, r = rolesVus || roles(), T = polDe(r.titres) || POLICES[0], S = r.sous === 'idem' ? T : polDe(r.sous) || T, C = polDe(r.corps) || POLICES[0];
+  let st = document.getElementById('police-titres'); if (!st){ st = document.createElement('style'); st.id = 'police-titres'; (document.head || d).appendChild(st); }
+  delete d.dataset.police; const g = '"Geist", -apple-system, "SF Pro Text", system-ui, sans-serif', f = P => P.famille || g, base = C.id === 'geist';
+  st.textContent = [...new Set([T, S, C])].map(face).join('')
+    + (base ? '' : `:root:root{--f-ui:${C.famille}}\n`)
+    + (T.id === C.id ? '' : `:root :is(h1,.grand){font-family:${f(T)};${T.ajust || ''}}\n`)
+    + (S.id === C.id ? '' : `:root :is(h2,h3,h4,.k,.w-label){font-family:${f(S)};${S.ajust || ''}}\n`);
+}
 const policeKiosk = () => { const p = LS.lire('police'); return POLICES.some(x => x.id === p) ? p : 'geist'; };
 const policeJeu = () => { const p = LS.lire((JEU() || 'qm27') + ':police'); return POLICES.some(x => x.id === p) ? p : 'kiosk'; };
 const policeIci = () => { const j = dansJeu() ? policeJeu() : 'kiosk'; return j === 'kiosk' ? policeKiosk() : j; };
 function poserPolice(id){
   try{
+    if (!dansJeu() && !id) return poserRoles();                                                 // v222 : KiosK, trois rôles ; les jeux gardent une police de titres
     const d = document.documentElement, P = POLICES.find(x => x.id === (id || policeIci())) || POLICES[0];
     let st = document.getElementById('police-titres'); if (!st){ st = document.createElement('style'); st.id = 'police-titres'; (document.head || d).appendChild(st); }
     if (!P.fichier){ delete d.dataset.police; st.textContent = ''; return; }
     d.dataset.police = P.id;
-    st.textContent = `@font-face{font-family:"${NOMS_POL[P.id]}";src:url(polices/${P.fichier}) format("woff2");font-weight:${P.poids};font-style:normal;font-display:swap}\n`
+    st.textContent = face(P)
       + `:root[data-police="${P.id}"] :is(h1,h2,.grand):not(header *),:root[data-police="${P.id}"] :is(.sc-plaque,.sc-ecrit){font-family:${P.famille};${P.ajust || ''}}`;   // pas les titres d'en-tête (hauteur fixe) ; v132 : les étiquettes des pièces illustrées aussi ; v149 : et les écritures des scènes (.sc-ecrit)
   }catch(e){}
 }
 
 window.Themes = {
-  polices:POLICES.map(({id, nom, d, famille}) => ({id, nom, d, famille})), policeKiosk, policeJeu,
+  polices:POLICES.filter(p => JEUX_POL.includes(p.id)).map(({id, nom, d, famille}) => ({id, nom, d, famille})), policeKiosk, policeJeu,
+  /* v222 : les polices par rôle (apparence.html) */
+  toutesPolices:POLICES.map(({id, nom, d, famille, g, corps}) => ({id, nom, d, famille, g:g || (id === 'geist' ? 'sans' : 'carac'), corps:id === 'geist' ? 1 : corps || 0})), roles,
+  choisirRole(role, id){ const [k, def] = CLES_POL[role]; LS.ecrire(k, id === def || !(id === 'idem' || polDe(id)) ? null : id); rolesVus = null; poserPolice(); },
+  apercuRoles(r){ rolesVus = r ? {...roles(), ...r} : null; poserPolice(); },
+  persos, genres:['doux', 'vif', 'nature', 'sobre', 'sombre'],
   choisirPolice(id){ LS.ecrire('police', id === 'geist' || !POLICES.some(x => x.id === id) ? null : id); poserPolice(); },
   policeIci, modeJeu, choisirModeJeu(m){ LS.ecrire((JEU() || 'qm27') + ':mode', MODES.includes(m) ? m : null); poserMode(); },   // v169
   choisirPoliceJeu(id){ LS.ecrire((JEU() || 'qm27') + ':police', id === 'kiosk' || !POLICES.some(x => x.id === id) ? null : id); poserPolice(); },
   apercuPolice:id => poserPolice(id),
   /* polices chargées pour les aperçus des listes de choix */
-  facesPolices(){ return POLICES.filter(p => p.fichier).map(P => `@font-face{font-family:"${NOMS_POL[P.id]}";src:url(polices/${P.fichier}) format("woff2");font-weight:${P.poids};font-display:swap}`).join('\n'); },
+  facesPolices(tout){ return POLICES.filter(p => tout || JEUX_POL.includes(p.id)).map(face).join(''); },
   toutes:THEMES, liste, actuel, defaut:DEF, perso, lireCouleurs,
   logos:LOGOS.map(({id, nom}) => ({id, nom})), logoSVG, logoActuel, logoCouleurs:t => logoCouleurs(typeof t === 'object' ? t : themeDe(t)),
   choisirLogo(id){ LS.ecrire('logo', id === LOGO_DEF || !LOGOS.some(x => x.id === id) ? null : id); poserIcones(); },
   variables:t => variables(t),
+  /* v223 : couleurs de la page Trading, tirées de la palette affichée ({base, ink, ink-soft, accent, on-accent}) : bandeau, gain et perte toujours lisibles (contraste vérifié ici) */
+  trading(v){
+    const hx = (k, d) => enHex(v[k]) || d, base = hx('base', '#e7ecef'), ink = hx('ink', '#10233a'), lum = h => { const c = hexRgb(h).map(lin); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; }, ct = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+    const b = oklch(base), s = b[0] < .5, ac = oklch(hx('accent', '#274c77')), borne = (x, m, M) => Math.min(M, Math.max(m, x));
+    const surf = s ? couleur(b[0] + .055, b[1], b[2]) : couleur(Math.max(.992, b[0]), Math.min(b[1], .012), b[2]);
+    const pire = c => Math.min(ct(c, base), ct(c, surf)), pousse = (L, C, H, min, d) => { let c = couleur(L, C, H); for (let i = 0; i < 90 && pire(c) < min; i++) c = couleur(borne(L += d, 0, 1), C, H); return c; };
+    const lis = (L, C, H, min) => { const c = pousse(L, C, H, min, s ? .01 : -.01); if (pire(c) >= min) return c; const o = pousse(L, C, H, min, s ? -.01 : .01); return pire(o) > pire(c) ? o : c; };   // fond perso très vif : l'autre sens, sinon le mieux possible
+    const net = b[1] > .012, hero = s ? couleur(Math.min(b[0] + .14, .33), net ? borne(b[1] * 1.5, .055, .085) : Math.min(ac[1] * .35, .05), net ? b[2] : ac[2]) : couleur(Math.min(ac[0], .36), Math.min(ac[1], .11), ac[2]), h = oklch(hero), so = oklch(hx('ink-soft', ink)), acc = lis(ac[0], ac[1], ac[2], 4.6), on = hx('on-accent', '#ffffff');
+    return {'tr-hero':hero, 'tr-hi':couleur(.97, .01, h[2]), 'tr-hs':couleur(.86, .03, h[2]), 'tr-verse':couleur(h[0] + (s ? .09 : .1), h[1], h[2]), 'tr-hg':couleur(.86, .13, 162), 'tr-hf':couleur(.53, .11, 162), 'tr-hp':couleur(.8, .12, 32), 'tr-hr':couleur(.55, .15, 32),
+      'tr-surf':surf, 'tr-line':s ? couleur(b[0] + .17, Math.min(b[1], .04), b[2]) : couleur(b[0] - .1, Math.min(b[1] + .006, .03), b[2]), 'tr-soft':lis(so[0], so[1], so[2], 4.6), 'tr-acc':acc, 'tr-on':ct(on, acc) >= 4.5 ? on : ct('#ffffff', acc) > ct('#0b0d10', acc) ? '#ffffff' : '#0b0d10', 'tr-gain':lis(s ? .55 : .62, .13, 160, 4.6), 'tr-perte':lis(s ? .55 : .62, .16, 32, 4.6)};
+  },
   choisir(id){ LS.ecrire('palette', id === DEF() ? null : id); apercu = null; ecrireCSS(); poser(actuel()); poserIcones(); },
   /* aperçu sans rien garder (État › Créer mon thème) ; Themes.apercu(null) revient au thème choisi */
   apercu(c, av){ apercu = c && c.length >= 2 ? {id:'apercu', c, ...(av ? {av} : {})} : null; ecrireCSS(); poser(apercu ? 'apercu' : actuel()); poserIcones(); },
-  enregistrerPerso(nom, c, av){ LS.ecrire('theme:perso', JSON.stringify({nom:String(nom || 'Mon thème').slice(0, 30), c:c.slice(0, 5), ...(av ? {av} : {})})); apercu = null; this.choisir('perso');
-    try{ window.Synchro && Synchro.prefsPlusTard && Synchro.prefsPlusTard(); }catch{} },
-  effacerPerso(){ LS.ecrire('theme:perso', null); if (LS.lire('palette') === 'perso') LS.ecrire('palette', null); apercu = null; ecrireCSS(); poser(actuel()); poserIcones();
+  /* id : palette à modifier ; sans id : nouvelle palette. Rend son identifiant */
+  enregistrerPerso(nom, c, av, id){ const p = lirePerso(), plus = (Array.isArray(p.plus) ? p.plus : []).slice(0, 40), v = {nom:String(nom || 'Ma palette').slice(0, 30), c:c.slice(0, 5), ...(av ? {av} : {})};
+    if (!id) id = perso() ? 'p-' + Date.now().toString(36) : 'perso';
+    let r; if (id === 'perso') r = {...v, ...(plus.length ? {plus} : {})}; else { const i = plus.findIndex(x => x.id === id); if (i >= 0) plus[i] = {id, ...v}; else plus.push({id, ...v}); r = {...p, plus}; }
+    LS.ecrire('theme:perso', JSON.stringify(r)); apercu = null; this.choisir(id); try{ window.Synchro && Synchro.prefsPlusTard && Synchro.prefsPlusTard(); }catch{} return id; },
+  effacerPerso(id = 'perso'){ const p = lirePerso(), plus = (Array.isArray(p.plus) ? p.plus : []).filter(x => x.id !== id), r = id === 'perso' ? {} : {...p}; delete r.plus; if (plus.length) r.plus = plus;
+    LS.ecrire('theme:perso', r.c || r.plus ? JSON.stringify(r) : null); if (LS.lire('palette') === id) LS.ecrire('palette', null); apercu = null; ecrireCSS(); poser(actuel()); poserIcones();
     try{ window.Synchro && Synchro.prefsPlusTard && Synchro.prefsPlusTard(); }catch{} },
   rafraichir(){ ecrireCSS(); poser(actuel()); poserIcones(); }
 };
@@ -335,5 +425,5 @@ try{
 }catch(e){}
 /* thème perso arrivé par la synchro, ou changé dans un autre onglet */
 window.addEventListener('synchro:prefs', () => { Themes.rafraichir(); poserPolice(); });
-window.addEventListener('storage', e => { if (e.key === 'theme:perso' || e.key === 'palette' || e.key === 'logo') Themes.rafraichir(); if (e.key === 'police' || e.key === 'qm27:police' || e.key === 'dm27:police') poserPolice(); if (e.key === 'qm27:mode' && dansJeu()) poserMode(); });
+window.addEventListener('storage', e => { if (e.key === 'theme:perso' || e.key === 'palette' || e.key === 'logo') Themes.rafraichir(); if (/^police/.test(e.key || '') || e.key === 'qm27:police' || e.key === 'dm27:police') poserPolice(); if (e.key === 'qm27:mode' && dansJeu()) poserMode(); });
 })();

@@ -41,3 +41,11 @@
 /* v75 : marque KiosK dans le bouton de retour : l'icône de l'appli (4 tuiles) en petit, à la couleur du thème */
 .k-marque{display:inline-flex;align-items:center;gap:6px;font-weight:700;letter-spacing:-.015em}
 .back svg.k-logo{width:17px;height:17px;flex:none;fill:currentColor;stroke:none}
+/* v222 : barre du bas de l'appli Trading (commun.js) */
+html.trading .back{display:none}
+html.trading header .top{justify-content:flex-end}
+html.trading body{padding-bottom:calc(74px + env(safe-area-inset-bottom, 0px))}
+.tr-nav{position:fixed;left:0;right:0;bottom:0;z-index:40;display:grid;grid-template-columns:repeat(3,1fr);padding:6px 8px calc(6px + env(safe-area-inset-bottom, 0px));background:var(--sheet-solid, var(--base, #eef2f5));border-top:1px solid var(--line, rgba(0,0,0,.1))}
+.tr-nav a{display:flex;flex-direction:column;align-items:center;gap:3px;min-height:52px;justify-content:center;font:500 .74rem/1.2 var(--f-ui, system-ui);color:var(--ink-soft)}
+.tr-nav a[aria-current]{color:var(--accent);font-weight:600}
+.tr-nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}

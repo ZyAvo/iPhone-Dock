@@ -50,6 +50,7 @@ Même coquille que KiosK : la tâche « Appli iOS (essai) » propose **Appli à 
 | KiosK | `io.github.kiosk.dock` | le dock | `appli-ios/KiosK/Assets.xcassets/…/icone-1024.png` |
 | QM27 | `io.github.kiosk.qm27` | `qm27.html` | `appli-ios/icones/qm27-1024.png` (vif d'or) |
 | DM27 | `io.github.kiosk.dm27` | `dm27.html` | `appli-ios/icones/dm27-1024.png` (ballon, source `outils/dev/dm27-icone.svg`) |
+| Trading (v222) | `io.github.kiosk.trading` | `trading.html` | `appli-ios/icones/trading-1024.png` |
 - Réglages passés à `xcodebuild` : `KIOSK_URL` (adresse + page), `APPLI_NOM` (→ `CFBundleDisplayName`), `PRODUCT_BUNDLE_IDENTIFIER` ; l'icône est copiée
   dans `AppIcon.appiconset` avant XcodeGen. Résultat : `QM27-ipa` / `DM27-ipa` (QM27.ipa / DM27.ipa).
 - Coquille : reste dans l'appli tout ce qui est dans le dossier du site (`…/iPhone-Dock/`), même quand elle s'ouvre sur une page ; message

@@ -1,6 +1,6 @@
-// mon-ecran-version: 5a7dad3f
+// mon-ecran-version: fac4dd7f
 // Prépare les cours de la page Investissements (lancé par la tâche GitHub « Marchés »).
-// Lit dans invest.html la liste des indices (INDICES) et des placements suivis (SUIVI : codes ou ISIN seulement,
+// Lit dans trading-placements.js (v223 ; avant : invest.html) la liste des indices (INDICES) et des placements suivis (SUIVI_CLASSEUR et SUIVI_PLUS : codes ou ISIN seulement,
 // jamais de quantités ni de montants), télécharge les cours sur 1 an et quelques taux officiels, puis écrit :
 //   donnees/marches/marches.json → {updated, cours:{clé:{…}}, taux:{…}, isin:{ISIN:symbole}, diag}
 // Si une source ne répond pas, on garde la valeur du passage précédent.
@@ -9,15 +9,16 @@ import vm from 'node:vm';
 import {CFG, listePage} from './config-lire.mjs';
 import {execFileSync} from 'node:child_process';
 
-const PAGE = process.env.INVEST_PAGE || 'invest.html';
+const PAGE = process.env.INVEST_PAGE || 'trading-placements.js';
 const OUT = process.env.MARCHES_OUT || 'donnees/marches';
 const NOW = Date.now(), DAY = 86400e3;
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15';
 
-/* ---------- Réglages lus dans invest.html ---------- */
+/* ---------- Réglages lus dans trading-placements.js ---------- */
 const page = fs.readFileSync(PAGE, 'utf8');
 const list = name => listePage(page, name) || [];
-const INDICES = CFG('marches.indices', list('INDICES')), SUIVI = CFG('marches.suivi', list('SUIVI'));   // classeur, sinon invest.html
+const INDICES = CFG('marches.indices', list('INDICES')), BASE = CFG('marches.suivi', list('SUIVI_CLASSEUR'));   // classeur, sinon trading-placements.js
+const SUIVI = [...BASE, ...list('SUIVI_PLUS').filter(x => !BASE.some(y => (y.isin || y.code) === x.isin || y.code === x.code))];   // v223 : fonds ajoutés sans passer par le classeur
 const prev = (() => { try{ return JSON.parse(fs.readFileSync(`${OUT}/marches.json`, 'utf8')); }catch{ return null; } })();
 const diag = {ok:0, ko:[]};
 

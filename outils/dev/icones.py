@@ -1,4 +1,4 @@
-# mon-ecran-version: 69297db2
+# mon-ecran-version: 1fa4347a
 # Images de l'icône d'écran d'accueil : chaque logo (themes.js, LOGOS) aux couleurs de chaque thème (THEMES).
 # Écrit icones/<logo>-<thème>-180.png (iPhone), -192.png et -512.png (Android, PC) et icones/manifest-<logo>-<thème>.json.
 # À relancer après l'ajout ou la retouche d'un thème ou d'un logo :  python3 outils/dev/icones.py <dossier du dépôt>
@@ -24,7 +24,7 @@ async def main():
         pg = await b.new_page(viewport={'width': 512, 'height': 512}, device_scale_factor=1)
         await pg.goto('file://' + tmp)
         logos = await pg.evaluate('Themes.logos.map(l => l.id)')
-        themes = await pg.evaluate('Themes.toutes.map(t => t.id)')
+        themes = await pg.evaluate('Themes.toutes.filter(t => t.img !== 0).map(t => t.id)')
         n = 0
         for t in themes:
             for l in logos:

@@ -1,4 +1,4 @@
-// mon-ecran-version: a0832c9d
+// mon-ecran-version: ebfe47e5
 /* Mon Écran — noyau commun à toutes les pages, et base des futures applis dédiées (iPhone, Android, PC).
    Rien ici ne dépend d'une astuce de Safari : ce qui est propre à « l'iPhone en mode web » est rangé dans Noyau.iphoneWeb,
    et une appli dédiée pourra fournir window.MonEcranNatif (ouvrir un lien, garder la clé…) que le noyau utilisera en priorité.
@@ -320,7 +320,7 @@ const icones = {
    {disposition:{module:'applis', listes:[{cle, ids}, {cle, dossier:true, nom, ids}…]}} (ordre complet, dossiers nouveaux ou renommés). */
 const LISTES_APPLIS = ['accueil', 'bas_gauche', 'bas_droite', 'navigation'];
 const NOMS_LISTES = {accueil:'Écran d\'accueil', bas_gauche:'Bandeau du bas · gauche', bas_droite:'Bandeau du bas · droite', navigation:'Applis proposées par Navigation'};
-const TUILES_AUTO = {actus:{label:'Actus', type:'auto', auto:'actus'}, invest:{label:'Invest.', type:'auto', auto:'invest'}, sport:{label:'Sport', type:'auto', auto:'sport'}};
+const TUILES_AUTO = {actus:{label:'Actus', type:'auto', auto:'actus'}, invest:{label:'Trading', type:'auto', auto:'invest'}, sport:{label:'Sport', type:'auto', auto:'sport'}};
 const COLONNES_LIENS = [['app', 'Lien iPhone'], ['android', 'Lien Android'], ['web', 'Lien web']];
 const sl = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 const copie = x => JSON.parse(JSON.stringify(x));
@@ -465,7 +465,7 @@ const SORTIES = ['qm27'];   // v169 : pages sorties de KiosK (QM27 devient une a
 const SUIT = {pronos:'sport', ambreval:'etat'};
 const DEFAUT_NON = [];   // v169 : QM27 sorti de KiosK (voir SORTIES) ; v144 : pages désactivées par défaut : actives seulement si la configuration les liste (ou un choix fait ici)   // v66 : page inconnue d'un classeur plus ancien (pas dans accueil.pages_connues) : suit Sport, comme avant
 const WIDGETS = ['meteo', 'une', 'invest', 'spotify', 'sport', 'live'];
-const NOMS_PAGES = {actus:'Actus', sport:'Sport', videos:'Vidéos', invest:'Investissements', cachee:'Coffre', pronos:'Pronos', ambreval:'Ambreval', etat:'État des données', reglages:'Réglages'};
+const NOMS_PAGES = {actus:'Actus', sport:'Sport', videos:'Vidéos', invest:'Trading', cachee:'Coffre', pronos:'Pronos', ambreval:'Ambreval', etat:'État des données', reglages:'Réglages'};
 const UNE_CHOIX = 'accueil:une-choix', DISPOSITION = 'accueil:disposition', MUSIQUE = 'musique:source';
 /* source du widget musique (v42), propre à l'appareil. Spotify : lecture en cours et commandes (API Spotify) ; les autres n'offrent
    pas d'équivalent simple depuis une page web : widget raccourci qui ouvre l'appli (iPhone : app, Android : android, PC : web) */

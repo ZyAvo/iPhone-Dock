@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="mon-ecran-version" content="ce870966">
+<meta name="mon-ecran-version" content="7d915cb0">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Réglages</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -17,10 +17,10 @@ img{max-width:100%}
 [hidden]{display:none!important}
 </style>
 <script src="config/config.js"></script>
-<script src="noyau.js?v=a0832c9d"></script>
-<script src="themes.js?v=99d8b346"></script>
+<script src="noyau.js?v=ebfe47e5"></script>
+<script src="themes.js?v=31800299"></script>
 <link rel="preload" href="polices/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="commun.css?v=5b436a95">
+<link rel="stylesheet" href="commun.css?v=0d005bbb">
 <style>
 /* Layout : en-tête collant en verre (retour, titre, recherche) ; menu des réglages et écran de choix
    (côte à côte sur ordinateur, l'un après l'autre sur téléphone) ; barre d'envoi en bas */
@@ -439,12 +439,13 @@ const PERSO = [
   {ico:'abos', t:'Mes abonnements vidéo', d:'Page Vidéos : plateformes auxquelles tu es abonné', url:'videos.html?ouvrir=abos', page:'videos'},
   {ico:'meteo', t:'Villes météo', d:'Écran d\'accueil : lieux enregistrés', url:'index.html?ouvrir=villes', widget:'meteo'},
   {ico:'musique', t:'Spotify', d:'Écran d\'accueil : connexion du widget', url:'index.html?ouvrir=spotify', widget:'spotify'},
-  {ico:'porte', t:'Réglages du portefeuille', d:'Page Investissements : cible, fiscalité, code', url:'invest.html?ouvrir=reglages', page:'invest'},
-  {ico:'theme', t:'Thème, sauvegarde et synchronisation', d:'Page État', url:'etat.html'},
+  {ico:'porte', t:'Réglages des placements', d:'Page Trading : cible, fiscalité, code', url:'trading.html?ouvrir=reglages', page:'invest'},
+  {ico:'theme', t:'Apparence', d:'Palettes, polices des titres et du texte, icône', url:'apparence.html?retour=reglages'},
+  {ico:'synchro', t:'Sauvegarde et synchronisation', d:'Page État', url:'etat.html'},
 ];
 const MARQUE_KIOSK = '<span class="k-marque"><svg class="k-logo" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="9.2" height="9.2" rx="2.6"/><rect x="12.8" y="2" width="9.2" height="9.2" rx="2.6" opacity=".6"/><rect x="2" y="12.8" width="9.2" height="9.2" rx="2.6" opacity=".78"/><rect x="12.8" y="12.8" width="9.2" height="9.2" rx="2.6" opacity=".4"/></svg><span class="k-nom">KiosK</span></span>';   // v75
 const RETOURS = {index:['index.html', 'KiosK'], actus:['actus.html', 'Actus'], sport:['sport.html', 'Sport'], videos:['videos.html', 'Vidéos'],
-                 invest:['invest.html', 'Investissements'], etat:['etat.html', 'État']};
+                 invest:['trading.html', 'Trading'], etat:['etat.html', 'État']};
 const params = new URLSearchParams(location.search), RETOUR = RETOURS[params.get('retour')] || null;
 
 let CAT = null, erreurCat = '', route = '', langue = 0, q = '';
@@ -715,12 +716,12 @@ function noteAccueil(it){
   const pg = p => on('pg:' + p), wg = w => on('wg:' + w), coupe = !on(it.id), n = [];
   if (it.id.startsWith('wg:') && coupe){
     if (it.def === 'une' && pg('actus')) n.push('une tuile Actus le remplace');
-    if (it.def === 'invest' && pg('invest')) n.push('une tuile Investissements le remplace');
+    if (it.def === 'invest' && pg('invest')) n.push('une tuile Trading le remplace');
     if (it.def === 'sport' && pg('sport')) n.push(wg('live') ? 'une tuile Sport le remplace sur téléphone' : 'une tuile Sport le remplace');
     if (it.def === 'meteo' && pg('cachee')) n.push('coffre : appui long sur le bouton État');
   }
   if (it.id.startsWith('pg:') && coupe){
-    const w = {actus:['une', 'À la une'], invest:['invest', 'Investissements'], sport:['sport', 'Bandeau Sports']}[it.def];
+    const w = {actus:['une', 'À la une'], invest:['invest', 'Placements'], sport:['sport', 'Bandeau Sports']}[it.def];
     if (w && wg(w[0])) n.push(`le widget ${w[1]} reste, sans lien vers la page`);
     if (it.def === 'cachee') n.push('plus d\'appui long pour l\'ouvrir');
     if (it.def === 'pronos') n.push('la page se ferme aussi pour tes amis (leur lien ne s\'ouvre plus)');   // v66
@@ -777,8 +778,8 @@ const AP = Noyau.applis, IC = Noyau.icones;
 const ICS = S.lire('icons:v1', {}) || {};                                  // vraies icônes App Store gardées par l'accueil
 const cleIcone = d => d.icon && !d.store && !d.storeId ? '' : d.storeId ? 'id:' + d.storeId : d.store ? 's:' + d.store : '';
 const imgDe = d => { const k = cleIcone(d); return k && ICS[k] || ''; };
-const pageDe = url => { const m = String(url || '').match(/^(?:\.\/)?(actus|sport|ecarts|videos|invest|robots|cachee|etat|reglages|pronos|ambreval|qm27)\.html(?:[?#]|$)/); return m ? (m[1] === 'ecarts' ? 'sport' : m[1] === 'robots' ? 'invest' : m[1]) : null; };
-const AUTO_INFO = {actus:{icon:'news', w:'À la une', page:'actus'}, invest:{icon:'invest', w:'Investissements', page:'invest'}, sport:{icon:'sport', w:'Bandeau Sports', page:'sport'}};
+const pageDe = url => { const m = String(url || '').match(/^(?:\.\/)?(actus|sport|ecarts|videos|invest|robots|trading|cachee|etat|reglages|pronos|ambreval|qm27)\.html(?:[?#]|$)/); return m ? (m[1] === 'ecarts' ? 'sport' : m[1] === 'robots' || m[1] === 'trading' ? 'invest' : m[1]) : null; };
+const AUTO_INFO = {actus:{icon:'news', w:'À la une', page:'actus'}, invest:{icon:'invest', w:'Placements', page:'invest'}, sport:{icon:'sport', w:'Bandeau Sports', page:'sport'}};
 let ED = null, FICHE = null, apresGlisse = 0, glisseId = '';
 const modApplis = () => moduleDe('applis');
 const sansDispoNonEnvoyee = () => M.enAttente().filter(x => !(x.disposition && x.disposition.module === 'applis' && x.nonEnvoyee));
@@ -1296,7 +1297,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && CA
 
 </style>
 <div class="ptr" id="ptr" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg></div>
-<script src="commun.js?v=fc411b5f"></script>
+<script src="commun.js?v=248fecf8"></script>
 <!-- ==FIN TIRER== -->
 </body>
 </html>

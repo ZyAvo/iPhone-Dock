@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="mon-ecran-version" content="5435d965">
+<meta name="mon-ecran-version" content="027026b0">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>État des données</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -17,10 +17,10 @@ img{max-width:100%}
 [hidden]{display:none!important}
 </style>
 <script src="config/config.js"></script>
-<script src="noyau.js?v=a0832c9d"></script>
-<script src="themes.js?v=99d8b346"></script>
+<script src="noyau.js?v=ebfe47e5"></script>
+<script src="themes.js?v=31800299"></script>
 <link rel="preload" href="polices/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="commun.css?v=5b436a95">
+<link rel="stylesheet" href="commun.css?v=0d005bbb">
 <style>
 /* Layout : en-tête collant en verre (retour, actualiser, titre) ; une carte par source de données
    (résumé coloré en tête, détails dépliables) */
@@ -283,75 +283,12 @@ const part = (title, j, inner) => `<details class="part glass ${j.lvl}" data-par
 /* Thème de couleurs (gardé sur cet appareil, appliqué à toutes les pages) — liste, calcul et thème perso : themes.js */
 const MODE_DEF = CFG('apparence.mode', 'auto');   // choix de départ d'un nouvel appareil (le thème de départ : Themes.defaut())
 const modeNow = () => { try{ return localStorage.getItem('mode') || MODE_DEF; }catch{ return 'auto'; } };
-const PZ = {ouvert:false, c:null, nom:''};          // formulaire « Créer mon thème »
-const PZ_DEPART = ['#ff6b6b', '#ffa36c', '#c06c84', '#6c5b7b', '#355c7d'];
+/* v222 : le choix du thème, des polices et de l'icône est dans apparence.html */
 function themeHTML(){
-  const cur = Themes.actuel(), p = Themes.perso();
-  return `<div id="themeCard" style="display:flex;flex-direction:column;align-items:stretch;gap:6px">
-    <div class="modes" role="radiogroup" aria-label="Mode clair ou sombre">${[['auto', 'Défaut'], ['clair', 'Clair'], ['sombre', 'Sombre']].map(([v, t]) => `<button type="button" role="radio" aria-checked="${v === modeNow()}" data-mode="${v}"${v === 'auto' ? ' title="Suit le réglage de l\'iPhone"' : ''}>${t}</button>`).join('')}</div>
-    <div class="pals" role="radiogroup" aria-label="Thème de couleurs">${Themes.liste().map(t => `<button type="button" class="pl-row" role="radio" aria-checked="${t.id === cur}" data-pal="${t.id}">
-      <span class="pal" aria-hidden="true">${t.c.map(c => `<i style="background:${esc(c)}"></i>`).join('')}</span><span class="pl-t"><b>${esc(t.nom)}</b><small>${esc(t.d)}</small></span><span class="ok" aria-hidden="true"></span></button>`).join('')}
-      ${PZ.ouvert ? '' : `<button type="button" class="pl-row pl-add" data-perso="ouvrir"><span class="pl-plus" aria-hidden="true">${p ? '✎' : '＋'}</span><span class="pl-t"><b>${p ? 'Modifier mon thème' : 'Créer mon thème'}</b><small>À partir d'une palette coolors.co ou de 5 couleurs</small></span></button>`}</div>
-    ${PZ.ouvert ? persoHTML(p) : ''}
-    <b style="margin-top:8px">Police des titres</b>
-    <div class="pals" role="radiogroup" aria-label="Police des titres"><style>${Themes.facesPolices()}</style>${Themes.polices.map(P => `<button type="button" class="pl-row" role="radio" aria-checked="${P.id === Themes.policeKiosk()}" data-police="${P.id}">
-      <span class="pl-t"><b style="${P.famille ? `font-family:${esc(P.famille)};font-size:1.1em` : ''}">${esc(P.nom)}</b><small>${esc(P.d)}</small></span><span class="ok" aria-hidden="true"></span></button>`).join('')}</div>
-    <p class="note" style="margin:2px 0 0">Les titres seulement : textes et chiffres restent dans la police de KiosK.</p>
-    <b style="margin-top:8px">Icône de l'appli</b>
-    <div class="logos" role="radiogroup" aria-label="Icône de l'appli">${Themes.logos.map(l => `<button type="button" role="radio" class="lg" aria-checked="${l.id === Themes.logoActuel()}" data-logo="${l.id}"><span class="lg-i">${Themes.logoSVG(l.id)}</span><small>${esc(l.nom)}</small></button>`).join('')}</div>
-    <p class="note" style="margin:2px 0 0">Aux couleurs du thème choisi. Sur l'écran d'accueil, l'iPhone garde l'icône du jour où elle a été ajoutée : pour la changer, fais d'abord une sauvegarde (ou active la synchronisation), supprime l'icône, puis rajoute-la depuis Safari (Partager › Sur l'écran d'accueil) et restaure tes réglages.</p>
-    <p class="note" style="margin:2px 0 0">Appliqué à toutes les pages de cet appareil.${p ? ' Ton thème perso est partagé avec tes autres appareils par la synchronisation.' : ''}</p></div>`;
+  const r = Themes.roles(), n = id => (Themes.toutesPolices.find(p => p.id === id) || {}).nom || 'Geist';
+  return `<p class="note">Palette, polices et icône se choisissent maintenant dans l'écran Apparence. Polices : ${esc(n(r.titres))} pour les titres, ${esc(r.sous === 'idem' ? n(r.titres) : n(r.sous))} pour les sous-titres, ${esc(n(r.corps))} pour le texte.</p>
+    <div class="actions" style="margin-top:10px"><a class="btn main" href="apparence.html?retour=etat">Ouvrir Apparence</a></div>`;
 }
-const AV_DEF = {fond:'#d5d9de', texte:'#1c2128', accent:'#00b4ff'};
-/* réglages avancés lus dans le formulaire (v48) : seulement ceux cochés */
-function pzAvance(){
-  const av = {};
-  document.querySelectorAll('[data-pza]').forEach(i => { if (!i.disabled) av[i.dataset.pza] = i.value; });
-  const n = document.querySelector('[data-pza-neon]'), t = document.querySelector('[data-pza-taches]');
-  if (n && n.checked) av.neon = true; if (t && +t.value !== 100) av.taches = +t.value;
-  return Object.keys(av).length ? av : null;
-}
-function persoHTML(p){
-  const c = PZ.c || (p ? p.c : PZ_DEPART), AVc = PZ.av || (p && p.av) || {};
-  return `<div class="pz" id="pz"><b>${p ? 'Modifier mon thème' : 'Créer mon thème'}</b>
-    <label class="note">Lien coolors.co ou codes couleur<input id="pzTxt" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://coolors.co/ff6b6b-ffa36c-c06c84-…"></label>
-    <div class="pz-c" role="group" aria-label="Couleurs du thème">${[0, 1, 2, 3, 4].map(i => `<input type="color" data-pzc="${i}" value="${esc(c[i] || c[i % c.length])}" aria-label="Couleur ${i + 1}">`).join('')}</div>
-    <details class="pz-av"${PZ.av ? ' open' : ''}><summary class="note"><b>Avancé</b> : imposer le fond, le texte, l'accent</summary>
-      <div class="pz-avg">
-        ${[['fond', 'Fond (clair)'], ['texte', 'Texte (clair)'], ['accent', 'Accent']].map(([k, t]) => `<label class="note pz-al"><input type="checkbox" data-pza-on="${k}"${AVc[k] ? ' checked' : ''}>${t}<input type="color" data-pza="${k}" value="${esc(AVc[k] || AV_DEF[k])}"${AVc[k] ? '' : ' disabled'}></label>`).join('')}
-        <label class="note pz-al"><input type="checkbox" data-pza-neon${AVc.neon ? ' checked' : ''}>Néon : garder l'accent vif tel quel</label>
-        <label class="note pz-al">Taches du fond<input type="range" min="0" max="100" step="10" data-pza-taches value="${AVc.taches ?? 100}"><span>${AVc.taches ?? 100} %</span></label>
-      </div>
-      <p class="note">Exemple : fond gris clair #D5D9DE, texte #1C2128, accent bleu néon #00B4FF avec « Néon », taches à 20 %. Le mode sombre reste calculé (l'accent s'y applique aussi).</p>
-    </details>
-    <label class="note">Nom<input id="pzNom" type="text" maxlength="30" autocomplete="off" value="${esc(PZ.nom || (p ? p.nom : 'Mon thème'))}"></label>
-    <div class="actions"><button type="button" class="btn main" data-perso="garder">Enregistrer</button><button type="button" class="btn" data-perso="annuler">Annuler</button>${p ? '<button type="button" class="btn pz-del" data-perso="effacer">Supprimer</button>' : ''}</div>
-    <p class="note">Aperçu en direct sur cette page (clair et sombre sont calculés à partir des couleurs). Sur coolors.co : « Generate » jusqu'à une palette qui te plaît, puis copie l'adresse de la page.</p></div>`;
-}
-const pzCouleurs = () => [...document.querySelectorAll('[data-pzc]')].map(i => i.value);
-const pzApercu = () => { PZ.av = pzAvance(); Themes.apercu(pzCouleurs(), PZ.av); };
-function themeRedessiner(focus){
-  const el = $('#themeCard'); if (!el) return; const tmp = document.createElement('div'); tmp.innerHTML = themeHTML(); el.replaceWith(tmp.firstElementChild);
-  if (focus){ const f = document.querySelector(focus); if (f) f.focus(); }
-}
-document.addEventListener('input', e => {
-  if (e.target.id === 'pzTxt'){ const l = Themes.lireCouleurs(e.target.value); if (l.length < 2) return;
-    document.querySelectorAll('[data-pzc]').forEach((x, i) => { x.value = l[i % l.length]; }); PZ.c = pzCouleurs(); pzApercu(); return; }
-  if (e.target.matches('[data-pzc]')){ PZ.c = pzCouleurs(); pzApercu(); return; }
-  if (e.target.matches('[data-pza],[data-pza-taches]')){ if (e.target.matches('[data-pza-taches]')) e.target.nextElementSibling.textContent = e.target.value + ' %'; pzApercu(); return; }
-  if (e.target.matches('[data-pza-on]')){ const i = document.querySelector(`[data-pza="${e.target.dataset.pzaOn}"]`); if (i) i.disabled = !e.target.checked; pzApercu(); return; }
-  if (e.target.matches('[data-pza-neon]')){ pzApercu(); return; }
-  if (e.target.id === 'pzNom') PZ.nom = e.target.value;
-});
-document.addEventListener('click', e => {
-  const z = e.target.closest('[data-perso]'); if (!z) return;
-  const a = z.dataset.perso;
-  if (a === 'ouvrir'){ PZ.ouvert = true; PZ.c = null; PZ.av = null; PZ.nom = ''; themeRedessiner('#pzTxt'); pzApercu(); return; }
-  if (a === 'annuler'){ PZ.ouvert = false; PZ.c = null; PZ.av = null; Themes.apercu(null); themeRedessiner(); return; }
-  if (a === 'garder'){ Themes.enregistrerPerso(($('#pzNom') || {}).value || 'Mon thème', pzCouleurs(), pzAvance()); PZ.ouvert = false; PZ.c = null; PZ.av = null; themeRedessiner(); return; }
-  if (a === 'effacer'){ if (!confirm('Supprimer ton thème perso (sur tous tes appareils synchronisés) ?')) return; Themes.effacerPerso(); PZ.ouvert = false; PZ.c = null; themeRedessiner(); }
-});
-window.addEventListener('synchro:prefs', () => { if (!PZ.ouvert) themeRedessiner(); });
 
 /* Rafraîchissement automatique sur cet iPhone (les tâches GitHub, elles, continuent de tourner) */
 const AUTO = [
@@ -373,7 +310,7 @@ function autoHTML(){
 /* v48 : regroupé par thèmes — Contenu · Paramétrage · Technique */
 const grp = t => `<h2 class="grp">${t}</h2>`;
 const groupes = tech => cotesPart() + tvPart()
-  + grp('Paramétrage') + part('Thème et icône', {lvl:'ok', msg:((Themes.liste().find(t => t.id === Themes.actuel()) || {}).nom || 'Thème') + ' · ' + ({auto:'mode de l\'appareil', clair:'clair', sombre:'sombre'})[modeNow()]}, themeHTML()) + autoHTML() + syncHTML() + qm27Part() + sauvHTML()
+  + grp('Paramétrage') + part('Apparence', {lvl:'ok', msg:((Themes.liste().find(t => t.id === Themes.actuel()) || {}).nom || 'Thème') + ' · ' + ({auto:'mode de l\'appareil', clair:'clair', sombre:'sombre'})[modeNow()]}, themeHTML()) + autoHTML() + syncHTML() + qm27Part() + sauvHTML()
   + grp('Technique') + tech + confPart() + pronosPart();
 /* v170 : parties de QM27 restées dans KiosK sur cet appareil (QM27 est une appli à part depuis la v169 ; sur iPhone, l'appli QM27 a son
    propre stockage) : lien pour ouvrir le jeu ici, les envoyer par la synchro ou les exporter, puis les récupérer dans l'appli QM27 */
@@ -591,26 +528,10 @@ document.addEventListener('change', e => {
   const n = tmp.firstElementChild; n.open = true; d.replaceWith(n);
   const again = n.querySelector(`[data-auto="${c.dataset.auto}"]`); if (again) again.focus();
 });
-document.addEventListener('click', e => {
-  const m = e.target.closest('[data-mode]');
-  if (m){ const v = m.dataset.mode, d = document.documentElement;
-    try{ if (v === MODE_DEF) localStorage.removeItem('mode'); else localStorage.setItem('mode', v); }catch{}
-    if (v === 'auto') delete d.dataset.theme; else d.dataset.theme = v === 'clair' ? 'light' : 'dark';
-    document.querySelectorAll('[data-mode]').forEach(x => x.setAttribute('aria-checked', x.dataset.mode === v)); return; }
-  const lg = e.target.closest('[data-logo]');
-  if (lg){ Themes.choisirLogo(lg.dataset.logo); document.querySelectorAll('[data-logo]').forEach(x => x.setAttribute('aria-checked', x.dataset.logo === lg.dataset.logo)); return; }
-  const po = e.target.closest('button[data-police]');   // v126 : police des titres (bouton seulement : <html> porte aussi data-police)
-  if (po){ Themes.choisirPolice(po.dataset.police); document.querySelectorAll('button[data-police]').forEach(x => x.setAttribute('aria-checked', x.dataset.police === po.dataset.police)); return; }
-  const b = e.target.closest('[data-pal]'); if (!b) return;
-  const v = b.dataset.pal; PZ.ouvert = false; PZ.c = null;
-  Themes.choisir(v);
-  document.querySelectorAll('[data-pal]').forEach(x => x.setAttribute('aria-checked', x.dataset.pal === v));
-  themeRedessiner();
-});
 /* ---------- Sauvegarde : tes réglages et données personnelles dans un code à garder (Notes…), chiffré avec ton code ---------- */
 const REGLAGES = ['cotes:cle', 'synchro:cfg', 'synchro:etat', 'invest:lignes', 'invest:reglages', 'invest:pin', 'invest:perimetre', 'invest:widget-per', 'invest:versements', 'coffre:chiffre', 'coffre:items',
   'sport:favoris', 'sport:reduites', 'actus:langue', 'videos:abos', 'videos:liste', 'videos:vus', 'videos:yt-chaine',
-  'lieu:favoris', 'lieu:actuel', 'palette', 'mode', 'theme:perso', 'logo', 'police', 'qm27:police', 'tv:favoris', 'tv:liste', 'tv:vus', 'tv:onglet', 'tv:cats', 'tv:relais', 'accueil:tv', 'rafraichissement', 'spotify:client', 'musique:source'];
+  'lieu:favoris', 'lieu:actuel', 'palette', 'mode', 'theme:perso', 'logo', 'police', 'police:sous', 'police:corps', 'qm27:police', 'tv:favoris', 'tv:liste', 'tv:vus', 'tv:onglet', 'tv:cats', 'tv:relais', 'accueil:tv', 'rafraichissement', 'spotify:client', 'musique:source'];
 const B64 = {de:u => { let t = ''; for (let i = 0; i < u.length; i += 8192) t += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(t); }, vers:s => Uint8Array.from(atob(s), c => c.charCodeAt(0))};
 async function cleDe(pin, sel, tours = 150000){
   const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveKey']);
@@ -779,7 +700,7 @@ load();
 
 </style>
 <div class="ptr" id="ptr" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg></div>
-<script src="commun.js?v=fc411b5f"></script>
+<script src="commun.js?v=248fecf8"></script>
 <!-- ==FIN TIRER== -->
 </body>
 </html>

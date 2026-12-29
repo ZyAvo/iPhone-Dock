@@ -1,4 +1,4 @@
-// mon-ecran-version: fc411b5f
+// mon-ecran-version: 248fecf8
 /* Mon Écran — comportements communs à toutes les pages (v53 ; avant : recopiés dans chaque page).
    Chargé en fin de page, après le code de la page : rond de toucher, mise en mémoire (service worker) et avis de nouvelle version,
    « tirer pour rafraîchir » (si la page a un #ptr). Pas de rechargement automatique pendant une lecture vidéo
@@ -47,6 +47,19 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
     fetch(location.pathname, {cache:'no-cache'}).catch(() => {});
   });
 }
+
+/* v222 : appli « Trading » (trading.html, appli iPhone à part) : sur les autres pages utiles, une barre en bas ramène à Trading, sans retour vers KiosK (v223 : trading.html a sa propre barre) */
+(() => {
+  let m = null; try{ m = sessionStorage.getItem('trading'); }catch{} if (m !== 'app') return;
+  const ici = location.pathname.split('/').pop().replace(/^trading$/, 'trading.html'), P = [['trading.html', 'Trading', '<path d="M3 15h18M3 15l5-6 4 3 6-8"/>'],
+    ['apparence.html', 'Apparence', '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17A8.5 8.5 0 0 0 12 3.5z" fill="currentColor"/>'], ['etat.html', 'Synchro', '<path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20v-4h-4"/>']];
+  if (ici === 'trading.html') return;
+  document.documentElement.classList.add('trading');
+  const n = document.createElement('nav'); n.className = 'tr-nav'; n.setAttribute('aria-label', 'Trading');
+  n.innerHTML = P.map(([u, t, s]) => `<a href="${u}"${u === ici ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${s}</svg>${t}</a>`).join('');
+  n.addEventListener('click', e => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); if (a.getAttribute('href') !== ici) location.replace(a.href); });   // pas d'empilement : le geste « retour » ne parcourt pas les onglets
+  document.body.appendChild(n);
+})();
 
 (() => {
   const el = document.getElementById('ptr'), SEUIL = 78;
