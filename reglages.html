@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="mon-ecran-version" content="7d915cb0">
+<meta name="mon-ecran-version" content="c28179b0">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Réglages</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -18,7 +18,7 @@ img{max-width:100%}
 </style>
 <script src="config/config.js"></script>
 <script src="noyau.js?v=ebfe47e5"></script>
-<script src="themes.js?v=31800299"></script>
+<script src="themes.js?v=0c2acbe4"></script>
 <link rel="preload" href="polices/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="commun.css?v=0d005bbb">
 <style>
@@ -440,7 +440,6 @@ const PERSO = [
   {ico:'meteo', t:'Villes météo', d:'Écran d\'accueil : lieux enregistrés', url:'index.html?ouvrir=villes', widget:'meteo'},
   {ico:'musique', t:'Spotify', d:'Écran d\'accueil : connexion du widget', url:'index.html?ouvrir=spotify', widget:'spotify'},
   {ico:'porte', t:'Réglages des placements', d:'Page Trading : cible, fiscalité, code', url:'trading.html?ouvrir=reglages', page:'invest'},
-  {ico:'theme', t:'Apparence', d:'Palettes, polices des titres et du texte, icône', url:'apparence.html?retour=reglages'},
   {ico:'synchro', t:'Sauvegarde et synchronisation', d:'Page État', url:'etat.html'},
 ];
 const MARQUE_KIOSK = '<span class="k-marque"><svg class="k-logo" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="9.2" height="9.2" rx="2.6"/><rect x="12.8" y="2" width="9.2" height="9.2" rx="2.6" opacity=".6"/><rect x="2" y="12.8" width="9.2" height="9.2" rx="2.6" opacity=".78"/><rect x="12.8" y="12.8" width="9.2" height="9.2" rx="2.6" opacity=".4"/></svg><span class="k-nom">KiosK</span></span>';   // v75
@@ -599,7 +598,8 @@ function rendreMenu(){
   const N = M.enAttente(), ne = N.filter(m => m.nonEnvoyee).length;
   const sy = !Noyau.synchro.actif() ? 'Synchronisation pas activée : les choix restent sur cet appareil'
     : N.length ? `${N.length} choix en attente de report${ne ? ` (dont ${ne} pas encore envoyé${ne > 1 ? 's' : ''})` : ''}` : 'Rien en attente : le classeur est à jour';
-  $('#menu').innerHTML = `<div class="groupe glass"><h2>Choix du classeur</h2>${choix}</div>
+  $('#menu').innerHTML = `<div class="groupe glass"><h2>Apparence</h2>${ligne('apparence.html?retour=reglages', 'theme', 'Couleurs, style et polices', `Palette ${esc((Themes.liste().find(t => t.id === Themes.actuel()) || {}).nom || 'Bleu')}, style ${Themes.style() === 'net' ? 'net' : 'verre'}`, false)}</div>
+    <div class="groupe glass"><h2>Choix du classeur</h2>${choix}</div>
     <div class="groupe glass"><h2>Mes choix personnels</h2>${perso}<p class="ptit">Gardés dans l'appli et partagés entre tes appareils par la synchronisation (pas dans le classeur).</p></div>
     <div class="groupe glass"><h2>Report dans le classeur</h2>${ligne('etat.html', 'synchro', 'Synchro et report', esc(sy), false)}
       <p class="ptit">Tes choix partent groupés dans <b>config/modifs.json</b> ; la tâche « Configuration » les reporte dans <b>configuration.xlsx</b>, qui reste la référence.${CAT && CAT.genere ? ` Catalogue du ${new Date(CAT.genere).toLocaleString('fr-FR', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'})}.` : ''}</p></div>`;

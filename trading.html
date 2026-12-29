@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="mon-ecran-version" content="dd59418f">
+<meta name="mon-ecran-version" content="afa4c19a">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Trading</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -19,7 +19,7 @@ img{max-width:100%}
 try{ if (!document.referrer || new URL(document.referrer).origin !== location.origin) sessionStorage.setItem('trading', 'app'); }catch{}</script>
 <script src="config/config.js"></script>
 <script src="noyau.js?v=ebfe47e5"></script>
-<script src="themes.js?v=31800299"></script>
+<script src="themes.js?v=0c2acbe4"></script>
 <script>/* page désactivée dans Réglages › Pages et widgets : on s'arrête là (aucun chargement) */Noyau.accueil.garde('invest');</script>
 <link rel="apple-touch-icon" href="icones/trading-180.png">
 <link rel="manifest" href="manifest-trading.json">
@@ -53,7 +53,7 @@ h1,h2{margin:0;font-weight:600;letter-spacing:-.015em}h1{font-size:28px;line-hei
 .tr-mt{display:flex;align-items:baseline;justify-content:space-between;gap:12px}.tr-mt .grand{font-size:clamp(34px, 11.8vw, 46px);line-height:1;letter-spacing:-.02em;white-space:nowrap}#hQd{font-size:14px;color:var(--tr-hs);text-align:right}
 .tr-duo{display:grid;grid-template-columns:1fr 1fr;gap:12px}.tr-leg{display:flex;align-items:center;gap:7px;font-size:14px;color:var(--tr-hs)}.tr-leg i{width:10px;height:10px;box-shadow:0 0 0 1px var(--tr-hs)}.tr-duo .grand{display:block;font-size:21px;line-height:1.2;white-space:nowrap}.tr-duo .gag{color:var(--tr-hg)}.tr-duo .per{color:var(--tr-hp)}
 .tr-ch{position:relative;height:150px;touch-action:pan-y;cursor:crosshair}.tr-ch svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.tr-fil{position:absolute;width:1.5px;margin-left:-.75px;background:var(--tr-hi)}.tr-pt{position:absolute;width:9px;height:9px;margin:-4.5px;border-radius:50%;background:var(--tr-hi)}
-.tr-per{display:grid;grid-template-columns:repeat(4,1fr)}.tr-per button{height:44px;border-radius:12px;font-size:14px;font-weight:500;color:var(--tr-hs)}.tr-per button[aria-pressed="true"]{background:var(--tr-hi);color:var(--tr-hero);font-weight:600}
+.tr-per{display:grid;grid-template-columns:repeat(6,auto)}.tr-per button{height:44px;border-radius:12px;font-size:14px;font-weight:500;color:var(--tr-hs)}.tr-per button[aria-pressed="true"]{background:var(--tr-hi);color:var(--tr-hero);font-weight:600}
 .tr-ph{margin:0;font-size:15px;line-height:1.45;color:var(--tr-hs);min-height:44px}
 .tr-hero :focus-visible{outline-color:var(--tr-hi)}
 /* rangées */
@@ -294,9 +294,9 @@ html.desk .tr-hero .tr-tete{max-width:none}html.desk .tr-ch{height:230px}html.de
 <main id="out"></main>
 <nav class="tr-nav2" id="trNav" aria-label="Trading"></nav>
 <div class="sheet-bg" id="sheetBg" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"></div></div>
-<script src="trading-placements.js?v=a7e4bef4"></script>
+<script src="trading-placements.js?v=b0ea8b06"></script>
 <script src="trading-robots.js?v=f29d9806"></script>
-<script src="trading.js?v=3ed151d3"></script>
+<script src="trading.js?v=e137f2d9"></script>
 <div class="ptr" id="ptr" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg></div>
 <script src="commun.js?v=248fecf8"></script>
 </body>

@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="mon-ecran-version" content="412c4106">
+<meta name="mon-ecran-version" content="f26abea7">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Apparence</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -18,7 +18,7 @@ img{max-width:100%}
 </style>
 <script src="config/config.js"></script>
 <script src="noyau.js?v=ebfe47e5"></script>
-<script src="themes.js?v=31800299"></script>
+<script src="themes.js?v=0c2acbe4"></script>
 <link rel="preload" href="polices/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="commun.css?v=0d005bbb">
 <style>
@@ -173,6 +173,11 @@ main .wrap{padding-block:14px 40px;display:flex;flex-direction:column;gap:12px}
 .pt .b{display:flex;height:56px;border-radius:11px;overflow:hidden}.pt .b i{flex:1}
 .pt b{font-size:.9rem;padding:0 4px;line-height:1.25}.pt small{font-size:.76rem;color:var(--ink-soft);padding:0 4px;line-height:1.35}
 .pt[aria-checked="true"]{border-color:var(--accent)}
+.styles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.st{display:flex;flex-direction:column;gap:3px;text-align:left;border-radius:16px;padding:6px 6px 10px;border:2px solid transparent;background:var(--card)}.st[aria-checked="true"]{border-color:var(--accent)}
+.st b{font-size:.9rem;padding:5px 4px 0}.st small{font-size:.76rem;color:var(--ink-soft);padding:0 4px;line-height:1.35}
+.st span{display:flex;flex-direction:column;gap:5px;height:72px;border-radius:11px;overflow:hidden;padding:0 8px;background:var(--base);border:1px solid var(--line)}.st span i{height:22px;margin:0 -8px 2px;flex:none}.st span em{height:15px;border-radius:5px}
+.st.verre span{background:radial-gradient(circle at 10% 10%, color-mix(in oklab, var(--accent) 55%, transparent), transparent 65%), radial-gradient(circle at 95% 95%, color-mix(in oklab, var(--accent) 35%, transparent), transparent 60%), var(--base)}.st.verre em{background:color-mix(in oklab, var(--base) 55%, transparent)}
+.st.net span i{background:var(--accent)}.st.net em{background:color-mix(in oklab, var(--ink) 9%, var(--base))}
 .champ{display:flex;flex-direction:column;gap:6px;font-size:.86rem;color:var(--ink-soft)}
 .champ input{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 12px;width:100%;min-width:0}
 .coul{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
@@ -233,6 +238,9 @@ function couleurs(){
   const cur = Themes.actuel(), L = Themes.liste(), l = L.filter(t => genre === 'tout' || t.g === genre), p = palActuelle();
   return `<section class="card glass"><h2>Couleurs</h2>
     <div class="choix trois" role="radiogroup" aria-label="Clair ou sombre">${[['auto', 'Auto'], ['clair', 'Clair'], ['sombre', 'Sombre']].map(([v, t]) => `<button type="button" role="radio" aria-checked="${v === mode()}" data-mode="${v}">${t}</button>`).join('')}</div>
+    <h3>Style des pages</h3>
+    <div class="styles" role="radiogroup" aria-label="Style des pages">${[['verre', 'Verre', 'Dégradés et transparences'], ['net', 'Net', 'Couleurs unies, comme Trading']].map(([v, t, d]) => `<button type="button" class="st ${v}" role="radio" aria-checked="${v === Themes.style()}" data-style="${v}"><span aria-hidden="true"><i></i><em></em><em></em></span><b>${t}</b><small>${d}</small></button>`).join('')}</div>
+    <h3>Palette</h3>
     <label class="champ">Coller une palette de coolors.co<input id="lien" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://coolors.co/palette/264653-2a9d8f…"></label>
     <p class="msg${avis ? ' non' : ''}" id="lienMsg" role="status">${avis || 'L\'adresse de la page ou les codes des couleurs suffisent.'}</p>
     ${ED ? '' : `<div class="actions"><a class="btn" href="https://coolors.co/palettes/popular" target="_blank" rel="noopener">Chercher sur Coolors</a><button type="button" class="btn" data-ed="neuf">Choisir 5 couleurs</button></div>`}
@@ -285,6 +293,7 @@ document.addEventListener('input', e => {
 document.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return; const x = t.dataset;
   if (x.mode){ const d = document.documentElement; LS.set('mode', x.mode === MODE_DEF ? null : x.mode); if (x.mode === 'auto') delete d.dataset.theme; else d.dataset.theme = x.mode === 'clair' ? 'light' : 'dark'; rendre(); }
+  else if (x.style){ Themes.choisirStyle(x.style); rendre(); }
   else if (x.genre){ genre = x.genre; rendre(); }
   else if (x.pal){ ED = null; Themes.choisir(x.pal); rendre(); }
   else if (x.ed === 'neuf') ouvrir({c:['#ff6b6b', '#ffa36c', '#c06c84', '#6c5b7b', '#355c7d']});
@@ -296,7 +305,7 @@ document.addEventListener('click', e => {
   else if (x.pol){ Themes.choisirRole(role, x.pol); rendre(); }
   else if (x.duo){ const [, a, s, c] = DUOS[x.duo]; Themes.choisirRole('titres', a); Themes.choisirRole('sous', s); Themes.choisirRole('corps', c); rendre(); }
   else if (x.logo){ Themes.choisirLogo(x.logo); rendre(); }
-  else if ('zero' in x){ ED = null; genre = 'tout'; Themes.choisir(Themes.defaut()); for (const [k, v] of [['titres', 'geist'], ['sous', 'idem'], ['corps', 'geist']]) Themes.choisirRole(k, v); Themes.choisirLogo('origine'); rendre(); }
+  else if ('zero' in x){ ED = null; genre = 'tout'; Themes.choisir(Themes.defaut()); Themes.choisirStyle('verre'); for (const [k, v] of [['titres', 'geist'], ['sous', 'idem'], ['corps', 'geist']]) Themes.choisirRole(k, v); Themes.choisirLogo('origine'); rendre(); }
 });
 addEventListener('synchro:prefs', () => { if (!ED) rendre(); });
 rendre(); $('#faces').textContent = Themes.facesPolices(true);          // les polices de la liste ne sont chargées qu'ici

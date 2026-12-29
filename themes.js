@@ -1,4 +1,4 @@
-// mon-ecran-version: 31800299
+// mon-ecran-version: 0c2acbe4
 /* Mon Écran — thèmes de couleurs (v42), communs à toutes les pages.
    Chargé dans <head> juste après noyau.js : applique le thème et le mode choisis dans État avant l'affichage,
    écrit les couleurs du thème et le fond dégradé (calque fixe : sur iPhone, Safari ignore « background-attachment:fixed »
@@ -163,10 +163,28 @@ const decl = o => Object.entries(o).map(([k, v]) => `--${k}:${v}`).join(';');
 function cssDe(t){
   const sel = t.id === 'bleu' ? [':root:not([data-palette])', ':root[data-palette="bleu"]'] : [`:root[data-palette="${t.id}"]`];
   const {clair, sombre} = variables(t);
+  let N = ''; try{ const n = s => sel.map(x => x + '[data-fond="net"]' + s).join(','), c = netDe(t, clair, false), d = netDe(t, sombre, true);   // v224 : style « Net »
+    N = `${n('')}{${decl(c)}}\n@media (prefers-color-scheme: dark){${n(':not([data-theme="light"])')}{${decl(d)}}}\n${n('[data-theme="dark"]')}{${decl(d)}}\n`; }catch{}
   return `${sel.join(',')}{${decl(clair)}}\n`
     + `@media (prefers-color-scheme: dark){${sel.map(s => s + ':not([data-theme="light"])').join(',')}{${decl(sombre)}}}\n`
-    + `${sel.map(s => s + '[data-theme="dark"]').join(',')}{${decl(sombre)}}\n`;
+    + `${sel.map(s => s + '[data-theme="dark"]').join(',')}{${decl(sombre)}}\n` + N;
 }
+/* v224 : style « Net » (celui de la page Trading) : fond uni, cartes opaques à filet, en-tête en couleur. Tiré de la même palette, contrastes compris (Themes.trading) */
+function netDe(t, v, nuit){
+  const D = nuit ? {base:'#08121f', ink:'#e7ecef', 'ink-soft':'#a7b6c4', accent:'#a3cef1', 'on-accent':'#08121f'} : {base:'#e7ecef', ink:'#10233a', 'ink-soft':'#56636f', accent:'#274c77', 'on-accent':'#e7ecef'};
+  const T = window.Themes.trading({...D, ...v}), rien = 'transparent';
+  return {'blob-1':rien, 'blob-2':rien, 'blob-3':rien, 'blob-4':rien, glass:T['tr-surf'], 'glass-tint':T['tr-surf'], 'rim-1':T['tr-line'], 'rim-2':T['tr-line'], 'rim-3':T['tr-line'], spec:rien, shadow:'none', card:T['tr-surf'], panel:v.base || D.base, sheet:T['tr-surf'], 'sheet-solid':T['tr-surf'],
+    line:T['tr-line'], 'ink-soft':T['tr-soft'], 'ink-faint':T['tr-soft'], accent:T['tr-acc'], 'on-accent':T['tr-on'], head:T['tr-hero'], ...Object.fromEntries(['tr-hero', 'tr-hi', 'tr-hs'].map(k => [k, T[k]]))};
+}
+const NET = `:root[data-fond="net"] body::after{background-image:none!important}
+:root[data-fond="net"] .glass:not(#sheet){-webkit-backdrop-filter:none;backdrop-filter:none}
+:root[data-fond="net"] body>header{--ink:var(--tr-hi);--ink-soft:var(--tr-hs);--ink-faint:var(--tr-hs);--accent:var(--tr-hi);--on-accent:var(--tr-hero);--line:rgba(255,255,255,.2);--card:rgba(255,255,255,.1);--glass:rgba(255,255,255,.12);--glass-tint:rgba(255,255,255,.12);--base:var(--tr-hero);--accent-soft:rgba(255,255,255,.14);--rim-1:transparent;--rim-2:transparent;--rim-3:transparent;background:var(--tr-hero);color:var(--tr-hi);-webkit-backdrop-filter:none;backdrop-filter:none}
+:root[data-fond="net"] body:has(>header)::before{background:var(--tr-hero)!important}
+:root[data-fond="net"] .w-clock{--ink:var(--tr-hi);--ink-soft:var(--tr-hs);--ink-faint:var(--tr-hs);--accent:var(--tr-hi);--glass:var(--tr-hero);--glass-tint:var(--tr-hero);--rim-1:transparent;--rim-2:transparent;--rim-3:transparent;color:var(--tr-hi)}
+`;
+const styleIci = () => { if (dansJeu() || /(?:^|\/)trading(?:\.html)?\/?$/.test(location.pathname)) return 'verre'; return LS.lire('fond') === 'net' ? 'net' : 'verre'; };
+function poserStyle(){ const d = document.documentElement; if (styleIci() === 'net') d.dataset.fond = 'net'; else delete d.dataset.fond;
+  const m = document.querySelector('meta[name="theme-color"]'); if (m && !dansJeu() && !/trading/.test(location.pathname)){ if (m.dataset.o == null) m.dataset.o = m.content; const h = styleIci() === 'net' && getComputedStyle(d).getPropertyValue('--tr-hero').trim(); m.content = h || m.dataset.o; } }
 /* fond : calque fixe derrière la page (4 taches de couleur + grain très léger contre les bandes) */
 const GRAIN = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='.32'/%3E%3C/svg%3E\")";
 const taches = esp => `radial-gradient(${esp}62% 44% at 6% 4%, var(--blob-1), transparent 72%),`
@@ -198,7 +216,7 @@ function ecrireCSS(){
   const l = [...THEMES, ...persos(), ...(apercu ? [apercu] : [])];
   let el = document.getElementById('themes-css');
   if (!el){ el = document.createElement('style'); el.id = 'themes-css'; (document.head || document.documentElement).appendChild(el); }
-  el.textContent = FOND + l.map(t => { try{ return cssDe(t); }catch{ return ''; } }).join('');
+  el.textContent = FOND + NET + l.map(t => { try{ return cssDe(t); }catch{ return ''; } }).join('');
 }
 
 /* ---------- choix de l'appareil ---------- */
@@ -212,8 +230,8 @@ const modeJeu = () => { const m = LS.lire((JEU() || 'qm27') + ':mode'); return M
 function poserMode(){ const d = document.documentElement, m = dansJeu() ? modeJeu() : (LS.lire('mode') || CFGv('apparence.mode', ''));
   if (m === 'clair') d.dataset.theme = 'light'; else if (m === 'sombre') d.dataset.theme = 'dark'; else if (dansJeu()) delete d.dataset.theme; }
 const existe = id => id === 'bleu' || persos().some(t => t.id === id) || THEMES.some(t => t.id === id);
-function poser(id){ const d = document.documentElement; if (id && id !== 'bleu' && (existe(id) || id === 'apercu')) d.dataset.palette = id; else delete d.dataset.palette; }
-const actuel = () => { if (dansJeu()) return JEU_THEME; const p = LS.lire('palette') || DEF(); return existe(p) ? p : 'bleu'; };
+function poser(id){ poserStyle(); const d = document.documentElement; if (id && id !== 'bleu' && (existe(id) || id === 'apercu')) d.dataset.palette = id; else delete d.dataset.palette; }
+const actuel = () => { if (dansJeu()){ const j = LS.lire(JEU() + ':palette'); return j && existe(j) ? j : JEU_THEME; } const p = LS.lire('palette') || DEF(); return existe(p) ? p : 'bleu'; };
 
 function liste(){
   const choisis = CFGv('apparence.palettes', null), connus = CFGv('apparence.palettes_connues', null) || CONNUS_V41;
@@ -360,15 +378,17 @@ function poserRoles(){
 }
 const policeKiosk = () => { const p = LS.lire('police'); return POLICES.some(x => x.id === p) ? p : 'geist'; };
 const policeJeu = () => { const p = LS.lire((JEU() || 'qm27') + ':police'); return POLICES.some(x => x.id === p) ? p : 'kiosk'; };
+const corpsJeu = () => { const p = LS.lire((JEU() || 'qm27') + ':police:corps'); return (polDe(p) || {}).corps ? p : 'geist'; };   // v224 : police du texte dans le jeu
 const policeIci = () => { const j = dansJeu() ? policeJeu() : 'kiosk'; return j === 'kiosk' ? policeKiosk() : j; };
 function poserPolice(id){
   try{
     if (!dansJeu() && !id) return poserRoles();                                                 // v222 : KiosK, trois rôles ; les jeux gardent une police de titres
     const d = document.documentElement, P = POLICES.find(x => x.id === (id || policeIci())) || POLICES[0];
     let st = document.getElementById('police-titres'); if (!st){ st = document.createElement('style'); st.id = 'police-titres'; (document.head || d).appendChild(st); }
-    if (!P.fichier){ delete d.dataset.police; st.textContent = ''; return; }
+    const C = polDe(corpsJeu()) || POLICES[0], texte = dansJeu() && C.id !== 'geist' ? face(C) + `:root:root{--f-ui:${C.famille}}\n` : '';
+    if (!P.famille){ delete d.dataset.police; st.textContent = texte; return; }
     d.dataset.police = P.id;
-    st.textContent = face(P)
+    st.textContent = texte + face(P)
       + `:root[data-police="${P.id}"] :is(h1,h2,.grand):not(header *),:root[data-police="${P.id}"] :is(.sc-plaque,.sc-ecrit){font-family:${P.famille};${P.ajust || ''}}`;   // pas les titres d'en-tête (hauteur fixe) ; v132 : les étiquettes des pièces illustrées aussi ; v149 : et les écritures des scènes (.sc-ecrit)
   }catch(e){}
 }
@@ -379,6 +399,11 @@ window.Themes = {
   toutesPolices:POLICES.map(({id, nom, d, famille, g, corps}) => ({id, nom, d, famille, g:g || (id === 'geist' ? 'sans' : 'carac'), corps:id === 'geist' ? 1 : corps || 0})), roles,
   choisirRole(role, id){ const [k, def] = CLES_POL[role]; LS.ecrire(k, id === def || !(id === 'idem' || polDe(id)) ? null : id); rolesVus = null; poserPolice(); },
   apercuRoles(r){ rolesVus = r ? {...roles(), ...r} : null; poserPolice(); },
+  /* v224 : style des pages de KiosK (« verre » : dégradés et transparences ; « net » : aplats, comme Trading) */
+  style:() => LS.lire('fond') === 'net' ? 'net' : 'verre', choisirStyle(s){ LS.ecrire('fond', s === 'net' ? 'net' : null); poserStyle(); },
+  /* v224 : palette et police du texte propres au jeu (« grimoire » ou « geist » : réglage d'origine) */
+  choisirPaletteJeu(id){ LS.ecrire((JEU() || 'qm27') + ':palette', id === JEU_THEME || !existe(id) ? null : id); poser(actuel()); }, corpsJeu,
+  choisirCorpsJeu(id){ LS.ecrire((JEU() || 'qm27') + ':police:corps', id !== 'geist' && (polDe(id) || {}).corps ? id : null); poserPolice(); },
   persos, genres:['doux', 'vif', 'nature', 'sobre', 'sombre'],
   choisirPolice(id){ LS.ecrire('police', id === 'geist' || !POLICES.some(x => x.id === id) ? null : id); poserPolice(); },
   policeIci, modeJeu, choisirModeJeu(m){ LS.ecrire((JEU() || 'qm27') + ':mode', MODES.includes(m) ? m : null); poserMode(); },   // v169
@@ -409,6 +434,8 @@ window.Themes = {
     if (!id) id = perso() ? 'p-' + Date.now().toString(36) : 'perso';
     let r; if (id === 'perso') r = {...v, ...(plus.length ? {plus} : {})}; else { const i = plus.findIndex(x => x.id === id); if (i >= 0) plus[i] = {id, ...v}; else plus.push({id, ...v}); r = {...p, plus}; }
     LS.ecrire('theme:perso', JSON.stringify(r)); apercu = null; this.choisir(id); try{ window.Synchro && Synchro.prefsPlusTard && Synchro.prefsPlusTard(); }catch{} return id; },
+  /* v224 : ajoute une palette perso sans l'appliquer à KiosK (QM27) ; rend son identifiant */
+  ajouterPerso(nom, c){ const p = LS.lire('palette'), id = this.enregistrerPerso(nom, c); LS.ecrire('palette', p); this.rafraichir(); return id; },
   effacerPerso(id = 'perso'){ const p = lirePerso(), plus = (Array.isArray(p.plus) ? p.plus : []).filter(x => x.id !== id), r = id === 'perso' ? {} : {...p}; delete r.plus; if (plus.length) r.plus = plus;
     LS.ecrire('theme:perso', r.c || r.plus ? JSON.stringify(r) : null); if (LS.lire('palette') === id) LS.ecrire('palette', null); apercu = null; ecrireCSS(); poser(actuel()); poserIcones();
     try{ window.Synchro && Synchro.prefsPlusTard && Synchro.prefsPlusTard(); }catch{} },
@@ -418,6 +445,7 @@ window.Themes = {
 /* au chargement : thème, mode clair/sombre et mise en page PC, avant l'affichage */
 try{
   ecrireCSS(); poser(actuel()); poserIcones(); poserPolice();
+  document.addEventListener('DOMContentLoaded', poserStyle, {once:true}); matchMedia('(prefers-color-scheme: dark)').addEventListener('change', poserStyle);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', poserIcones, {once:true});
   const d = document.documentElement; poserMode();
   const q = matchMedia('(min-width:1024px) and (hover:hover) and (pointer:fine)');
@@ -425,5 +453,5 @@ try{
 }catch(e){}
 /* thème perso arrivé par la synchro, ou changé dans un autre onglet */
 window.addEventListener('synchro:prefs', () => { Themes.rafraichir(); poserPolice(); });
-window.addEventListener('storage', e => { if (e.key === 'theme:perso' || e.key === 'palette' || e.key === 'logo') Themes.rafraichir(); if (/^police/.test(e.key || '') || e.key === 'qm27:police' || e.key === 'dm27:police') poserPolice(); if (e.key === 'qm27:mode' && dansJeu()) poserMode(); });
+window.addEventListener('storage', e => { if (['theme:perso', 'palette', 'logo', 'fond', 'qm27:palette', 'dm27:palette'].includes(e.key)) Themes.rafraichir(); if (/^police/.test(e.key || '') || e.key === 'qm27:police' || e.key === 'dm27:police') poserPolice(); if (e.key === 'qm27:mode' && dansJeu()) poserMode(); });
 })();

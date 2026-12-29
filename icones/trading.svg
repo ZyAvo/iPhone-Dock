@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<defs>
+<linearGradient id="fond" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f3350"/><stop offset="1" stop-color="#061524"/></linearGradient>
+<linearGradient id="aire" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2fae85" stop-opacity=".62"/><stop offset="1" stop-color="#2fae85" stop-opacity=".06"/></linearGradient>
+<linearGradient id="or" gradientUnits="userSpaceOnUse" x1="330" y1="170" x2="660" y2="850"><stop offset="0" stop-color="#fff0b3"/><stop offset=".32" stop-color="#f3c64b"/><stop offset=".62" stop-color="#d79a1e"/><stop offset="1" stop-color="#f6d271"/></linearGradient>
+<filter id="ombre" x="-20%" y="-20%" width="140%" height="150%"><feGaussianBlur in="SourceAlpha" stdDeviation="16"/><feOffset dy="14"/><feComponentTransfer><feFuncA type="linear" slope=".6"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="1024" height="1024" fill="url(#fond)"/>
+<path d="M0 846 L150 760 L268 806 L420 640 L548 694 L716 456 L826 508 L1024 172 V1024 H0 Z" fill="url(#aire)"/>
+<path d="M-20 858 L150 760 L268 806 L420 640 L548 694 L716 456 L826 508 L1044 138" fill="none" stroke="#6fe0b4" stroke-opacity=".72" stroke-width="24" stroke-linejoin="round" stroke-linecap="round"/>
+<g filter="url(#ombre)" transform="translate(512 512) scale(1.17) translate(-490 -512)" fill="none" stroke="url(#or)" stroke-width="92" stroke-linecap="butt">
+<path d="M737.6 329.3 A254 254 0 1 0 737.6 694.7"/>
+<path d="M236 452.5 H640 M236 571.5 H604" stroke-width="66"/>
+</g>
+</svg>

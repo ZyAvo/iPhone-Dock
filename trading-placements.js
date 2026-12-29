@@ -1,4 +1,4 @@
-// mon-ecran-version: a7e4bef4
+// mon-ecran-version: b0ea8b06
 /* Page Trading : partie « placements » (v223 ; jusqu'à la v222 : invest.html). Calculs, fenêtres, verrou et synchro ; l'affichage est dans trading.js.
    ========== Réglages lus aussi par la tâche GitHub « Marchés » (outils/marches-data.mjs) ==========
    INDICES : le tableau « Marchés » (accueil:true → affiché aussi dans le widget de l'accueil).
@@ -137,7 +137,8 @@ function valeur(l){
   const jc = Math.floor((c.at || Date.now()) / DAY), auj = opsDe(l).filter(o => jourDe(o.d) >= jc), qa = auj.reduce((s, o) => s + (o.q || 0), 0), ma = auj.reduce((s, o) => s + o.m, 0);
   return {v:q * c.px * f, prev:(q - qa) * (c.prev ?? c.px) * f + ma, c, f};
 }
-const cout = l => l.compte === 'ct' ? (num(l.qte) != null && num(l.pru) != null ? num(l.qte) * num(l.pru) : null) : num(l.investi);
+const vide = l => l.type === 'cote' && num(l.qte) === 0;                     // v224 : fonds programmé, premier achat pas encore passé
+const cout = l => vide(l) ? 0 : l.compte === 'ct' ? (num(l.qte) != null && num(l.pru) != null ? num(l.qte) * num(l.pru) : null) : num(l.investi);
 
 function analyse(){
   const rows = LIGNES.map(l => ({l, ...valeur(l), cost:cout(l)}));
@@ -190,6 +191,21 @@ function tri(flux, valeur){             // flux : [{t (ms), m (versement +, retr
   for (let i = 0; i < 200; i++){ const mid = (lo + hi) / 2, f = npv(mid); if (Math.abs(f) < 1e-6) return mid; if (f * flo > 0){ lo = mid; flo = f; } else hi = mid; }
   return (lo + hi) / 2;
 }
+/* v224 : versements d'avant, faits sans historique : une seule ligne par compte au 01/01/2025 (dep:1), égale à ce que les parts d'aujourd'hui ont coûté moins les versements notés, arrondie à l'euro (x : montant exact).
+   REG.depart = {compte:1} : compte déjà traité. Ensuite, une correction de parts déplace cette ligne ; un ajout d'argent, lui, est noté à sa date. */
+const DEPART = '2025-01-01';
+const manque = c => LIGNES.reduce((s, l) => s + (l.compte === c ? cout(l) || 0 : 0), 0) - VERS.reduce((s, v) => s + (v.compte === c ? v.dep ? v.x ?? +v.montant : +v.montant || 0 : 0), 0);
+function bougeDepart(c, delta, force){
+  if (!(force || (REG.depart || {})[c]) || Math.abs(delta) < .005) return; const i = VERS.findIndex(v => v.dep && v.compte === c), x = Math.round(((i < 0 ? 0 : VERS[i].x ?? +VERS[i].montant) + delta) * 100) / 100;
+  if (i >= 0) VERS.splice(i, 1); if (Math.round(x) >= 1) VERS.push({compte:c, date:DEPART, montant:Math.round(x), x, dep:1}); saveV();
+}
+/* fait une modification en gardant l'écart d'avant : ce qui change le prix d'achat sans versement daté va sur la ligne de départ */
+function avecDepart(fn){ const av = Object.fromEntries(Object.keys(COMPTES).map(c => [c, manque(c)])); const r = fn(); Object.keys(COMPTES).forEach(c => bougeDepart(c, manque(c) - av[c])); return r; }
+function regrouper(c){ bougeDepart(c, manque(c), true); REG.depart = {...(REG.depart || {}), [c]:1}; saveR(); }
+function reprendreDepart(){                                     // une fois par compte ; un compte où un retrait est noté attend ta décision (bouton)
+  const f = Object.keys(COMPTES).filter(c => !(REG.depart || {})[c] && LIGNES.some(l => l.compte === c && cout(l) > 0) && !VERS.some(v => v.compte === c && v.montant < 0)); if (!f.length) return false;
+  const n = VERS.length; f.forEach(regrouper); return VERS.length > n;
+}
 function perfHTML(){
   const comptes = Object.keys(COMPTES).filter(c => dansPerim({compte:c}) && (A.env[c] || VERS.some(v => v.compte === c)));
   if (!comptes.length) return '';
@@ -201,14 +217,14 @@ function perfHTML(){
     if (!fl.length) return `<div class="pf-row"><span>${nom}</span><span class="pf-v muted">pas de versement noté</span></div>`;
     const tr = cs.length === 1 ? trou(cs[0]) : 0;
     if (tr) return `<div class="pf-row"><span>${nom}<small>${eur(verse)} de versements notés</small></span><span class="pf-v muted">incomplet</span></div>
-      <div class="rule warn"><span class="ic">⚠</span><span>${masked() ? 'Il semble manquer des versements' : `Il semble manquer environ <b>${eur(tr)}</b> de versements`} : ces placements t'ont coûté plus que ce que tu as noté. Le gain s'affichera une fois la liste complète. <button type="button" class="lien" data-act="vers-trou" data-c="${cs[0]}" data-m="${masked() ? '' : Math.round(tr)}">Compléter</button></span></div>`;
+      <div class="rule warn"><span class="ic">⚠</span><span>${masked() ? 'Il semble manquer des versements' : `Il semble manquer environ <b>${eur(tr)}</b> de versements`} : ces placements t'ont coûté plus que ce que tu as noté. Le gain s'affichera une fois la liste complète. <button type="button" class="lien" data-act="vers-trou" data-c="${cs[0]}" data-m="${masked() ? '' : Math.round(tr)}">Compléter</button>${masked() ? '' : ` <button type="button" class="lien" data-act="vers-depart" data-c="${cs[0]}">Tout mettre au 01/01/2025</button>`}</span></div>`;
     return `<div class="pf-row"><span>${nom}<small>versé ${eur(verse)}, gain <b class="${cls(val - verse)}">${masked() ? '•• €' : (val - verse >= 0 ? '+' : '−') + fmt(Math.abs(val - verse)) + ' €'}</b></small></span>
       <span class="pf-v"><b class="${cls(r)}">${r == null ? '—' : pct(r, 1)}</b><small>par an</small></span></div>`;
   };
   return `<div class="card glass"><span class="k">Performance réelle</span>
     ${comptes.map(c => ligne(COMPTES[c], [c])).join('')}
     ${(() => { const avec = comptes.filter(c => VERS.some(v => v.compte === c) && !trou(c)); return avec.length > 1 ? ligne(avec.length < comptes.length ? 'Ensemble <small>(comptes avec versements)</small>' : 'Ensemble', avec) : ''; })()}
-    <p class="msg">Rendement annualisé qui tient compte de la date de chaque versement (« TRI »), contrairement à la plus-value calculée sur le prix de revient.</p>
+    <p class="msg">Rendement annualisé qui tient compte de la date de chaque versement (« TRI »), contrairement à la plus-value calculée sur le prix de revient.${VERS.some(v => v.dep && comptes.includes(v.compte)) ? ' Il est approché : tes versements d\'avant sont regroupés au 1er janvier 2025.' : ''}</p>
     <button class="btn" type="button" data-act="versements">${VERS.length ? 'Gérer mes versements' : 'Noter mes versements'}</button></div>`;
 }
 function versSheet(add){
@@ -222,7 +238,7 @@ function versSheet(add){
         <label class="f">Montant (€)<input name="montant" inputmode="decimal" autocomplete="off" value="${esc((add && add.m) || '')}"></label></div>
       <p class="msg" id="versMsg">${add && add.m ? 'Mets la date de ce versement. S\'il y en a eu plusieurs, note-les un par un.' : ''}</p>
       <button class="btn main" type="submit">Ajouter</button></form>
-    ${tri2.length ? `<div class="lines glass vers-l">${tri2.map(v => `<div class="line"><span class="t"><b>${esc(COMPTES[v.compte] || v.compte)}</b><small>${new Date(v.date).toLocaleDateString('fr-FR', {day:'numeric', month:'short', year:'numeric'})}${v.op && ligneOp(v.op) ? ' · noté sur ' + esc(ligneOp(v.op).nom) : ''}</small></span>
+    ${tri2.length ? `<div class="lines glass vers-l">${tri2.map(v => `<div class="line"><span class="t"><b>${esc(COMPTES[v.compte] || v.compte)}</b><small>${new Date(v.date).toLocaleDateString('fr-FR', {day:'numeric', month:'short', year:'numeric'})}${v.dep ? ' · versements d\'avant, regroupés' : ''}${v.op && ligneOp(v.op) ? ' · noté sur ' + esc(ligneOp(v.op).nom) : ''}</small></span>
       <span class="v"><b class="${v.montant < 0 ? 'down' : ''}">${v.montant < 0 ? '−' : '+'}${fmt(Math.abs(v.montant), 2)} €</b></span>${v.op && ligneOp(v.op) ? '<span class="vdel"></span>' : `<button type="button" class="vdel" data-vdel="${v.i}" aria-label="Supprimer">✕</button>`}</div>`).join('')}</div>` : ''}
     <div class="row-btns"><button class="btn" type="button" data-act="close">Fermer</button></div>`);
 }
@@ -398,8 +414,8 @@ function lineSheet(i){
       ${radio('type', l.type, [['cote', 'Coté (ETF, action, fonds)'], ['manuel', 'Saisie manuelle']])}
       <label class="f">Nom<input name="nom" value="${esc(l.nom)}" placeholder="ex. ETF MSCI World" autocomplete="off"></label>
       <div class="cote-only" style="display:flex;flex-direction:column;gap:12px">
-        <label class="f">Code ISIN ou symbole<input name="code" value="${esc(l.code)}" placeholder="ex. IE00B4L5Y983" autocapitalize="characters" autocomplete="off" spellcheck="false"><span class="hint">Le code ISIN est sur ton relevé ou dans ton appli bancaire.</span></label>
-        <div class="grid2"><label class="f">Quantité (parts)<input name="qte" inputmode="decimal" value="${esc(l.qte ?? '')}"></label>
+        <label class="f">Code ISIN ou symbole<input name="code" value="${esc(l.code)}" placeholder="ex. IE00B4L5Y983" autocapitalize="characters" autocomplete="off" spellcheck="false"><span class="hint">Le code ISIN est sur ton relevé ou dans ton appli bancaire. Si le premier achat n'est pas passé, laisse la quantité et le prix vides : l'appli les notera.</span></label>
+        <div class="grid2"><label class="f">Quantité (parts)<input name="qte" inputmode="decimal" value="${esc(l.qte ?? '')}"${i == null ? ' placeholder="vide si rien encore"' : ''}></label>
           <label class="f ct-only">Prix de revient unitaire<input name="pru" inputmode="decimal" value="${esc(l.pru ?? '')}"></label>
           <label class="f av-only">Montant investi (€)<input name="investi" inputmode="decimal" value="${esc(l.investi ?? '')}"></label></div>
       </div>
@@ -431,15 +447,15 @@ function saveLine(f){
   const g = n => f[n] ? f[n].value.trim() : '';
   const l = {compte:f.compte.value, type:f.type.value, nom:g('nom'), cat:g('cat'), frais:num(g('frais'))};
   if (l.type === 'cote'){ Object.assign(l, {code:g('code').toUpperCase(), qte:num(g('qte'))}); if (l.compte === 'ct') l.pru = num(g('pru')); else l.investi = num(g('investi'));
-    if (!l.code || l.qte == null){ $('#lineMsg').textContent = 'Indique au moins le code et la quantité.'; return; } }
+    if (!l.code){ $('#lineMsg').textContent = 'Indique au moins le code ISIN.'; return; } if (l.qte == null) l.qte = 0; }
   else { Object.assign(l, {valeur:num(g('valeur')), date:g('date'), investi:num(g('verse'))}); if (l.valeur == null){ $('#lineMsg').textContent = 'Indique la valeur.'; return; } }
   if (l.compte === 'pee' && g('dispo')) l.dispo = g('dispo');
   if (!l.nom) l.nom = l.code || 'Ligne';
   const i = f.dataset.i === '' ? null : +f.dataset.i, av = i == null ? null : LIGNES[i];
   if (av && av.plan) l.plan = av.plan;                                 // v221
   if (av && av.ops) l.ops = av.ops;                                    // v220 : les opérations notées restent sur la ligne
-  if (i == null) LIGNES.push(l); else LIGNES[i] = l;
-  saveL(); closeSheet(); render();
+  avecDepart(() => { if (i == null) LIGNES.push(l); else LIGNES[i] = l; });
+  saveL(); closeSheet(); if (i == null && VUE === 'ajout'){ ARG = LIGNES.length - 1; delete PRE.neuf; rendre(true); } else render();
   if (av && av.type === l.type){ const dq = l.type === 'cote' ? (l.qte || 0) - (num(av.qte) || 0) : 0, dm = l.type === 'manuel' ? (l.investi || 0) - (num(av.investi) || 0) : 0;
     if (Math.abs(dq) > 1e-6 || Math.abs(dm) > .5) ecartSheet(i, dq, dm); }
 }
@@ -467,8 +483,15 @@ function appliquer(l, o, sens = 1){
   l.qte = arr6(q1); if (c1 == null) return;
   if (l.compte === 'ct'){ if (q1 > 0) l.pru = arr4(c1 / q1); } else l.investi = Math.round(c1 * 100) / 100;
 }
+/* v224 : fonds suivi mais pas encore dans les placements : la ligne n'est créée qu'à l'enregistrement */
+const NEUVES = {};
+const catDe = n => /gold|\bor\b/i.test(n) ? 'or' : /europe|stoxx/i.test(n) ? 'europe' : /s&p|nasdaq|usa/i.test(n) ? 'usa' : /emerg|émerg/i.test(n) ? 'emergents' : 'monde';
+const aSuivre = () => SUIVI.filter(x => { const c = quoteOf(x.isin || x.code); return !LIGNES.some(l => [x.isin, x.code].filter(Boolean).includes(String(l.code || '').toUpperCase()) || c && l.code && quoteOf(l.code) === c); });
+const ligneNeuve = k => NEUVES[k] || (x => x && (NEUVES[k] = {compte:'ct', type:'cote', nom:x.nom, cat:catDe(x.nom), frais:null, code:x.isin || x.code, qte:0, pru:null}))(SUIVI.find(y => (y.isin || y.code) === k));
+const adopter = l => { if (!LIGNES.includes(l)){ LIGNES.push(l); delete NEUVES[l.code]; } };
+const ligneForm = f => { const v = f.ligne.value; return v.startsWith('n:') ? ligneNeuve(v.slice(2)) : LIGNES[+v]; };
 function lireOp(f){
-  const l = LIGNES[+f.ligne.value], s = f.sens.value === 'moins' ? -1 : 1, m = num(f.montant.value), q = num(f.qte.value);
+  const l = ligneForm(f), s = f.sens.value === 'moins' ? -1 : 1, m = num(f.montant.value), q = num(f.qte.value);
   return {l, s, d:f.date.value, m, q:l && l.type === 'manuel' ? 0 : q};
 }
 function majOp(){
@@ -489,16 +512,16 @@ function saveOp(f){
   if (!man && !(x.q > 0)) return dit('Indique le nombre de parts.');
   const applique = !f.deja.checked; if (applique && x.s < 0 && (man ? x.m > (num(x.l.valeur) || 0) + .01 : x.q > (num(x.l.qte) || 0) + 1e-6)) return dit('C\'est plus que ce que contient cette ligne.');
   const o = {id:Date.now().toString(36) + Math.random().toString(36).slice(2, 6), d:x.d, q:man ? 0 : x.s * x.q, m:x.s * x.m};
-  if (applique){ appliquer(x.l, o); o.a = 1; }
-  x.l.ops = [...(x.l.ops || []), o]; saveL();
-  if (f.neuf.checked){ VERS.push({compte:x.l.compte, date:x.d, montant:o.m, op:o.id}); saveV(); }
+  adopter(x.l);
+  const faire = () => { if (applique){ appliquer(x.l, o); o.a = 1; } x.l.ops = [...(x.l.ops || []), o]; if (f.neuf.checked) VERS.push({compte:x.l.compte, date:x.d, montant:o.m, op:o.id}); };
+  if (!applique && x.s > 0) avecDepart(faire); else faire();                                                // déjà dans les parts : ce versement sort de la ligne de départ
+  saveL(); if (f.neuf.checked) saveV();
   toastMsg(x.s > 0 ? 'Ajout noté' : 'Retrait noté'); allerFonds(LIGNES.indexOf(x.l));
 }
 function retirerOp(i, id){
   const l = LIGNES[i], o = l && opsDe(l).find(x => x.id === id); if (!o) return;
-  if (o.a) appliquer(l, o, -1);
-  l.ops = l.ops.filter(x => x.id !== id); if (!l.ops.length) delete l.ops; saveL();
-  const n = VERS.length; VERS = VERS.filter(v => v.op !== id); if (VERS.length !== n) saveV();
+  const n = VERS.length, faire = () => { if (o.a) appliquer(l, o, -1); l.ops = l.ops.filter(x => x.id !== id); if (!l.ops.length) delete l.ops; VERS = VERS.filter(v => v.op !== id); };
+  if (!o.a && o.m > 0) avecDepart(faire); else faire(); saveL(); if (VERS.length !== n) saveV();
   render(); toastMsg('Opération annulée');
 }
 /* ---------- versements réguliers (v221 ; v223 : quatre rythmes) ----------
@@ -546,8 +569,10 @@ function versPlan(notes){
   });
 }
 async function planifier(){
-  if (!LIGNES.some(l => l.plan && l.plan.m > 0) || !$('#sheetBg').hidden || saisieEnCours()) return;
+  if (!LIGNES.length || !$('#sheetBg').hidden || saisieEnCours()) return;
   if (window.Synchro && Synchro.actif() && !(await Synchro.pret())) return;                     // synchro verrouillée : on attend ton code pour ne pas créer de conflit
+  if (reprendreDepart()){ render(); toastMsg('Versements d\'avant regroupés au 1er janvier 2025'); }
+  if (!LIGNES.some(l => l.plan && l.plan.m > 0)) return;
   const notes = []; let bouge = false;
   LIGNES.forEach(l => { const p = l.plan; if (!p || !(p.m > 0) || !RYTHMES[p.r]) return;
     for (let d = jourDe(p.f) + 1; d < TODAY; d++){ if (!prevu(p, d)) continue; const ex = execPlan(l, d); if (!ex) break; const n = noterPlan(l, d, ex, true); if (n) notes.push(n); p.f = iso(d); bouge = true; } });
@@ -555,7 +580,7 @@ async function planifier(){
   if (notes.length) toastMsg(`${notes.length} versement${notes.length > 1 ? 's' : ''} régulier${notes.length > 1 ? 's' : ''} noté${notes.length > 1 ? 's' : ''}`);
 }
 /* formulaire « Régulier » de l'écran Ajouter de l'argent */
-function lirePlan(f){ const r = RYTHMES[f.r.value] ? f.r.value : 'm', d1 = f.depuis.value; return {l:LIGNES[+f.ligne.value], m:num(f.montant.value), r, j:Math.round(num(r === 's' ? f.js.value : f.j.value) || 0), d1:d1 && isFinite(jourDe(d1)) ? jourDe(d1) : null, deja:f.deja.checked}; }
+function lirePlan(f){ const r = RYTHMES[f.r.value] ? f.r.value : 'm', d1 = f.depuis.value; return {l:ligneForm(f), m:num(f.montant.value), r, j:Math.round(num(r === 's' ? f.js.value : f.j.value) || 0), d1:d1 && isFinite(jourDe(d1)) ? jourDe(d1) : null, deja:f.deja.checked}; }
 function savePlan(f){
   if (bloque()){ askUnlock(); return; }
   const x = lirePlan(f), l = x.l, dit = m => { $('#opMsg').textContent = m; }, max = x.r === 'q' ? 14 : 31;
@@ -565,14 +590,14 @@ function savePlan(f){
   const av = l.plan, futur = x.d1 != null && x.d1 >= TODAY;
   const p = {id:av ? av.id : Date.now().toString(36), m:x.m, r:x.r, j:x.j, ...(x.r === 't' ? {a:av && av.a != null && av.j === x.j && x.d1 == null ? av.a : ancre(x.j, x.d1)} : {})};
   p.f = av && av.r === p.r && av.j === p.j ? av.f : iso(futur ? x.d1 - 1 : TODAY - 1);
-  l.plan = p; const notes = [];
+  adopter(l); l.plan = p; const notes = [];
   if (x.d1 != null && !futur){ let der = null;
     for (let d = x.d1; d < TODAY; d++){ if (!prevu(p, d)) continue; const c = quoteOf(l.code), fx = c && fxOf(c.cur);
       const ex = execPlan(l, d) || (x.deja && ouvre(d) < TODAY && fx ? {d:ouvre(d), p:c.px * fx} : null); if (!ex) break;
       const n = noterPlan(l, d, ex, !x.deja); if (n) notes.push(n); der = d; }
     for (let d = TODAY - 1; d > (der ?? x.d1 - 1); d--) if (prevu(p, d)) p.f = iso(d - 1);                    // une échéance récente dont le cours n'est pas encore connu sera notée plus tard
   }
-  if (notes.length){ versPlan(notes); saveV(); } saveL(); toastMsg(notes.length ? `Programmé, ${notes.length} versement${notes.length > 1 ? 's' : ''} passé${notes.length > 1 ? 's' : ''} daté${notes.length > 1 ? 's' : ''}` : av ? 'Versement régulier modifié' : 'Versement régulier programmé'); aller('placements');
+  if (notes.length){ if (x.deja) avecDepart(() => versPlan(notes)); else versPlan(notes); saveV(); } saveL(); toastMsg(notes.length ? `Programmé, ${notes.length} versement${notes.length > 1 ? 's' : ''} passé${notes.length > 1 ? 's' : ''} daté${notes.length > 1 ? 's' : ''}` : av ? 'Versement régulier modifié' : 'Versement régulier programmé'); aller('placements');
 }
 function finPlan(i){ const l = LIGNES[i]; if (!l || !l.plan) return; delete l.plan; saveL(); toastMsg('Versement régulier arrêté'); aller('placements'); }
 function ecartSheet(i, dq, dm){
@@ -734,6 +759,7 @@ document.addEventListener('click', e => {
   else if (a === 'plan-fin'){ const i = +t.dataset.l; siOuvert(() => finPlan(i)); }
   else if (a === 'parts') siOuvert(() => aller('parts'));
   else if (a === 'op-ecart'){ const x = t.dataset; closeSheet(); siOuvert(() => ouvrirAjout(+x.l, {q:x.q ? x.q.replace('.', ',') : '', m:x.m.replace('.', ','), sens:x.s, deja:true})); }
+  else if (a === 'vers-depart'){ if (bloque()) return; regrouper(t.dataset.c); render(); toastMsg('Regroupés au 1er janvier 2025'); }
   else if (a === 'vers-trou'){ const {c, m} = t.dataset; siOuvert(() => versSheet({compte:c, m})); }
   else if (a === 'versements') siOuvert(() => versSheet());
   else if (a === 'close') closeSheet();
@@ -746,7 +772,7 @@ document.addEventListener('click', e => {
   else if (a === 'pin-reset-ok'){ LIGNES = []; saveL(); VERS = []; saveV(); try{ localStorage.removeItem(PIN_KEY); localStorage.removeItem(TRY_KEY); }catch{} REG.verrou = false; saveR(); setOuvert(false); closeSheet(); render(); toastMsg('Code et lignes effacés'); }
   else if (a === 'pin-noted'){ const f = PAD.apres; PAD.apres = null; f && f(); }
   else if (t.dataset.k != null) padKey(t.dataset.k);
-  else if (a === 'del'){ if (bloque()){ closeSheet(); return; } const i = +$('#lineForm').dataset.i; LIGNES.splice(i, 1); saveL(); closeSheet(); render(); }
+  else if (a === 'del'){ if (bloque()){ closeSheet(); return; } const i = +$('#lineForm').dataset.i; avecDepart(() => LIGNES.splice(i, 1)); saveL(); closeSheet(); render(); }
   else if (a === 'copy'){ const ta = $('#sheet textarea'); ta.select(); (navigator.clipboard ? navigator.clipboard.writeText(ta.value) : Promise.reject()).then(() => { t.textContent = 'Copié ✓'; }).catch(() => { try{ document.execCommand('copy'); t.textContent = 'Copié ✓'; }catch{} }); }
   else if (a === 'import'){ try{ const j = JSON.parse(unb64($('#codeIn').value)); if (!Array.isArray(j.l)) throw 0; LIGNES = j.l; REG = Object.assign(REG, j.r || {}); if (Array.isArray(j.v)){ VERS = j.v; saveV(); } if (!pinRec()) REG.verrou = false; saveL(); saveR(); closeSheet(); render(); }catch{ $('#trMsg').textContent = 'Code invalide.'; } }
 });

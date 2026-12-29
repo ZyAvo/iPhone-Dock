@@ -1,4 +1,4 @@
-// mon-ecran-version: 0822ca08
+// mon-ecran-version: 5dbda2b2
 /* QM27 (v83, lot 2 : v84, lot 3 : v85) — écrans : démarrage et emplacements, accueil du club, effectif et fiche joueur, tactique, match en direct,
    calendrier, classements, sauvegardes, aide. Moteur : qm27.js (window.QM) ; données : qm27-donnees.js (window.QMD).
    Sauvegarde : IndexedDB (base « qm27 », une partie par emplacement), sinon localStorage ; résumé des emplacements dans localStorage. */
@@ -1204,15 +1204,26 @@ function vueSauvegardes(){
   <div class="carte"><h2>Autres parties</h2><button class="btn sec plein" data-act="quitter">Changer de partie</button><div style="height:8px"></div><button class="btn sec plein" data-act="importer">Importer un fichier</button>${lienRetourKiosk()}</div>`;
   rendreNuage();
 }
+/* v224 : palettes et polices de KiosK dans le jeu ; sans choix, le thème Grimoire et ses polices */
+let toutesPal = false;
+function apparenceJeu(){
+  const cur = Themes.actuel(), T = Themes.toutes.find(t => t.id === 'grimoire'), L = [T, ...Themes.persos(), ...Themes.toutes.filter(t => t.id !== 'grimoire')], n = L.findIndex(t => t.id === cur), vus = toutesPal ? L : L.slice(0, Math.max(6, n + 1));
+  const P = Themes.toutesPolices, GP = [['sans', 'Simples'], ['serif', 'À empattements'], ['carac', 'De caractère']], ti = Themes.policeIci(), co = Themes.corpsJeu(), fa = id => (P.find(p => p.id === id) || {}).famille || 'Geist, system-ui, sans-serif';
+  const sel = (k, nom, v, l) => `<label class="el"><div class="t"><b>${nom}</b></div><select class="champ" data-chg="${k}" style="width:auto;max-width:62%">${GP.map(([g, t]) => `<optgroup label="${t}">${l.filter(p => p.g === g).map(p => `<option value="${p.id}" ${p.id === v ? 'selected' : ''}>${esc(p.nom)}</option>`).join('')}</optgroup>`).join('')}</select></label>`;
+  return `<div class="carte"><h2>Couleurs</h2><div class="pal-g" role="radiogroup" aria-label="Palette">${vus.map(t => `<button type="button" role="radio" aria-checked="${t.id === cur}" data-act="palJeu" data-p="${esc(t.id)}"><span aria-hidden="true">${t.c.map(c => `<i style="background:${esc(c)}"></i>`).join('')}</span><b>${esc(t.nom)}</b></button>`).join('')}</div>
+    ${vus.length < L.length ? `<div style="height:10px"></div><button class="btn sec plein" data-act="palToutes">Voir les ${L.length} palettes</button>` : ''}
+    <label class="petit mut" style="display:block;margin:12px 0 0">Coller une palette de coolors.co<input class="champ" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" data-chg="coolorsJeu" placeholder="https://coolors.co/palette/…" style="margin-top:6px"></label>
+    <p class="petit mut" style="margin:8px 0 0">Les scènes illustrées gardent leurs couleurs. Grimoire est le thème d'origine.</p></div>
+  <div class="carte"><h2>Polices</h2><div class="liste">${sel('policeJeu', 'Titres', ti, P)}${sel('corpsJeu', 'Texte', co, P.filter(p => p.corps))}</div>
+    <p style="margin:12px 0 0;font-family:${esc(fa(ti))};font-size:1.25rem;font-weight:700">Finale de la Ligue des Anneaux</p><p class="petit" style="margin:4px 0 0">Poursuiveur, 22 ans : 14 en tir, 3 buts en 5 matchs.</p></div>`;
+}
 function vueAide(){
   const P = REG.pauses;
   VUE.innerHTML = `<div><h1 class="grand">Règles et réglages</h1></div>
   ${window.Themes && Themes.choisirModeJeu ? `<div class="carte"><h2>Apparence</h2><div class="liste">
     ${[['auto', 'Automatique', 'Comme l\'appareil : clair le jour, sombre le soir'], ['clair', 'Clair', 'Parchemin et bois doré'], ['sombre', 'Sombre', 'Bois sombre et or des lanternes']].map(([k, n, d]) => `<label class="el"><div class="t"><b>${n}</b><span>${d}</span></div><input type="radio" name="modeJeu" data-chg="modeJeu" value="${k}" ${Themes.modeJeu() === k ? 'checked' : ''} style="width:22px;height:22px"></label>`).join('')}
-  </div><p class="petit mut" style="margin:8px 0 0">Thème Grimoire : bois sombre, bordeaux et or.</p></div>` : ''}
-  ${window.Themes && Themes.polices ? `<div class="carte"><h2>Police des titres</h2><style>${Themes.facesPolices()}</style><div class="liste">
-    ${Themes.polices.map(P => `<label class="el"><div class="t"><b style="${P.famille ? `font-family:${esc(P.famille)};font-size:1.08em` : ''}">${esc(P.nom)}</b><span>${esc(P.id === 'geist' ? 'Simple et lisible' : P.d)}</span></div><input type="radio" name="policeJeu" data-chg="policeJeu" value="${P.id}" ${(Themes.policeIci ? Themes.policeIci() : Themes.policeJeu()) === P.id ? 'checked' : ''} style="width:22px;height:22px"></label>`).join('')}
-  </div><p class="petit mut" style="margin:8px 0 0">Pour le jeu seulement : les titres des écrans de QM27.</p></div>` : ''}
+  </div></div>` : ''}
+  ${window.Themes && Themes.choisirPaletteJeu ? apparenceJeu() : ''}
   <div class="carte"><h2>Noms des clubs et des ligues</h2><div class="liste">
     ${D.LANGUES_NOMS.map(([k, n, ex]) => `<label class="el"><div class="t"><b>${n}</b><span>${esc(ex)}</span></div><input type="radio" name="nomsLg" data-chg="noms" value="${k}" ${(REG.noms || 'local') === k ? 'checked' : ''} style="width:22px;height:22px"></label>`).join('')}
   </div></div>
@@ -1665,6 +1676,7 @@ const ACT = {
   },
   importer:() => $('#fichier').click(),
   quitter:() => { sauver(); M = null; EMP = null; X = null; U.vue = 'accueil'; rendre(); scrollTo(0, 0); },
+  palJeu:d => { Themes.choisirPaletteJeu(d.p); vueAide(); }, palToutes:() => { toutesPal = true; vueAide(); },   // v224
   sauverMain:async () => { await sauver(); toast('Partie enregistrée'); rendre(); },
   ligue:d => { U.ligue = d.l; rendre(); },
   semaine:d => ficheSemaine(+d.s, d.m),
@@ -1849,7 +1861,9 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.dataset.chg === 'pause'){ REG.pauses[t.dataset.k] = t.checked; regler(); }
-  if (t.dataset.chg === 'policeJeu'){ Themes.choisirPoliceJeu(t.value); return; }   // v126
+  if (t.dataset.chg === 'policeJeu'){ Themes.choisirPoliceJeu(t.value); vueAide(); return; }   // v126
+  if (t.dataset.chg === 'corpsJeu'){ Themes.choisirCorpsJeu(t.value); vueAide(); return; }     // v224
+  if (t.dataset.chg === 'coolorsJeu'){ const l = Themes.lireCouleurs(t.value); if (l.length < 2){ toast('Pas de couleurs dans cette adresse'); return; } Themes.choisirPaletteJeu(Themes.ajouterPerso('Palette Coolors', l)); toast('Palette ajoutée'); vueAide(); return; }
   if (t.dataset.chg === 'modeJeu'){ Themes.choisirModeJeu(t.value); return; }   // v169
   if ((t.dataset.chg === 'couleurClub' || t.dataset.chg === 'styleStade') && Z_().apparenceClub){ Z_().apparenceClub(t); return; }   // v202
   if (t.dataset.chg === 'progTri'){ (U.progF = U.progF || {poste:'', jeunes:false, tri:'note'}).tri = t.value; rendre(); return; }   // v175
