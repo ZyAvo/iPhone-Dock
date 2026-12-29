@@ -1,4 +1,4 @@
-// mon-ecran-version: e137f2d9
+// mon-ecran-version: 647e8808
 /* Page Trading (v223) : l'affichage. Placements (trading-placements.js) et robots, cours Bitvavo (trading-robots.js) y sont réunis ; maquette du 29/12/2026, version 2.
    Idée directrice : partout, un trait marque l'argent versé ; au-dessus tu gagnes, en dessous tu perds. L'argent ajouté ne compte jamais comme un gain.
    Vues (adresse « #… ») : ensemble, placements, robots, cours ; et fonds-<ligne>, ajout-<ligne>, parts, vente, temoin. */
@@ -271,7 +271,7 @@ const reperesHTML = () => { const h = marchesHTML(); return h.slice(h.indexOf('<
 /* ---------- menu ---------- */
 function menuSheet(){
   const b = (a, t, s) => `<button type="button" class="tr-f" ${a}><span>${t}<small>${s}</small></span></button>`, h = (u, t, s) => `<a class="tr-f" href="${u}"><span>${t}<small>${s}</small></span></a>`;
-  openSheet(`<h2 id="sheetTitle">Réglages</h2><div class="tr-l">${b('data-act="settings"', 'Mes placements', 'code de verrouillage, cible, impôts')}${h('apparence.html?retour=trading', 'Apparence', 'palettes, polices, clair ou sombre')}${h('etat.html', 'Synchronisation', 'retrouver tes placements sur un autre appareil')}${b('data-act="transfer"', 'Transférer', 'copier tes lignes avec un code')}${h('reglages.html?retour=invest#marches', 'Marchés et fonds suivis', 'ce qui apparaît dans Cours')}${Robots.relie ? '' : b('data-aller="robots"', 'Relier mes robots', 'coller le code de suivi du serveur')}</div>
+  openSheet(`<h2 id="sheetTitle">Réglages</h2><div class="tr-l">${b('data-act="settings"', 'Mes placements', 'code de verrouillage, cible, impôts')}${h('apparence.html?retour=trading', 'Apparence', 'couleurs du versé, du gagné et du perdu, palettes, polices')}${h('etat.html', 'Synchronisation', 'retrouver tes placements sur un autre appareil')}${b('data-act="transfer"', 'Transférer', 'copier tes lignes avec un code')}${h('reglages.html?retour=invest#marches', 'Marchés et fonds suivis', 'ce qui apparaît dans Cours')}${Robots.relie ? '' : b('data-aller="robots"', 'Relier mes robots', 'coller le code de suivi du serveur')}</div>
     <p class="msg" id="stamp"></p><button class="btn" type="button" data-act="close">Fermer</button>`); stamp();
 }
 function stamp(){

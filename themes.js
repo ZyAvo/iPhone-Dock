@@ -1,4 +1,4 @@
-// mon-ecran-version: 0c2acbe4
+// mon-ecran-version: 094a2533
 /* Mon Écran — thèmes de couleurs (v42), communs à toutes les pages.
    Chargé dans <head> juste après noyau.js : applique le thème et le mode choisis dans État avant l'affichage,
    écrit les couleurs du thème et le fond dégradé (calque fixe : sur iPhone, Safari ignore « background-attachment:fixed »
@@ -393,6 +393,7 @@ function poserPolice(id){
   }catch(e){}
 }
 
+const coulTrading = () => { try{ const o = JSON.parse(LS.lire('trading:couleurs')) || {}; return Object.fromEntries(['verse', 'gain', 'perte'].filter(k => HEX.test(o[k] || '')).map(k => [k, o[k]])); }catch{ return {}; } };
 window.Themes = {
   polices:POLICES.filter(p => JEUX_POL.includes(p.id)).map(({id, nom, d, famille}) => ({id, nom, d, famille})), policeKiosk, policeJeu,
   /* v222 : les polices par rôle (apparence.html) */
@@ -416,16 +417,22 @@ window.Themes = {
   choisirLogo(id){ LS.ecrire('logo', id === LOGO_DEF || !LOGOS.some(x => x.id === id) ? null : id); poserIcones(); },
   variables:t => variables(t),
   /* v223 : couleurs de la page Trading, tirées de la palette affichée ({base, ink, ink-soft, accent, on-accent}) : bandeau, gain et perte toujours lisibles (contraste vérifié ici) */
-  trading(v){
+  trading(v, P = coulTrading()){
     const hx = (k, d) => enHex(v[k]) || d, base = hx('base', '#e7ecef'), ink = hx('ink', '#10233a'), lum = h => { const c = hexRgb(h).map(lin); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; }, ct = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
     const b = oklch(base), s = b[0] < .5, ac = oklch(hx('accent', '#274c77')), borne = (x, m, M) => Math.min(M, Math.max(m, x));
     const surf = s ? couleur(b[0] + .055, b[1], b[2]) : couleur(Math.max(.992, b[0]), Math.min(b[1], .012), b[2]);
     const pire = c => Math.min(ct(c, base), ct(c, surf)), pousse = (L, C, H, min, d) => { let c = couleur(L, C, H); for (let i = 0; i < 90 && pire(c) < min; i++) c = couleur(borne(L += d, 0, 1), C, H); return c; };
     const lis = (L, C, H, min) => { const c = pousse(L, C, H, min, s ? .01 : -.01); if (pire(c) >= min) return c; const o = pousse(L, C, H, min, s ? -.01 : .01); return pire(o) > pire(c) ? o : c; };   // fond perso très vif : l'autre sens, sinon le mieux possible
     const net = b[1] > .012, hero = s ? couleur(Math.min(b[0] + .14, .33), net ? borne(b[1] * 1.5, .055, .085) : Math.min(ac[1] * .35, .05), net ? b[2] : ac[2]) : couleur(Math.min(ac[0], .36), Math.min(ac[1], .11), ac[2]), h = oklch(hero), so = oklch(hx('ink-soft', ink)), acc = lis(ac[0], ac[1], ac[2], 4.6), on = hx('on-accent', '#ffffff');
+    /* v225 : couleurs choisies. Les aplats (courbe, barres) les prennent telles quelles ; les chiffres gardent la teinte, éclaircie ou foncée jusqu'à être lisibles */
+    const surHero = x => { const o = oklch(x); let L = Math.max(o[0], .72), c = couleur(L, Math.min(o[1], .16), o[2]); while (ct(c, hero) < 4.6 && L < .99) c = couleur(L += .01, Math.min(o[1], .16), o[2]); return c; }, lisible = x => { const o = oklch(x); return pire(x) >= 4.6 ? x : lis(o[0], o[1], o[2], 4.6); };
+    const choix = {...(P.verse ? {'tr-verse':P.verse} : {}), ...(P.gain ? {'tr-hf':P.gain, 'tr-hg':surHero(P.gain), 'tr-gain':lisible(P.gain)} : {}), ...(P.perte ? {'tr-hr':P.perte, 'tr-hp':surHero(P.perte), 'tr-perte':lisible(P.perte)} : {})};
     return {'tr-hero':hero, 'tr-hi':couleur(.97, .01, h[2]), 'tr-hs':couleur(.86, .03, h[2]), 'tr-verse':couleur(h[0] + (s ? .09 : .1), h[1], h[2]), 'tr-hg':couleur(.86, .13, 162), 'tr-hf':couleur(.53, .11, 162), 'tr-hp':couleur(.8, .12, 32), 'tr-hr':couleur(.55, .15, 32),
-      'tr-surf':surf, 'tr-line':s ? couleur(b[0] + .17, Math.min(b[1], .04), b[2]) : couleur(b[0] - .1, Math.min(b[1] + .006, .03), b[2]), 'tr-soft':lis(so[0], so[1], so[2], 4.6), 'tr-acc':acc, 'tr-on':ct(on, acc) >= 4.5 ? on : ct('#ffffff', acc) > ct('#0b0d10', acc) ? '#ffffff' : '#0b0d10', 'tr-gain':lis(s ? .55 : .62, .13, 160, 4.6), 'tr-perte':lis(s ? .55 : .62, .16, 32, 4.6)};
+      'tr-surf':surf, 'tr-line':s ? couleur(b[0] + .17, Math.min(b[1], .04), b[2]) : couleur(b[0] - .1, Math.min(b[1] + .006, .03), b[2]), 'tr-soft':lis(so[0], so[1], so[2], 4.6), 'tr-acc':acc, 'tr-on':ct(on, acc) >= 4.5 ? on : ct('#ffffff', acc) > ct('#0b0d10', acc) ? '#ffffff' : '#0b0d10', 'tr-gain':lis(s ? .55 : .62, .13, 160, 4.6), 'tr-perte':lis(s ? .55 : .62, .16, 32, 4.6), ...choix};
   },
+  /* v225 : {verse, gain, perte} en #rrggbb ; absente = tirée de la palette */
+  couleursTrading:() => coulTrading(), tropProches:(a, b) => proches(a, b),
+  choisirCouleursTrading(o){ const c = {}; for (const k of ['verse', 'gain', 'perte']) if (o && HEX.test(o[k] || '')) c[k] = o[k]; LS.ecrire('trading:couleurs', Object.keys(c).length ? JSON.stringify(c) : null); },
   choisir(id){ LS.ecrire('palette', id === DEF() ? null : id); apercu = null; ecrireCSS(); poser(actuel()); poserIcones(); },
   /* aperçu sans rien garder (État › Créer mon thème) ; Themes.apercu(null) revient au thème choisi */
   apercu(c, av){ apercu = c && c.length >= 2 ? {id:'apercu', c, ...(av ? {av} : {})} : null; ecrireCSS(); poser(apercu ? 'apercu' : actuel()); poserIcones(); },

@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="mon-ecran-version" content="f26abea7">
+<meta name="mon-ecran-version" content="9072c0e2">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Apparence</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -18,7 +18,7 @@ img{max-width:100%}
 </style>
 <script src="config/config.js"></script>
 <script src="noyau.js?v=ebfe47e5"></script>
-<script src="themes.js?v=0c2acbe4"></script>
+<script src="themes.js?v=094a2533"></script>
 <link rel="preload" href="polices/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="commun.css?v=0d005bbb">
 <style>
@@ -173,6 +173,9 @@ main .wrap{padding-block:14px 40px;display:flex;flex-direction:column;gap:12px}
 .pt .b{display:flex;height:56px;border-radius:11px;overflow:hidden}.pt .b i{flex:1}
 .pt b{font-size:.9rem;padding:0 4px;line-height:1.25}.pt small{font-size:.76rem;color:var(--ink-soft);padding:0 4px;line-height:1.35}
 .pt[aria-checked="true"]{border-color:var(--accent)}
+#tcEx{display:flex;flex-direction:column;gap:8px}.tc{border-radius:16px;overflow:hidden;background:var(--h);color:var(--hi);padding:14px 16px 12px;display:flex;flex-direction:column;gap:10px}.tc div{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font-size:.78rem}.tc b{display:block;font-size:1.05rem;font-variant-numeric:tabular-nums}.tc svg{display:block;width:100%;height:92px}
+.tc-c{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.tc-c label{display:flex;flex-direction:column;gap:6px;font-size:.84rem;font-weight:600}.tc-c input{width:100%;height:48px;padding:3px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.tc-l{display:flex;justify-content:space-between;gap:10px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);font-weight:600;font-variant-numeric:tabular-nums}
 .styles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.st{display:flex;flex-direction:column;gap:3px;text-align:left;border-radius:16px;padding:6px 6px 10px;border:2px solid transparent;background:var(--card)}.st[aria-checked="true"]{border-color:var(--accent)}
 .st b{font-size:.9rem;padding:5px 4px 0}.st small{font-size:.76rem;color:var(--ink-soft);padding:0 4px;line-height:1.35}
 .st span{display:flex;flex-direction:column;gap:5px;height:72px;border-radius:11px;overflow:hidden;padding:0 8px;background:var(--base);border:1px solid var(--line)}.st span i{height:22px;margin:0 -8px 2px;flex:none}.st span em{height:15px;border-radius:5px}
@@ -222,6 +225,7 @@ const GENRES = [['tout', 'Toutes'], ['perso', 'Les miennes'], ['doux', 'Douces']
 const ROLES = [['titres', 'Titres'], ['sous', 'Sous-titres'], ['corps', 'Texte']], GPOL = [['sans', 'Simples'], ['serif', 'À empattements'], ['carac', 'De caractère']];
 const DUOS = [['KiosK', 'geist', 'idem', 'geist'], ['Journal', 'playfair-display', 'idem', 'source-serif-4'], ['Magazine', 'fraunces', 'figtree', 'figtree'], ['Affiche', 'bricolage-grotesque', 'idem', 'dm-sans'],
   ['Tableau de bord', 'archivo-narrow', 'archivo-narrow', 'inter'], ['Futur', 'unbounded', 'outfit', 'outfit'], ['Douceur', 'nunito', 'nunito', 'nunito'], ['Lecture facile', 'atkinson-hyperlegible-next', 'idem', 'atkinson-hyperlegible-next'], ['Vieux grimoire', 'cinzel', 'cinzel', 'lora']];
+const VERS_TRADING = new URLSearchParams(location.search).get('retour') === 'trading' || (() => { try{ return sessionStorage.getItem('trading') === 'app'; }catch{ return false; } })();   // v225 : depuis Trading, ses couleurs passent en premier
 let genre = 'tout', role = 'titres', ED = null, avis = '';          // ED : palette en cours d'écriture {id?, nom, c, av}
 const pol = id => Themes.toutesPolices.find(p => p.id === id), fam = id => { const p = pol(id); return p && p.famille ? `font-family:${esc(p.famille)}` : 'font-family:Geist, system-ui, sans-serif'; };
 const bandes = c => c.map(x => `<i style="background:${esc(x)}"></i>`).join('');
@@ -248,6 +252,23 @@ function couleurs(){
     <div class="choix" role="group" aria-label="Genre de palette">${GENRES.filter(([g]) => g !== 'perso' || Themes.persos().length).map(([g, t]) => `<button type="button" aria-pressed="${g === genre}" data-genre="${g}">${t}</button>`).join('')}</div>
     <div class="grille" role="radiogroup" aria-label="Palette">${l.map(t => `<button type="button" class="pt" role="radio" aria-checked="${!ED && t.id === cur}" data-pal="${esc(t.id)}"><span class="b" aria-hidden="true">${bandes(t.c)}</span><b>${esc(t.nom)}</b><small>${esc(t.d)}</small></button>`).join('') || '<p class="msg">Aucune palette dans ce genre.</p>'}</div>
     ${ED ? '' : `<div class="actions"><button type="button" class="btn" data-ed="${p.perso ? 'modifier' : 'copier'}">${p.perso ? `Modifier « ${esc(p.nom)} »` : `Partir de « ${esc(p.nom)} »`}</button></div>`}</section>`;
+}
+/* v225 : couleurs de la courbe et des montants de Trading */
+const TC = [['verse', 'Versé'], ['gain', 'Gagné'], ['perte', 'Perdu']];
+const TC_DUOS = [['Vert et rouge', null], ['Bleu et orange', {gain:'#2f7fd0', perte:'#e07a1f'}], ['Turquoise et rose', {gain:'#12a594', perte:'#d6409f'}], ['Doré et violet', {gain:'#c9971d', perte:'#7c5cc4'}]];
+const varsTC = c => { const s = getComputedStyle(document.documentElement); return Themes.trading(Object.fromEntries(['base', 'ink', 'ink-soft', 'accent', 'on-accent'].map(k => [k, s.getPropertyValue('--' + k).trim()])), c); };
+const hexTC = {verse:'tr-verse', gain:'tr-hf', perte:'tr-hr'};
+const exempleTC = () => { const v = varsTC(); return `<div class="tc" style="--h:${v['tr-hero']};--hi:${v['tr-hi']}"><div><span>Versé<b>1 200 €</b></span><span>Gagné<b style="color:${v['tr-hg']}">+84 €</b></span><span>Perdu<b style="color:${v['tr-hp']}">−31 €</b></span></div>
+    <svg viewBox="0 0 300 92" preserveAspectRatio="none" aria-hidden="true"><path d="M0 52H150V46H300V92H0Z" fill="${v['tr-verse']}"/><path d="M0 52 40 26 80 34 112 52ZM178 46 215 24 255 28 300 6V46Z" fill="${v['tr-hf']}"/><path d="M112 52 135 72 150 74 178 46H150V52Z" fill="${v['tr-hr']}"/><path d="M0 52 40 26 80 34 112 52 135 72 150 74 178 46 215 24 255 28 300 6" fill="none" stroke="${v['tr-hg']}" stroke-width="2.5" vector-effect="non-scaling-stroke"/><path d="M0 52H150V46H300" fill="none" stroke="${v['tr-hi']}" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg></div>
+    <div class="tc-l" style="background:${v['tr-surf']}"><span>Dans les listes</span><span><span style="color:${v['tr-gain']}">+4,2 %</span> &nbsp; <span style="color:${v['tr-perte']}">−1,8 %</span></span></div>`; };
+const avisTC = () => { const v = varsTC(); return Themes.tropProches(v['tr-hf'], v['tr-hr']) ? 'Gagné et perdu se ressemblent beaucoup : tu risques de les confondre.' : Themes.tropProches(v['tr-verse'], v['tr-hf']) || Themes.tropProches(v['tr-verse'], v['tr-hr']) ? 'La couleur du versé se confond avec le gain ou la perte.' : 'Les chiffres sont éclaircis ou foncés un peu si besoin, pour rester lisibles.'; };
+function trading(){
+  const v = varsTC(), c = Themes.couleursTrading(), duo = d => d ? c.gain === d.gain && c.perte === d.perte : !c.gain && !c.perte;
+  return `<section class="card glass" id="trading"><h2>Couleurs de Trading</h2><div id="tcEx">${exempleTC()}</div>
+    <div class="tc-c">${TC.map(([k, t]) => `<label>${t}<input type="color" data-tc="${k}" value="${esc(v[hexTC[k]])}"></label>`).join('')}</div>
+    <p class="msg" id="tcMsg" role="status">${avisTC()}</p>
+    <h3>Gagné et perdu, au choix</h3><div class="choix" role="group" aria-label="Paires prêtes">${TC_DUOS.map(([n, d], i) => `<button type="button" data-tcduo="${i}" aria-pressed="${duo(d)}">${n}</button>`).join('')}</div>
+    ${Object.keys(c).length ? '<div class="actions"><button type="button" class="btn" data-tczero>Revenir aux couleurs de la palette</button></div>' : ''}</section>`;
 }
 const AV_DEF = {fond:'#d5d9de', texte:'#1c2128', accent:'#00b4ff'};
 function editeur(){
@@ -278,13 +299,14 @@ function icone(){
     <section class="card glass"><p class="msg">Ces choix valent pour cet appareil. Tes palettes, elles, suivent sur tes autres appareils avec la synchronisation.</p>
     <div class="actions"><button type="button" class="btn" data-zero>Revenir au KiosK d'origine</button></div></section>`;
 }
-function rendre(){ const y = scrollY, d = $('.duos'), x = d ? d.scrollLeft : 0; $('#out').innerHTML = exemple() + couleurs() + polices() + icone(); if ($('.duos')) $('.duos').scrollLeft = x; scrollTo(0, y); }
+function rendre(){ const y = scrollY, d = $('.duos'), x = d ? d.scrollLeft : 0; $('#out').innerHTML = VERS_TRADING ? exemple() + trading() + couleurs() + polices() + icone() : exemple() + couleurs() + polices() + trading() + icone(); if ($('.duos')) $('.duos').scrollLeft = x; scrollTo(0, y); }
 const lireED = () => { ED.c = $$('[data-c]').map(i => i.value); ED.nom = $('#nom').value; ED.ouvert = $('#fin').open; const av = {};
   $$('[data-av]').forEach(i => { if (i.checked) av[i.dataset.av] = $(`[data-avc="${i.dataset.av}"]`).value; }); if ($('#neon').checked) av.neon = true; if (+$('#taches').value !== 100) av.taches = +$('#taches').value;
   ED.av = Object.keys(av).length ? av : null; Themes.apercu(ED.c, ED.av); const n = $('.nuances'); if (n) n.innerHTML = bandes(ED.c); };
 function ouvrir(x, vue = true){ ED = {id:x.id || null, nom:x.nom || 'Ma palette', c:[0, 1, 2, 3, 4].map(i => x.c[i % x.c.length]), av:x.av || null}; avis = ''; Themes.apercu(ED.c, ED.av); rendre(); if (vue) $('#ed').scrollIntoView({block:'center'}); }
 document.addEventListener('input', e => {
   const t = e.target;
+  if (t.dataset.tc){ Themes.choisirCouleursTrading({...Themes.couleursTrading(), [t.dataset.tc]:t.value}); $('#tcEx').innerHTML = exempleTC(); $('#tcMsg').textContent = avisTC(); return; }   // le sélecteur reste ouvert : pas de rendu complet
   if (t.id === 'lien'){ const v = t.value.trim(), l = Themes.lireCouleurs(v); if (l.length >= 2){ ouvrir({nom:'Palette Coolors', c:l}); return; }
     avis = /coolors\.co/i.test(v) ? 'Cette adresse ne contient pas de couleurs. Ouvre la palette sur Coolors et copie son adresse : elle doit finir par des codes comme 264653-2a9d8f.' : v.length > 6 ? 'Il faut au moins deux couleurs, par exemple 264653-2a9d8f sur coolors.co.' : '';
     $('#lienMsg').textContent = avis || 'L\'adresse de la page ou les codes des couleurs suffisent.'; $('#lienMsg').classList.toggle('non', !!avis); return; }
@@ -294,6 +316,8 @@ document.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return; const x = t.dataset;
   if (x.mode){ const d = document.documentElement; LS.set('mode', x.mode === MODE_DEF ? null : x.mode); if (x.mode === 'auto') delete d.dataset.theme; else d.dataset.theme = x.mode === 'clair' ? 'light' : 'dark'; rendre(); }
   else if (x.style){ Themes.choisirStyle(x.style); rendre(); }
+  else if (x.tcduo != null){ const {verse} = Themes.couleursTrading(); Themes.choisirCouleursTrading({verse, ...(TC_DUOS[x.tcduo][1] || {})}); rendre(); }
+  else if ('tczero' in x){ Themes.choisirCouleursTrading(null); rendre(); }
   else if (x.genre){ genre = x.genre; rendre(); }
   else if (x.pal){ ED = null; Themes.choisir(x.pal); rendre(); }
   else if (x.ed === 'neuf') ouvrir({c:['#ff6b6b', '#ffa36c', '#c06c84', '#6c5b7b', '#355c7d']});
@@ -305,8 +329,9 @@ document.addEventListener('click', e => {
   else if (x.pol){ Themes.choisirRole(role, x.pol); rendre(); }
   else if (x.duo){ const [, a, s, c] = DUOS[x.duo]; Themes.choisirRole('titres', a); Themes.choisirRole('sous', s); Themes.choisirRole('corps', c); rendre(); }
   else if (x.logo){ Themes.choisirLogo(x.logo); rendre(); }
-  else if ('zero' in x){ ED = null; genre = 'tout'; Themes.choisir(Themes.defaut()); Themes.choisirStyle('verre'); for (const [k, v] of [['titres', 'geist'], ['sous', 'idem'], ['corps', 'geist']]) Themes.choisirRole(k, v); Themes.choisirLogo('origine'); rendre(); }
+  else if ('zero' in x){ ED = null; genre = 'tout'; Themes.choisir(Themes.defaut()); Themes.choisirStyle('verre'); Themes.choisirCouleursTrading(null); for (const [k, v] of [['titres', 'geist'], ['sous', 'idem'], ['corps', 'geist']]) Themes.choisirRole(k, v); Themes.choisirLogo('origine'); rendre(); }
 });
+document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.tc) rendre(); });
 addEventListener('synchro:prefs', () => { if (!ED) rendre(); });
 rendre(); $('#faces').textContent = Themes.facesPolices(true);          // les polices de la liste ne sont chargées qu'ici
 </script>
