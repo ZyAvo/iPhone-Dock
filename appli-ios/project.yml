@@ -1,4 +1,4 @@
-# mon-ecran-version: c966495c
+# mon-ecran-version: b34f38c6
 # KiosK — appli iOS d'essai (v71) : une coquille qui affiche le dock publié (GitHub Pages) en plein écran.
 # Projet Xcode fabriqué par XcodeGen sur le Mac de GitHub (tâche « Appli iOS (essai) », .github/workflows/appli-ios.yml).
 # Adresse du dock : réglage KIOSK_URL, donné par la tâche d'après le nom du dépôt (https://<compte>.github.io/<dépôt>/).
@@ -33,6 +33,10 @@ targets:
       properties:
         CFBundleDisplayName: $(APPLI_NOM)
         KioskURL: $(KIOSK_URL)
+        CFBundleURLTypes:                # v217 : adresse de l'appli, <identifiant>://ouvrir/<page>.html (widget « Duel des robots »)
+          - CFBundleURLName: $(PRODUCT_BUNDLE_IDENTIFIER)
+            CFBundleURLSchemes:
+              - $(PRODUCT_BUNDLE_IDENTIFIER)
         UILaunchScreen: {}
         UIStatusBarStyle: UIStatusBarStyleDefault
         UISupportedInterfaceOrientations:

@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="mon-ecran-version" content="9b4ef90c">
+<meta name="mon-ecran-version" content="49de8190">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Robots</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -209,6 +209,17 @@ details.lig p{margin:2px 0 8px;font-size:.84rem;line-height:1.5;color:var(--ink-
 .rf th{font-weight:500;font-size:.76rem;color:var(--ink-soft);text-align:right;padding:4px 0 6px 8px}
 .rf td{text-align:right;padding:8px 0 8px 8px;border-top:1px solid var(--line);white-space:nowrap}
 .rf th:first-child,.rf td:first-child{text-align:left;padding-left:0;white-space:normal}
+/* ---------- Témoin (v217) ---------- */
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg button{min-height:40px;padding:8px 14px;border-radius:14px;font-weight:600;font-size:.84rem;background:var(--card);border:1px solid var(--line);color:var(--ink);font-variant-numeric:tabular-nums}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);border-color:transparent}
+.tq{margin:0;font-size:.86rem;line-height:1.5;color:var(--ink-soft)}
+.cau{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:9px 0;border-top:1px solid var(--line);font-size:.88rem}
+.cau:first-child{border-top:0}
+.cau b{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cau small{color:var(--ink-soft);font-size:.8rem}
+.cau i{grid-column:1/-1;display:block;height:6px;border-radius:99px;background:color-mix(in oklab, var(--ink) 10%, transparent);overflow:hidden;margin-top:4px}
+.cau i::before{content:"";display:block;height:100%;width:var(--l);background:var(--cr);border-radius:99px}
 .tabs{align-self:stretch}.tab{flex:1 0 auto;text-align:center}
 </style>
 </head>
@@ -216,31 +227,32 @@ details.lig p{margin:2px 0 8px;font-size:.84rem;line-height:1.5;color:var(--ink-
 <header>
   <div class="wrap">
     <div class="top">
-      <a class="back" href="invest.html"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Invest.</a>
+      <a class="back" id="retour" href="index.html" aria-label="Retour à KiosK"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg><span class="k-marque"><svg class="k-logo" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="9.2" height="9.2" rx="2.6"/><rect x="12.8" y="2" width="9.2" height="9.2" rx="2.6" opacity=".6"/><rect x="2" y="12.8" width="9.2" height="9.2" rx="2.6" opacity=".78"/><rect x="12.8" y="12.8" width="9.2" height="9.2" rx="2.6" opacity=".4"/></svg><span class="k-nom">KiosK</span></span></a>
       <button class="icon-btn glass" id="refreshBtn" type="button" aria-label="Actualiser"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
     </div>
     <div class="title-row"><h1>Robots</h1><span class="stamp" id="stamp"></span></div>
     <div class="tabs glass" role="tablist" aria-label="Sections" id="onglets">
       <button class="tab" role="tab" type="button" data-tab="duel">Duel</button>
+      <button class="tab" role="tab" type="button" data-tab="tem">Témoin</button>
       <button class="tab" role="tab" type="button" data-tab="ops">Opérations</button>
       <button class="tab" role="tab" type="button" data-tab="dec">Décisions</button>
       <button class="tab" role="tab" type="button" data-tab="ia">IA</button>
     </div>
   </div>
 </header>
-<main><div class="wrap" id="out" role="tabpanel"></div></main>
+<main><div class="wrap" id="versAppli" style="padding-bottom:0" hidden></div><div class="wrap" id="out" role="tabpanel"></div></main>
 
 <script>
 /* Robots de trading (v216) : suivi en lecture seule. Le serveur des robots (programme « suivi ») dépose un résumé sur ntfy.sh, à une adresse
    secrète. Ce code n'est PAS dans le dépôt : il se colle une fois et reste sur l'appareil (clé « robots:code »).
-   Adresses : <code> = résumé du moment (JSON) ; <code>-o opérations, <code>-d décisions, <code>-g duel et avis de l'IA (« z1: » + gzip en base64).
+   Adresses : <code> = résumé du moment (JSON) ; <code>-o opérations, <code>-d décisions, <code>-g duel et avis de l'IA, <code>-t témoin (v217) (« z1: » + gzip en base64).
    ntfy garde 12 h : la page garde elle-même l'historique déjà reçu (« robots:donnees »). */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS = {get(k, d){ try{ const v = JSON.parse(localStorage.getItem(k)); return v ?? d; }catch{ return d; } }, set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch{ return false; } }, del(k){ try{ localStorage.removeItem(k); }catch{} }};
 const BON = /^kr-[a-z0-9]{20,40}$/, DEPART = 50, MINI = 30;
-let CODE = LS.get('robots:code', ''), D = LS.get('robots:donnees', {}), TAB = LS.get('robots:onglet', 'duel'), PANNE = '', TOUT = {}, chargeA = 0;
-if (!['duel', 'ops', 'dec', 'ia'].includes(TAB)) TAB = 'duel';
+let CODE = LS.get('robots:code', ''), D = LS.get('robots:donnees', {}), TAB = LS.get('robots:onglet', 'duel'), PANNE = '', TOUT = {}, chargeA = 0, PER = LS.get('robots:periode', 'duel'), SOMME = 0;
+if (!['duel', 'tem', 'ops', 'dec', 'ia'].includes(TAB)) TAB = 'duel';
 
 /* ---------- textes ---------- */
 const nb = (v, d = 2) => Number(v).toLocaleString('fr-FR', {minimumFractionDigits:d, maximumFractionDigits:d});
@@ -281,14 +293,15 @@ function fondre(anciens, nouveaux, cle, max){
 async function load(){
   if (!CODE) return render();
   $('#refreshBtn').classList.add('spin'); chargeA = Date.now();
-  const l = await Promise.allSettled(['', '-o', '-d', '-g'].map(lire)), [a, o, d, g] = l.map(x => x.status === 'fulfilled' ? x.value : null);
+  const l = await Promise.allSettled(['', '-o', '-d', '-g', '-t'].map(lire)), [a, o, d, g, t] = l.map(x => x.status === 'fulfilled' ? x.value : null);
   const rate = l.filter(x => x.status === 'rejected');
-  PANNE = !rate.length ? '' : rate.some(x => /iOS/.test(x.reason)) ? 'Cet appareil est trop ancien pour lire l’historique (il faut iOS 16.4 ou plus récent).' : rate.length === 4 ? 'Le résumé n’a pas pu être lu. Voici les dernières données reçues sur cet appareil.' : 'Une partie des données n’a pas pu être lue.';
+  PANNE = !rate.length ? '' : rate.some(x => /iOS/.test(x.reason)) ? 'Cet appareil est trop ancien pour lire l’historique (il faut iOS 16.4 ou plus récent).' : rate.length === 5 ? 'Le résumé n’a pas pu être lu. Voici les dernières données reçues sur cet appareil.' : 'Une partie des données n’a pas pu être lue.';
   if (a) D.direct = a;
+  if (t) D.tem = t;
   if (o) D.ops = fondre(D.ops, o.ops, x => [x.b, x.t, x.s, x.p].join(), 1500).sort((x, y) => x.t - y.t);
   if (d){ D.avis = d.avis; D.refus = fondre(D.refus, d.refus, x => [x.t, x.p].join(), 300).sort((x, y) => x.t - y.t); D.notables = fondre(D.notables, d.notables, x => [x.b, x.t, x.k, x.p].join(), 400).sort((x, y) => x.t - y.t); }
   if (g){ D.jours = fondre(D.jours, g.jours, x => x[0], 1500).sort((x, y) => x[0] < y[0] ? -1 : 1); D.ia = fondre(D.ia, g.ia, x => x.t, 200).sort((x, y) => x.t - y.t); }
-  if (!LS.set('robots:donnees', D)) LS.set('robots:donnees', {direct:D.direct, avis:D.avis, jours:D.jours, ia:D.ia, ops:(D.ops || []).slice(-200)});
+  if (!LS.set('robots:donnees', D)) LS.set('robots:donnees', {direct:D.direct, tem:D.tem, avis:D.avis, jours:D.jours, ia:D.ia, ops:(D.ops || []).slice(-200)});
   $('#refreshBtn').classList.remove('spin'); render();
 }
 
@@ -365,6 +378,36 @@ function iaHTML(){
   const l = [...(D.ia || [])].reverse(); if (!l.length) return vide('Les avis de Claude ne sont pas encore lancés. Ils arriveront ici chaque semaine, datés, avec ce qui leur donnerait tort. Ils ne passent aucun ordre : on les compare aux cours plus tard.');
   return `<section class="card glass"><h2>Avis de Claude<small>sans argent, aucun ordre</small></h2><div class="liste">${l.map(x => `<div class="lig"><div class="x"><b>${esc(maj(x.avis))}</b><small>${esc(maj(quand(x.t)))}</small><small style="color:var(--ink);font-size:.88rem;margin-top:4px">${esc(x.txt)}</small>${x.tort ? `<small>Aurait tort si : ${esc(x.tort)}</small>` : ''}</div></div>`).join('')}</div></section>`;
 }
+/* Témoin (v217) : ce qu'aurait fait un joueur qui connaît l'avenir, et la règle qui a retenu chaque robot. Calculé chaque nuit sur le serveur (programme « temoin »). */
+const CAUSES = {'ni cassure, ni tendance':['Trop bas pour ses deux règles', 'sous sa moyenne et sous son plus haut récent'], 'pas encore de cassure':['Pas encore au plus haut', 'il attend que le cours dépasse son plus haut récent'],
+  'tendance de fond en baisse':['Tendance de fond en baisse', 'le cours est sous sa moyenne'], 'déjà dedans':['Il était déjà dedans', 'ses règles avaient acheté avant'], 'acheté plus tard':['Acheté plus tard', 'une fois la hausse commencée'],
+  'caisse prise':['Signal vu, caisse déjà prise', 'l’argent était dans une autre crypto'], 'aucun vote favorable':['Aucun vote favorable', 'le Bitcoin était plus bas qu’à ses 4 dates de comparaison'], 'pas assez de votes':['Pas assez de votes', 'un seul oui sur 4, sous son seuil'], 'autre':['Robot arrêté ou crypto pas suivie', '']};
+const sansPoint = t => t.replace(/\.$/, '');
+const jUTC = (t, h) => new Date(t * 1000).toLocaleString('fr-FR', h ? {day:'numeric', month:'short', hour:'2-digit'} : {day:'numeric', month:'short', timeZone:'UTC'});
+function temHTML(){
+  const T = D.tem; if (!T) return vide('Le témoin n’a encore rien envoyé. Il se calcule chaque nuit à 3 h 20 sur le serveur.');
+  const p = T.duel && PER === 'duel' ? T.duel : T.mois, estDuel = p === T.duel, somB = v => v == null ? '<b>–</b>' : `<b class="${cl(v)}">${se(v)}</b>`;
+  const carte = (n, r, c) => { if (!r) return ''; const mx = Math.max(...r.causes.map(x => Math.abs(x[2])), .01);
+    return `<section class="card glass"><h2><span class="pt" style="background:${c};display:inline-block;margin-right:7px"></span>Robot ${n}<small>${n === 1 ? pl(r.nc, 'crypto') : 'Bitcoin seul'}</small></h2>
+      <div><div class="val">${se(r.p)}</div><p class="tq">Le joueur parfait, en ${pl(r.n, 'coup')} de ${eur(r.m)}.${r.x == null ? '' : ` En réinvestissant tout : ${se(r.x)}.`}</p></div>
+      <div class="stats"><div>${somB(r.g)}<span>ses règles, rejouées</span></div><div>${somB(r.vrai && r.vrai[0])}<span>en vrai${r.vrai && !estDuel ? ', depuis son activation' : ''}</span></div>${r.btc == null ? `<div><b>${r.ng}</b><span>${r.ng > 1 ? 'opérations rejouées' : 'opération rejouée'}</span></div>` : `<div>${somB(r.btc)}<span>Bitcoin gardé</span></div>`}</div>
+      ${r.causes.length ? `<h2>Où étaient ses règles ?</h2><div>${r.causes.map(([k, x, e]) => { const [t, s] = CAUSES[k] || [maj(k), '']; return `<div class="cau"><span>${esc(t)}</span><b>${se(e)}</b><small>${esc(s)}</small><small style="text-align:right">${pl(x, 'coup')}</small><i style="--l:${Math.max(2, Math.abs(e) / mx * 100).toFixed(1)}%;--cr:${c}"></i></div>`; }).join('')}</div>` : ''}
+      ${r.top.length ? `<details class="lig"><summary><div class="x"><b>Les ${r.top.length} meilleurs coups</b><small>et la règle en cause</small></div><span class="plus" style="align-self:center;padding:0;min-height:0">Voir</span></summary><div class="liste">${r.top.map(([s, a, b, g, t]) => `<div class="lig"><div class="x"><b>${esc(s)}</b><small>du ${esc(jUTC(a, n === 1))} au ${esc(jUTC(b, n === 1))}</small><small>${esc(maj(t))}.</small></div><div class="d"><b class="${cl(g)}">${sp(g)}</b></div></div>`).join('')}</div></details>` : ''}</section>`; };
+  const R = p.r1, avis = R.non && `<section class="card glass"><h2>Robot 1 avait-il raison ?<small>acheter, puis revendre 3 jours après</small></h2>
+      <table class="rf"><thead><tr><th>Ce qu’il disait</th><th>Cas</th><th>Perdants</th><th>Moyenne</th></tr></thead><tbody>${[['Non, n’achète pas', R.non], ['Oui, achète', R.oui]].filter(x => x[1]).map(([t, v]) => `<tr><td>${t}</td><td>${nb(v[0], 0)}</td><td>${v[1]} %</td><td class="${cl(v[2])}">${sp(v[2])}</td></tr>`).join('')}</tbody></table>
+      <p class="tq">${R.non[2] < 0 ? 'En moyenne, les achats qu’il a refusés auraient perdu : dire non l’a protégé.' : 'En moyenne, les achats qu’il a refusés auraient gagné : dire non lui a coûté.'}${R.oui ? (R.oui[2] < 0 ? ' Mais ceux qu’il a voulus ont perdu aussi.' : ' Ceux qu’il a voulus ont gagné.') : ''}</p></section>`;
+  return `${T.duel ? `<div class="seg" role="group" aria-label="Période">${[['duel', 'Depuis le départ'], ['mois', '30 jours']].map(([k, t]) => `<button type="button" data-per="${k}" aria-pressed="${(k === 'duel') === estDuel}">${t}</button>`).join('')}</div>` : ''}
+    <p class="tq">Du ${esc(jm(jour(p.a)))} au ${esc(sansPoint(jm(jour(p.z))))}. Le joueur parfait connaît l’avenir : personne ne peut l’atteindre. Il sert à voir ce que les règles ont laissé passer, pas à les changer.</p>
+    ${carte(1, p.r1, 'var(--c1)')}${avis || ''}${carte(2, p.r2, 'var(--c2)')}${sommesHTML(T.mnt)}`;
+}
+function sommesHTML(m){
+  if (!m || !m.l || !m.l.length) return ''; const i = Math.min(SOMME, m.l.length - 1), tab = (t, L) => { L = L.filter(x => m[x[1]]); if (!L.length) return ''; const x = m[L[0][1]];
+    return `<table class="rf"><thead><tr><th>${t(x)}</th><th>Pire</th><th>Médiane</th><th>Meilleure</th></tr></thead><tbody>${L.map(([n, k]) => { const v = m[k].v[i], e = z => `<td class="${cl(z)}">${sg(z, 0)} €</td>`; return `<tr><td>${n}<br><span class="flat" style="font-size:.78rem">${v[4]} perdantes sur ${m[k].n}</span></td>${e(v[0])}${e(v[1])}${e(v[2])}</tr>`; }).join('')}</tbody></table>`; };
+  const an = x => jour(x.depuis).toLocaleDateString('fr-FR', {month:'long', year:'numeric'});
+  return `<section class="card glass"><h2>Et avec une autre somme ?<small>résultat après un an</small></h2><div class="seg" role="group" aria-label="Somme par robot">${m.l.map((s, k) => `<button type="button" data-somme="${k}" aria-pressed="${k === i}">${nb(s, 0)} €</button>`).join('')}</div>
+    ${tab(x => `Départs depuis ${an(x)}`, [['Robot 1', 'r1'], ['Robot 2', 'r2c'], ['Bitcoin gardé', 'btcc']])}${tab(x => `Départs depuis ${an(x)}`, [['Robot 2', 'r2'], ['Bitcoin gardé', 'btc']])}
+    <p class="tq">Règles rejouées sur le passé, avec un départ tous les 30 jours. Les années se chevauchent et le passé ne dit pas l’avenir. Les robots, eux, restent plafonnés à 50 € chacun. Calcul du ${esc(sansPoint(jm(new Date(m.t * 1000))))}.</p></section>`;
+}
 function alertes(){
   const a = D.direct, l = [], now = Date.now() / 1000; if (PANNE) l.push(esc(PANNE)); if (!a) return l; const r = a.r1;
   if (now - a.t > 75 * 60) l.push(`<b>Plus de nouvelles du serveur depuis ${duree(now - a.t)}.</b> ${r && r.pos.some(p => p.sec) ? 'Les stops de secours posés chez Bitvavo restent actifs.' : 'Vérifie qu’il est allumé.'}`);
@@ -385,12 +428,13 @@ function render(){
   if (!CODE){ $('#out').innerHTML = lierHTML(); return; }
   const w = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.01"/></svg>';
   $('#out').innerHTML = alertes().map(t => `<div class="al" role="status">${w}<span>${t}</span></div>`).join('')
-    + (D.direct || D.ops ? ({duel:duelHTML, ops:opsHTML, dec:decHTML, ia:iaHTML})[TAB]() : vide(chargeA && !$('#refreshBtn').classList.contains('spin') ? 'Rien reçu pour l’instant. Vérifie sur le serveur que « suivi envoyer » répond, puis actualise.' : 'Chargement…'))
+    + (D.direct || D.ops ? ({duel:duelHTML, tem:temHTML, ops:opsHTML, dec:decHTML, ia:iaHTML})[TAB]() : vide(chargeA && !$('#refreshBtn').classList.contains('spin') ? 'Rien reçu pour l’instant. Vérifie sur le serveur que « suivi envoyer » répond, puis actualise.' : 'Chargement…'))
     + `<p class="pied">Lecture seule : cette page ne peut rien acheter ni vendre. <button type="button" data-oublier>Retirer le code</button></p>`;
 }
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-tab]'); if (t){ TAB = t.dataset.tab; LS.set('robots:onglet', TAB); render(); scrollTo(0, 0); return; }
   const v = e.target.closest('[data-tout]'); if (v){ TOUT[v.dataset.tout] = true; render(); return; }
+  const p = e.target.closest('[data-per]'), s = e.target.closest('[data-somme]'); if (p || s){ if (p){ PER = p.dataset.per; LS.set('robots:periode', PER); } else SOMME = +s.dataset.somme; const y = scrollY; render(); scrollTo(0, y); return; }
   if (e.target.closest('[data-oublier]')){ CODE = ''; D = {}; LS.del('robots:code'); LS.del('robots:donnees'); render(); }
 });
 document.addEventListener('submit', e => {
@@ -402,6 +446,17 @@ document.addEventListener('submit', e => {
 $('#refreshBtn').addEventListener('click', load);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - chargeA > 60e3) load(); });
 setInterval(() => { if (!document.hidden && CODE && Date.now() - chargeA > 5 * 60e3) load(); }, 30e3);
+/* v217 : page à part entière. Retour vers Investissements seulement si on en vient */
+if (/\/invest\.html/.test(document.referrer)){ const r = $('#retour'); r.href = 'invest.html'; r.setAttribute('aria-label', 'Retour à Investissements'); r.querySelector('.k-marque').outerHTML = 'Invest.'; }
+/* v217 : « ?app=1 » (lien du widget, ouvert par Safari) : on passe la main à l'appli KiosK, qui a l'adresse io.github.kiosk.dock:// (appli-ios) */
+if (/[?&]app=1\b/.test(location.search)){
+  history.replaceState(null, '', location.pathname);
+  if (/iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)){
+    const u = 'io.github.kiosk.dock://ouvrir/robots.html', z = $('#versAppli'); z.hidden = false;
+    z.innerHTML = `<section class="card glass"><a class="btn main" style="text-align:center;padding:14px" href="${u}">Ouvrir dans l’appli KiosK</a><p class="tq">Rien ne s’ouvre ? L’appli KiosK doit d’abord être refaite avec la version de fin décembre 2026.</p></section>`;
+    setTimeout(() => { location.href = u; }, 60);
+  }
+}
 render(); load();
 </script>
 <!-- ==TIRER== Tirer vers le bas pour recharger (comme Safari) -->

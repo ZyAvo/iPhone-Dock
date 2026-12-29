@@ -59,3 +59,6 @@ Même coquille que KiosK : la tâche « Appli iOS (essai) » propose **Appli à 
 - Compte Apple gratuit : 3 applis installées au plus (KiosK + QM27 + DM27 = 3) ; 10 identifiants d'appli créés par période de 7 jours ;
   réinstaller (rafraîchir) la même appli remet les 7 jours à zéro et garde sa mémoire.
 
+## Ouvrir une page de l'appli depuis l'extérieur (v217)
+Chaque appli répond à l'adresse `<identifiant>://ouvrir/<page>.html` : `io.github.kiosk.dock://ouvrir/robots.html` ouvre la page Robots dans KiosK.
+Seul un nom de page du dock est accepté. Depuis Safari, iOS demande « Ouvrir dans KiosK ? » à chaque fois. Utilisé par `robots.html?app=1` (lien du widget « Duel des robots »).

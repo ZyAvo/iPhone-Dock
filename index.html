@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="mon-ecran-version" content="2896127f">
+<meta name="mon-ecran-version" content="f7381c2d">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mon Écran</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -598,7 +598,7 @@ html:not(.desk).haut-seul:not(.dispo-carre) .w-news .headline{-webkit-line-clamp
 function sc(name){ return 'shortcuts://run-shortcut?name=' + encodeURIComponent(name); }
 
 /* pictogrammes : communs à l'accueil et à Réglages (noyau.js) */
-const ICONS = Noyau.icones;
+const ICONS = {...Noyau.icones, robots:'<rect x="4.5" y="8" width="15" height="11" rx="3"/><path d="M12 8V4.5M9.5 13v.01M14.5 13v.01M10 16h4M2.5 12.5v3M21.5 12.5v3"/>'};   // v217 : tuile Robots
 
 const FOLDERS = CFG('applis.dossiers', {
   finance:{ title:'Finance', items:[
@@ -691,6 +691,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 let PRONOS_N = 0;                       // v66 : pastille de la tuile Pronos
 const ACC = Noyau.accueil, W = id => ACC.widget(id), PG = id => ACC.page(id);
 const pageDe = url => { const m = String(url || '').match(/^(?:\.\/)?(actus|sport|ecarts|videos|invest|robots|cachee|etat|reglages|pronos|ambreval|qm27)\.html(?:[?#]|$)/); return m ? (m[1] === 'ecarts' ? 'sport' : m[1] === 'robots' ? 'invest' : m[1]) : null; };
+const relieRobots = () => { try{ return !!localStorage.getItem('robots:code'); }catch{ return false; } };   // v217
 const pageOk = a => { const p = a && (a.type === 'page' || !a.type) ? pageDe(a.url) : null; return !p || PG(p); };
 const garder = (L, f) => { if (Array.isArray(L)) for (let i = L.length - 1; i >= 0; i--) if (!f(L[i])) L.splice(i, 1); return L; };
 const RETIRES = {meteo:['.w-clock'], une:['#newsWidget', '#deskNews'], invest:['#inv'], spotify:['#spot'], sport:['#sportBand', '#deskSport']};
@@ -712,6 +713,8 @@ garder(QUICK_LEFT, pageOk); garder(QUICK_RIGHT, pageOk);
   }
   if (PG('pronos') && !acces('pronos')) placer('pronos', {label:'Pronos', type:'page', url:'pronos.html', icon:'pronos', color:'--t-brick', auto:true});   // v66 : accès dédié, même sans ligne dans le classeur
   if (PG('ambreval') && !acces('ambreval')) placer('ambreval', {label:'Ambreval', type:'page', url:'ambreval.html', icon:'ambreval', color:'--t-plum', auto:true});   // v80 : le jeu de la vallée, même sans ligne dans le classeur
+  // v217 : la page Robots a sa tuile, seulement sur un appareil relié aux robots (le code reste sur l'appareil) et si elle n'est pas déjà posée à la main
+  if (PG('invest') && relieRobots() && ![...HOME, ...QUICK_LEFT, ...QUICK_RIGHT, ...Object.values(FOLDERS).flatMap(f => (f && f.items) || [])].some(a => /^(?:\.\/)?robots\.html/.test(a.url || ''))) placer('robots', {label:'Robots', titre:'Robots de trading', type:'page', url:'robots.html', icon:'robots', color:'--t-teal', auto:true});
   // v169 : plus de tuile QM27 (le jeu est une appli à part, qm27.html) ; un lien vers qm27.html posé dans l'accueil est retiré (pageOk : page sortie)   // v83 : le jeu de gestion de Quidditch
   garder(HOME, a => a.type !== 'auto');                                          // emplacements pas utilisés : rien à l'écran
   garder(HOME, a => a.type !== 'folder' || (FOLDERS[a.target] && FOLDERS[a.target].items && FOLDERS[a.target].items.length));   // dossier vide : pas de tuile
@@ -738,10 +741,10 @@ function grilleDesk(){
 }
 grilleDesk();
 /* retour sur l'accueil après un changement dans Réglages (ou depuis un autre onglet) : on recharge pour l'appliquer */
-const SIG_ACCUEIL = ACC.signature();
+const SIG_ACCUEIL = ACC.signature(), SIG_ROBOTS = relieRobots();   // v217 : appareil relié (ou délié) dans la page Robots : la tuile suit
 /* une vidéo en cours (mode TV) n'est jamais coupée par un rechargement automatique (v46) */
 const enLecture = () => { const v = document.querySelector('#tvLecteur video'); return !!(document.pictureInPictureElement || (v && !v.paused && !v.ended)); };
-const verifAccueil = () => { if (ACC.signature() !== SIG_ACCUEIL && !enLecture()) location.reload(); };
+const verifAccueil = () => { if ((ACC.signature() !== SIG_ACCUEIL || relieRobots() !== SIG_ROBOTS) && !enLecture()) location.reload(); };
 window.addEventListener('pageshow', e => { if (e.persisted) verifAccueil(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) verifAccueil(); });
 Noyau.stockage.ecouter('modifs:attente', verifAccueil); Noyau.stockage.ecouter('accueil:disposition', verifAccueil);

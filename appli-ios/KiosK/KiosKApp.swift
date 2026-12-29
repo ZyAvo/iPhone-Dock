@@ -10,14 +10,35 @@ import UIKit
 
 @main
 struct KiosKApp: App {
+    @State private var demande: Demande?
     var body: some Scene {
         WindowGroup {
-            DockView().ignoresSafeArea()
+            DockView(demande: demande).ignoresSafeArea()
+                .onOpenURL { adresse in
+                    if let page = Demande(adresse) { demande = page }
+                }
         }
     }
 }
 
+/// v217 : page demandée de l'extérieur, io.github.kiosk.dock://ouvrir/robots.html (lien du widget, via Safari).
+/// Seulement une page du dock, sans dossier ni paramètre : un autre site ne peut rien ouvrir d'autre par ce chemin.
+struct Demande: Equatable {
+    let id = UUID()
+    let url: URL
+
+    init?(_ adresse: URL) {
+        let page = adresse.lastPathComponent
+        guard page.range(of: "^[a-z0-9-]+\\.html$", options: .regularExpression) != nil,
+              let accueil = DockView.Coordinator.accueil else { return nil }
+        let dossier = accueil.absoluteString.hasSuffix("/") ? accueil : accueil.deletingLastPathComponent()
+        url = dossier.appendingPathComponent(page)
+    }
+}
+
 struct DockView: UIViewRepresentable {
+    var demande: Demande?
+
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeUIView(context: Context) -> WKWebView {
@@ -39,9 +60,16 @@ struct DockView: UIViewRepresentable {
         return web
     }
 
-    func updateUIView(_ web: WKWebView, context: Context) {}
+    func updateUIView(_ web: WKWebView, context: Context) {
+        // v217 : chaque demande n'est ouverte qu'une fois, appli déjà ouverte ou non
+        guard let page = demande, context.coordinator.faite != page.id else { return }
+        context.coordinator.faite = page.id
+        web.load(URLRequest(url: page.url))
+    }
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
+        var faite: UUID?                                     // v217 : dernière demande ouverte
+
         static let accueil: URL? = {
             let s = (Bundle.main.object(forInfoDictionaryKey: "KioskURL") as? String) ?? ""
             return URL(string: s.hasPrefix("https://") ? s : "https://zyavo.github.io/iPhone-Dock/")
