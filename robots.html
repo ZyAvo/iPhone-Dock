@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="mon-ecran-version" content="49de8190">
+<meta name="mon-ecran-version" content="e58388d3">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Robots</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -389,13 +389,15 @@ function temHTML(){
   const p = T.duel && PER === 'duel' ? T.duel : T.mois, estDuel = p === T.duel, somB = v => v == null ? '<b>–</b>' : `<b class="${cl(v)}">${se(v)}</b>`;
   const carte = (n, r, c) => { if (!r) return ''; const mx = Math.max(...r.causes.map(x => Math.abs(x[2])), .01);
     return `<section class="card glass"><h2><span class="pt" style="background:${c};display:inline-block;margin-right:7px"></span>Robot ${n}<small>${n === 1 ? pl(r.nc, 'crypto') : 'Bitcoin seul'}</small></h2>
-      <div><div class="val">${se(r.p)}</div><p class="tq">Le joueur parfait, en ${pl(r.n, 'coup')} de ${eur(r.m)}.${r.x == null ? '' : ` En réinvestissant tout : ${se(r.x)}.`}</p></div>
+      <div><div class="val">${se(r.p)}</div><p class="tq">Le joueur parfait, en ${pl(r.n, 'coup')} de ${eur(r.m)}${n === 1 ? ', deux cryptos à la fois au plus' : ''}.${r.x == null ? '' : ` En réinvestissant tout${n === 1 ? ' sur une seule' : ''} : ${se(r.x)}.`}</p></div>
       <div class="stats"><div>${somB(r.g)}<span>ses règles, rejouées</span></div><div>${somB(r.vrai && r.vrai[0])}<span>en vrai${r.vrai && !estDuel ? ', depuis son activation' : ''}</span></div>${r.btc == null ? `<div><b>${r.ng}</b><span>${r.ng > 1 ? 'opérations rejouées' : 'opération rejouée'}</span></div>` : `<div>${somB(r.btc)}<span>Bitcoin gardé</span></div>`}</div>
       ${r.causes.length ? `<h2>Où étaient ses règles ?</h2><div>${r.causes.map(([k, x, e]) => { const [t, s] = CAUSES[k] || [maj(k), '']; return `<div class="cau"><span>${esc(t)}</span><b>${se(e)}</b><small>${esc(s)}</small><small style="text-align:right">${pl(x, 'coup')}</small><i style="--l:${Math.max(2, Math.abs(e) / mx * 100).toFixed(1)}%;--cr:${c}"></i></div>`; }).join('')}</div>` : ''}
       ${r.top.length ? `<details class="lig"><summary><div class="x"><b>Les ${r.top.length} meilleurs coups</b><small>et la règle en cause</small></div><span class="plus" style="align-self:center;padding:0;min-height:0">Voir</span></summary><div class="liste">${r.top.map(([s, a, b, g, t]) => `<div class="lig"><div class="x"><b>${esc(s)}</b><small>du ${esc(jUTC(a, n === 1))} au ${esc(jUTC(b, n === 1))}</small><small>${esc(maj(t))}.</small></div><div class="d"><b class="${cl(g)}">${sp(g)}</b></div></div>`).join('')}</div></details>` : ''}</section>`; };
-  const R = p.r1, avis = R.non && `<section class="card glass"><h2>Robot 1 avait-il raison ?<small>acheter, puis revendre 3 jours après</small></h2>
-      <table class="rf"><thead><tr><th>Ce qu’il disait</th><th>Cas</th><th>Perdants</th><th>Moyenne</th></tr></thead><tbody>${[['Non, n’achète pas', R.non], ['Oui, achète', R.oui]].filter(x => x[1]).map(([t, v]) => `<tr><td>${t}</td><td>${nb(v[0], 0)}</td><td>${v[1]} %</td><td class="${cl(v[2])}">${sp(v[2])}</td></tr>`).join('')}</tbody></table>
-      <p class="tq">${R.non[2] < 0 ? 'En moyenne, les achats qu’il a refusés auraient perdu : dire non l’a protégé.' : 'En moyenne, les achats qu’il a refusés auraient gagné : dire non lui a coûté.'}${R.oui ? (R.oui[2] < 0 ? ' Mais ceux qu’il a voulus ont perdu aussi.' : ' Ceux qu’il a voulus ont gagné.') : ''}</p></section>`;
+  /* v218 : achats refusés et voulus, revendus après 1, 3 et 7 jours */
+  const A = p.r1.avis, tous = L => L.filter(Boolean).map(x => x[2]), non = A ? tous(A.non) : [], lig = (t, L) => tous(L).length ? `<tr><td>${t}<br><span class="flat" style="font-size:.78rem">${nb(L.find(Boolean)[0], 0)}\u00a0cas</span></td>${L.map(x => x ? `<td><b class="${cl(x[2])}" style="font-weight:600">${sp(x[2])}</b><br><span class="flat" style="font-size:.78rem">${x[1]} % perdants</span></td>` : '<td class="flat">–</td>').join('')}</tr>` : '';
+  const avis = A && `<section class="card glass"><h2>Robot 1 avait-il raison ?<small>revente après…</small></h2>
+      <table class="rf"><thead><tr><th>Il disait</th>${A.j.map(n => `<th>${pl(n, 'jour')}</th>`).join('')}</tr></thead><tbody>${lig('Non', A.non)}${lig('Oui', A.oui)}</tbody></table>
+      <p class="tq">Un achat d’essai à chaque moment, revendu après une durée fixe. ${non.every(x => x < 0) ? 'En moyenne, les achats qu’il a refusés auraient perdu : dire non l’a protégé.' : non.every(x => x > 0) ? 'En moyenne, les achats qu’il a refusés auraient gagné : dire non lui a coûté.' : 'Pour les refus, le résultat change avec la durée : rien de net.'} Il ne revend pas à date fixe : son vrai résultat est dans « ses règles, rejouées ».</p></section>`;
   return `${T.duel ? `<div class="seg" role="group" aria-label="Période">${[['duel', 'Depuis le départ'], ['mois', '30 jours']].map(([k, t]) => `<button type="button" data-per="${k}" aria-pressed="${(k === 'duel') === estDuel}">${t}</button>`).join('')}</div>` : ''}
     <p class="tq">Du ${esc(jm(jour(p.a)))} au ${esc(sansPoint(jm(jour(p.z))))}. Le joueur parfait connaît l’avenir : personne ne peut l’atteindre. Il sert à voir ce que les règles ont laissé passer, pas à les changer.</p>
     ${carte(1, p.r1, 'var(--c1)')}${avis || ''}${carte(2, p.r2, 'var(--c2)')}${sommesHTML(T.mnt)}`;
