@@ -1,4 +1,4 @@
-# mon-ecran-version: 0ebe37df
+# mon-ecran-version: 08edc324
 name: Appli iOS (essai)
 
 # Fabrique l'appli iOS d'essai « KiosK » (dossier appli-ios) sur un Mac de GitHub, sans signature (v71).
@@ -6,6 +6,7 @@ name: Appli iOS (essai)
 # Résultat : « KiosK-ipa » dans Artifacts, en bas de la page du passage (un .zip qui contient KiosK.ipa).
 # v186 : choix KiosK / QM27 / DM27 dans Run workflow (même coquille : nom, identifiant d'appli, page d'ouverture, icône) ;
 #        résultat « QM27-ipa » ou « DM27-ipa ». Compte Apple gratuit : 3 applis installées au plus (KiosK + QM27 + DM27).
+# v222 : choix Trading (placements et robots, trading.html) → « Trading-ipa ». Toujours 3 applis au plus avec un compte Apple gratuit.
 # Installation depuis un PC Windows avec Sideloadly et ton identifiant Apple : voir outils/dev/APPLIS.md (gratuit : 7 jours, puis réinstaller).
 on:
   workflow_dispatch:
@@ -13,7 +14,7 @@ on:
       appli:                         # v186 : même coquille pour les deux jeux
         description: 'Appli à fabriquer'
         type: choice
-        options: ['KiosK', 'QM27', 'DM27']
+        options: ['KiosK', 'Trading', 'QM27', 'DM27']
         default: 'KiosK'
 
 permissions:
@@ -39,6 +40,8 @@ jobs:
                   cp appli-ios/icones/qm27-1024.png appli-ios/KiosK/Assets.xcassets/AppIcon.appiconset/icone-1024.png ;;
             DM27) echo "NOM=DM27" >> $GITHUB_ENV; echo "IDENT=io.github.kiosk.dm27" >> $GITHUB_ENV; echo "PAGE=dm27.html" >> $GITHUB_ENV
                   cp appli-ios/icones/dm27-1024.png appli-ios/KiosK/Assets.xcassets/AppIcon.appiconset/icone-1024.png ;;
+            Trading) echo "NOM=Trading" >> $GITHUB_ENV; echo "IDENT=io.github.kiosk.trading" >> $GITHUB_ENV; echo "PAGE=trading.html" >> $GITHUB_ENV
+                  cp appli-ios/icones/trading-1024.png appli-ios/KiosK/Assets.xcassets/AppIcon.appiconset/icone-1024.png ;;
             *)    echo "NOM=KiosK" >> $GITHUB_ENV; echo "IDENT=io.github.kiosk.dock" >> $GITHUB_ENV; echo "PAGE=" >> $GITHUB_ENV ;;
           esac
 
