@@ -1,4 +1,4 @@
-// mon-ecran-version: cb0dd91b
+// mon-ecran-version: 28115167
 /* Page Trading (v223) : l'affichage. Placements (trading-placements.js) et robots, cours Bitvavo (trading-robots.js) y sont réunis ; maquette du 29/12/2026, version 2.
    Idée directrice : partout, un trait marque l'argent versé ; au-dessus tu gagnes, en dessous tu perds. L'argent ajouté ne compte jamais comme un gain.
    Vues (adresse « #… ») : ensemble, placements, robots, cours ; et fonds-<ligne>, ajout-<ligne>, parts, vente, temoin. */
@@ -29,7 +29,7 @@ const jourN = j => { const d = Robots.jour(j); return Math.floor(Date.UTC(d.getF
 function robotsLe(){                                                                                       // les 2 robots : 50 € chacun, depuis le premier jour du duel
   if (!Robots.relie) return null; const D = Robots.d, a = D.direct || {}, J = (D.jours || []).map(x => [jourN(x[0]), x[1], x[3]]), dep = Robots.depart(); if (!a.r1 && !a.r2 && !J.length) return null;
   const d0 = dep ? jourN(dep) : TODAY, n = a.r2 || J.some(x => x[2] != null) ? 2 : 1, V = d => { let v1 = null, v2 = null; for (const x of J) if (x[0] <= d){ v1 = x[1] ?? v1; v2 = x[2] ?? v2; } return (v1 ?? Robots.DEPART) + (n > 1 ? v2 ?? Robots.DEPART : 0); };
-  const auj = (a.r1 && a.r1.val != null ? a.r1.val : null), auj2 = a.r2 && a.r2.val != null ? a.r2.val : null, fin = auj == null && auj2 == null ? V(TODAY) : (auj ?? Robots.DEPART) + (n > 1 ? auj2 ?? Robots.DEPART : 0);
+  const auj = Robots.val(1).v, auj2 = Robots.val(2).v, fin = auj == null && auj2 == null ? V(TODAY) : (auj ?? Robots.DEPART) + (n > 1 ? auj2 ?? Robots.DEPART : 0);
   return {d0, n, mise:n * Robots.DEPART, v:fin, le:d => d < d0 ? 0 : V(d)};
 }
 /* v224 : tout se rapporte à la période : p = valeur au départ + argent ajouté depuis (le trait), ve = argent ajouté depuis, g = gain depuis. « Tout » (jours = 0) : p = ve = argent versé en tout.
@@ -221,20 +221,20 @@ function saveParts(f){
 function robotsHTML(){
   if (!Robots.relie) return entete('Robots') + `<div class="wrap">${Robots.lierHTML()}</div>`;
   const D = Robots.d, a = D.direct || {}, r1 = a.r1, r2 = a.r2, n = Robots.DEPART, w1 = Robots.attente1(), w2 = Robots.attente2(), oui = w2 && w2.filter(x => x[1]).length, V = (D.ops || []).filter(x => x.s === 'v' && !x.essai && x.b === 1).length, J = D.jours || [];
-  const pr = v => v == null ? 0 : (v / n - 1) * 100, ech = echelle([pr(r1 && r1.val), pr(r2 && r2.val)]), R = (nom, sub, v, plus) => rang('', nom, sub, v == null ? '–' : Robots.eur(v), v == null ? '' : Robots.se(v - n), sens((v ?? n) - n), pr(v), ech, plus);
+  const pr = v => v == null ? 0 : (v / n - 1) * 100, v1 = Robots.val(1).v, v2 = Robots.val(2).v, ech = echelle([pr(v1), pr(v2)]), R = (nom, sub, v, plus) => rang('', nom, sub, v == null ? '–' : Robots.eur(v), v == null ? '' : Robots.se(v - n), sens((v ?? n) - n), pr(v), ech, plus);
   const t1 = w1 ? `${w1.pos.length ? `Détient ${w1.pos.map(p => esc(Robots.NOMS[p] || p)).join(' et ')}. ` : ''}${w1.nom ? w1.signal ? `Signal d’achat sur ${esc(w1.nom)}.` : w1.manque > 0 ? `Le plus proche d’un achat : ${esc(w1.nom)}, s’il monte encore de ${fmt(w1.manque, 1)} %.` : `${esc(w1.nom)} est au-dessus de son seuil, à confirmer.` : ''}` : r1 && r1.mo ? esc(r1.mo) : '';
   const t2 = w2 ? `${oui ? `${oui} oui sur 4.` : 'Aucun oui sur 4.'} Il lui en faut 2 pour acheter.` : '';
   const T = D.tem && D.tem.mois, L = T ? [['Joueur parfait', T.r1 && T.r1.p], ['Robot 1', T.r1 && T.r1.g], ['Robot 2', T.r2 && T.r2.g], ['Bitcoin gardé', T.r2 && T.r2.btc]].filter(x => x[1] != null).sort((x, y) => y[1] - x[1]) : [];
   /* v226 : robot3 joue 10 € virtuels depuis peu : hors du duel, dernière ligne, en %. Sa barre est ramenée à 50 € pour garder l'échelle des autres */
-  const r3 = L.length && a.r3 && a.r3.dep > 0 ? a.r3 : null, p3 = r3 && (r3.val / r3.dep - 1) * 100;
+  const r3 = L.length && a.r3 && a.r3.dep > 0 ? a.r3 : null, p3 = r3 && (Robots.val(3).v / r3.dep - 1) * 100;
   if (r3) L.push(['Robot 3', p3 * n / 100, Robots.sp(p3), `${Robots.nb(r3.dep, 0)} € fictifs, depuis le ${esc(Robots.jm(new Date(r3.t0 * 1000)))}${{fini:' · arrêté, caisse épuisée', pause:' · arrêté', muet:' · sans nouvelles depuis plus de 2 h'}[r3.st] || ''}`]);
   const hi = Math.max(0, ...L.map(x => x[1])), lo = Math.min(0, ...L.map(x => x[1])), et = hi - lo || 1, z = -lo / et * 100;
   const duel = Robots.duelHTML(), suite = duel.slice(duel.indexOf('</section>') + 10);
   return entete('Robots') + `<div class="wrap cols"><div>${alerteRobots()}<p class="tr-res">${mene()}. Chacun est parti avec ${n} €.</p>
-    ${R('Robot 1', 'Cassures sur 10 cryptos', r1 && r1.val, t1)}${R('Robot 2', 'Tendance lente du Bitcoin', r2 && r2.val, t2)}
+    ${R('Robot 1', 'Cassures sur 10 cryptos', v1, t1)}${R('Robot 2', 'Tendance lente du Bitcoin', v2, t2)}
     <p class="tq">${V < 30 ? `Trop tôt pour conclure : ${V} vente${V > 1 ? 's' : ''} de robot 1, il en faut au moins 30.` : `${V} ventes de robot 1 : on peut commencer à comparer.`}</p>
     ${L.length ? `<div class="card"><h2>Sur 30 jours, face au joueur parfait</h2>${L.map(([nom, v, txt, sous]) => `<div class="tr-d"><span>${nom}${sous ? `<small>${sous}</small>` : ''}</span><b class="${sens(v)}">${txt || Robots.se(v)}</b><span class="tr-z" style="--z:${z.toFixed(2)}%"><i class="${v >= 0 ? 'g' : 'p'}" style="left:${(v >= 0 ? z : z - Math.abs(v) / et * 100).toFixed(2)}%;width:${(Math.abs(v) / et * 100).toFixed(2)}%"></i></span></div>`).join('')}
-      <p class="tq">${r3 ? 'Robots 1 et 2 : ce que leurs' : 'Ce que leurs'} règles auraient fait sur les 30 derniers jours. Le joueur parfait connaît l’avenir.${r3 ? ' Robot 3 : son vrai parcours, en argent virtuel.' : ''}</p><button class="lk" type="button" data-aller="temoin">Voir pourquoi</button></div>` : ''}${suite}</div>
+      <p class="tq">${r3 ? 'Robots 1 et 2 : ce que leurs' : 'Ce que leurs'} règles auraient fait sur les 30 derniers jours. Le joueur parfait connaît l’avenir.${r3 ? ' Robot 3 : son vrai parcours, en argent virtuel.' : ''}</p><button class="lk" type="button" data-aller="temoin">Voir pourquoi</button></div>` : ''}${Robots.verifHTML()}${suite}</div>
     <div><div class="card"><h2>Journal</h2>${seg([['tout', 'Tout'], ['ordres', 'Ordres'], ['dec', 'Décisions'], ['ia', 'IA']], 'jrn', JRN, 'Filtrer le journal')}</div>${JRN === 'ordres' ? Robots.opsHTML() : JRN === 'dec' ? Robots.decHTML() : JRN === 'ia' ? Robots.iaHTML() : journalHTML()}
     <p class="pied">Lecture seule : cette page ne peut rien acheter ni vendre. <button type="button" data-oublier>Retirer le code</button></p></div></div>`;
 }

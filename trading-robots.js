@@ -1,4 +1,4 @@
-// mon-ecran-version: f29d9806
+// mon-ecran-version: 40ef4519
 /* Page Trading : partie « robots » et cours Bitvavo (v223 ; jusqu'à la v222 : robots.html). Lecture et calculs ; l'affichage général est dans trading.js.
    Robots de trading (v216) : suivi en lecture seule. Le serveur des robots (programme « suivi ») dépose un résumé sur ntfy.sh, à une adresse
    secrète. Ce code n'est PAS dans le dépôt : il se colle une fois et reste sur l'appareil (clé « robots:code »).
@@ -53,13 +53,13 @@ async function load(){
   const l = await Promise.allSettled(['', '-o', '-d', '-g', '-t'].map(lire)), [a, o, d, g, t] = l.map(x => x.status === 'fulfilled' ? x.value : null);
   const rate = l.filter(x => x.status === 'rejected');
   PANNE = !rate.length ? '' : rate.some(x => /iOS/.test(x.reason)) ? 'Cet appareil est trop ancien pour lire l’historique (il faut iOS 16.4 ou plus récent).' : rate.length === 5 ? 'Le résumé n’a pas pu être lu. Voici les dernières données reçues sur cet appareil.' : 'Une partie des données n’a pas pu être lue.';
-  if (a) D.direct = a;
+  const avant = D.direct; if (a) D.direct = a;
   if (t) D.tem = t;
   if (o) D.ops = fondre(D.ops, o.ops, x => [x.b, x.t, x.s, x.p].join(), 1500).sort((x, y) => x.t - y.t);
   if (d){ D.avis = d.avis; D.refus = fondre(D.refus, d.refus, x => [x.t, x.p].join(), 300).sort((x, y) => x.t - y.t); D.notables = fondre(D.notables, d.notables, x => [x.b, x.t, x.k, x.p].join(), 400).sort((x, y) => x.t - y.t); }
   if (g){ D.jours = fondre(D.jours, g.jours, x => x[0], 1500).sort((x, y) => x[0] < y[0] ? -1 : 1); D.ia = fondre(D.ia, g.ia, x => x.t, 200).sort((x, y) => x.t - y.t); }
   if (!LS.set('robots:donnees', D)) LS.set('robots:donnees', {direct:D.direct, tem:D.tem, avis:D.avis, jours:D.jours, ia:D.ia, ops:(D.ops || []).slice(-200)});
-  tourne(-1); render();
+  tourne(-1); render(); if (a && avant && a.t > avant.t) comparer(avant, a);
 }
 
 /* ---------- courbe du duel ---------- */
@@ -173,7 +173,7 @@ const LISTE10 = ['BTC', 'ETH', 'XRP', 'SOL', 'ADA', 'HYPE', 'DOGE', 'LINK', 'AVA
 const NOMS = {BTC:'Bitcoin', ETH:'Ethereum', XRP:'XRP', SOL:'Solana', ADA:'Cardano', HYPE:'Hyperliquid', DOGE:'Dogecoin', LINK:'Chainlink', AVAX:'Avalanche', XLM:'Stellar'};
 const H = 36e5, J1 = 24 * H, REGLE1 = {haut:40, moyenne:200, volume:300000, ecart:.003}, VOTES2 = [28, 56, 112, 224];   // réglages de robot 1 (config.ini) et de robot 2
 const PERS = {j:['24 h', '15m', 96, H / 4], s:['7 j', '1h', 168, H], m:['30 j', '4h', 180, 4 * H], x:['6 mois', '1d', 182, J1], a:['1 an', '1d', 365, J1]};
-let CR = {t:0, m:{}, d:{}}, CRE = '', crEnCours = false, OUV = '', TRI = LS.get('robots:tri', 'vol'), PERC = LS.get('robots:perc', 'j'), CPTS = [], VIA = 'http', WSK = null, WID = 0;
+let CR = {t:0, m:{}, d:{}}, CRE = '', crPause = 0, crEnCours = false, OUV = '', TRI = LS.get('robots:tri', 'vol'), PERC = LS.get('robots:perc', 'j'), CPTS = [], VIA = 'http', WSK = null, WID = 0;
 if (!PERS[PERC]) PERC = 'j';
 const ATT = new Map();
 const cryptos = () => { const l = [...new Set((D.avis || []).filter(x => (x.b || 1) === 1).map(x => x.p).filter(p => /^[A-Z0-9]{2,10}$/.test(p)))]; return l.length > 2 ? l : LISTE10; };
@@ -206,7 +206,8 @@ async function chargerCours(){
   if (crEnCours) return; crEnCours = true; const L = cryptos(), now = Date.now();
   const r = await Promise.allSettled(L.flatMap(s => { const m = CR.m[s] = CR.m[s] || {}, vieux = !m.b || now - m.tb > 5 * 60e3 || Math.floor(now / (4 * H)) !== Math.floor(m.tb / (4 * H));
     return [lire24(s).then(x => { m.k = x; m.t = now; }), vieux ? lireBougies(s, '4h', 215).then(b => { m.b = b; m.tb = now; }) : null]; }));
-  const rate = r.filter(x => x.status === 'rejected'); CRE = !rate.length ? '' : rate.some(x => /429|105/.test(x.reason.message)) ? 'Bitvavo demande de patienter quelques minutes avant de relire les cours.' : rate.length < L.length ? 'Une partie des cours n’a pas pu être lue.' : 'Les cours de Bitvavo n’ont pas pu être lus.';
+  const rate = r.filter(x => x.status === 'rejected'); const stop = rate.some(x => /429|105/.test(x.reason.message)); crPause = stop ? Date.now() + 5 * 60e3 : 0;
+  CRE = !rate.length ? '' : stop ? 'Bitvavo demande de patienter quelques minutes avant de relire les cours.' : rate.length < L.length ? 'Une partie des cours n’a pas pu être lue.' : 'Les cours de Bitvavo n’ont pas pu être lus.';
   if (L.some(s => CR.m[s].t === now)) CR.t = now;
   crEnCours = false; if (OUV) chargerDetail(OUV); if (CODE && !OUV) chargerDetail('BTC'); if (AN()) chargerAn(); dessinerCours();
 }
@@ -224,7 +225,57 @@ async function chargerDetail(s){
     try{ CR.d[k] = {t:Date.now(), l:await lireBougies(s, PERS[p][1], PERS[p][2] + 1)}; }catch{ if (!d) CR.d[k] = {t:0, err:true}; } }));
   if (OUV === s || !OUV) dessinerCours();
 }
-function dessinerCours(){ if (surCours()) render(); }
+/* v227 : l'écran ne se redessine pas sous le doigt ni pendant un défilement ; il attend la fin du geste */
+let DOIGT = false, DEFILE = 0, zDes = 0;
+addEventListener('scroll', () => { DEFILE = Date.now(); }, {passive:true, capture:true});
+document.addEventListener('pointerdown', () => { DOIGT = true; }, true); ['pointerup', 'pointercancel'].forEach(t => document.addEventListener(t, () => { DOIGT = false; DEFILE = Date.now(); }, true));
+function dessinerCours(vues){
+  clearTimeout(zDes); if (!(Array.isArray(vues) ? vues.includes(vueActuelle()) : surCours())) return;
+  if (DOIGT || Date.now() - DEFILE < 500){ zDes = setTimeout(dessinerCours, 300, vues); return; }
+  const ouverts = [...document.querySelectorAll('#out details')].map(x => x.open); render();
+  [...document.querySelectorAll('#out details')].forEach((x, i) => { if (ouverts[i]) x.open = true; });      // un détail ouvert le reste
+}
+/* v227 : valeur des robots calculée ici, en direct : euros en caisse + quantités (« vif » du résumé, suivi.py) × prix d'achat proposé chez Bitvavo, frais de vente retirés, comme robot 1.
+   Sans quantités (ancien suivi) ou sans prix de moins de 2 minutes : le chiffre du serveur. */
+const FRAIS = .0025, EN_DIRECT = ['ensemble', 'robots'];
+const caisse = (a, b) => (a && a.vif && a.vif[b]) || null, detient = c => c ? Object.keys(c.q || {}) : [];
+const serveur = (a, b) => { const r = a && a['r' + b]; return !r ? null : b === 2 ? r.now ?? r.val : r.val; };
+const vendre = (c, px) => c.e + detient(c).reduce((s, k) => s + c.q[k] * px(k) * (1 - FRAIS), 0);
+const prixVif = s => { const m = CR.m[s]; return m && m.k && Date.now() - m.t < 2 * 60e3 ? m.k.bid || m.k.last : null; };
+function val(b){
+  const c = caisse(D.direct, b), l = detient(c), v = serveur(D.direct, b); if (v == null) return {v:null, vif:false};
+  return l.length && l.every(prixVif) ? {v:vendre(c, prixVif), vif:true} : {v, vif:false};
+}
+let crH = 0, dernier = '';
+async function chargerTenues(){
+  const l = [...new Set([1, 2, 3].flatMap(b => detient(caisse(D.direct, b))))]; if (!l.length) return; const now = Date.now();
+  const r = await Promise.allSettled(l.map(async s => { const x = await lire24(s), m = CR.m[s] = CR.m[s] || {}; m.k = x; m.t = now; }));
+  if (r.some(x => x.status === 'rejected' && /429|105/.test(x.reason.message))) crPause = Date.now() + 5 * 60e3;
+  const n = [1, 2, 3].map(b => { const x = val(b); return x.v == null ? '' : x.v.toFixed(2) + x.vif; }).join(); if (n !== dernier){ dernier = n; dessinerCours(EN_DIRECT); }
+}
+setInterval(() => { const t = Date.now(); if (!document.hidden && CODE && EN_DIRECT.includes(vueActuelle()) && t > crPause && t - crH >= 10e3){ crH = t; chargerTenues(); } }, 2e3);
+/* à chaque message du serveur : ce que la page aurait affiché au même instant, avec ce qu'elle savait avant, face à son chiffre. Le prix de cet instant vient des bougies d'une minute. */
+async function prixA(s, t){
+  const fin = t * 1000, l = await bitvavo(`/${s}-EUR/candles?interval=1m&limit=15&end=${fin + 60e3}`, {action:'getCandles', market:s + '-EUR', interval:'1m', limit:15, end:fin + 60e3});
+  const b = (Array.isArray(l) ? l : []).map(x => x.map(Number)).filter(x => x[0] <= fin && fin - x[0] < 15 * 60e3 && x[4] > 0).sort((x, y) => y[0] - x[0])[0]; if (!b) throw new Error('forme'); return b[4];
+}
+async function comparer(avant, a){
+  const l = [];
+  for (const b of [1, 2, 3]) try{
+    const p = caisse(avant, b), n = caisse(a, b), reel = serveur(a, b), t = b === 1 && a.r1 && a.r1.vu ? Math.min(a.r1.vu, a.t) : a.t; if (!p || !n || reel == null || !detient(p).length && !detient(n).length || b === 2 && detient(n).length && a.r2.now == null || b === 3 && a.r3.est) continue;   // sans prix côté serveur, son chiffre n'est pas une vraie mesure
+    const k = [...new Set([...detient(p), ...detient(n)])], o = k.some(s => Math.abs((p.q[s] || 0) - (n.q[s] || 0)) > 1e-6 * Math.max(p.q[s] || 0, n.q[s] || 0)), px = {};
+    for (const s of detient(p)) px[s] = await prixA(s, t);
+    l.push({t, b, c:Math.round(vendre(p, s => px[s]) * 100) / 100, s:reel, ...(o ? {o:1} : {})});
+  }catch{}                                                                                                   // prix de cet instant introuvable : pas de comparaison, plutôt qu'une fausse
+  if (!l.length) return; D.verif = fondre(D.verif, l, x => [x.b, x.t].join(), 60).sort((x, y) => x.t - y.t); LS.set('robots:donnees', D); dessinerCours(['robots']);
+}
+function verifHTML(){
+  const a = D.direct; if (!a) return ''; if (!a.vif) return ''; const L = D.verif || [], calmes = L.filter(x => !x.o), moy = calmes.length ? calmes.reduce((s, x) => s + Math.abs(x.s - x.c), 0) / calmes.length : null, vifs = [1, 2, 3].filter(b => val(b).vif), ont = [1, 2, 3].some(b => detient(caisse(a, b)).length);
+  return `<div class="card"><h2>Calcul de la page, face au serveur</h2>
+    <p class="tq">${vifs.length ? `En direct avec les prix de Bitvavo : robot${vifs.length > 1 ? 's' : ''} ${vifs.join(', ').replace(/, (\d)$/, ' et $1')}.` : ont ? 'Prix de Bitvavo en attente : valeurs du serveur.' : 'Les robots n’ont que des euros en ce moment : rien à recalculer.'} Dernier message du serveur ${esc(quand(a.t))}.</p>
+    ${L.length ? `${moy == null ? '' : `<p class="tq">Écart moyen : <b>${eur(moy)}</b> sur ${pl(calmes.length, 'comparaison')}${L.length > calmes.length ? ', sans celles où un ordre est passé' : ''}.</p>`}
+    <div class="liste">${L.slice(-6).reverse().map(x => `<div class="lig"><div class="x"><b>Robot ${x.b}</b><small>${esc(quand(x.t))} : page ${eur(x.c)}, serveur ${eur(x.s)}${x.o ? '<br>Un ordre est passé entre deux messages' : ''}</small></div><div class="d"><b>${se(x.s - x.c)}</b></div></div>`).join('')}</div>` : '<p class="tq">Pas encore de comparaison. Elle se fait à chaque message du serveur, pour un robot qui détient une crypto.</p>'}</div>`;
+}
 
 const gros = v => v == null ? '–' : v >= 1e9 ? nb(v / 1e9, 1) + '\u00a0Md€' : v >= 1e6 ? nb(v / 1e6, v < 1e8 ? 1 : 0) + '\u00a0M€' : v >= 1e3 ? nb(v / 1e3, 0) + '\u00a0k€' : nb(v, 0) + '\u00a0€';
 const prix = v => v == null ? '–' : v.toLocaleString('fr-FR', v >= 1000 ? {maximumFractionDigits:0} : v >= 1 ? {minimumFractionDigits:2, maximumFractionDigits:v < 10 ? 3 : 2} : {minimumSignificantDigits:4, maximumSignificantDigits:4}) + '\u00a0€';
@@ -331,7 +382,7 @@ document.addEventListener('submit', e => {
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && CODE && Date.now() - chargeA > 60e3) load(); });
 setInterval(() => { if (!document.hidden && CODE && Date.now() - chargeA > 5 * 60e3) load(); }, 30e3);
-let crA = Date.now(); setInterval(() => { if (!document.hidden && surCours() && Date.now() - Math.max(CR.t, crA) > 60e3){ crA = Date.now(); chargerCours(); } }, 10e3);   // v219 : cours relus chaque minute, seulement sur cet onglet
+let crA = Date.now(); setInterval(() => { const t = Date.now(); if (!document.hidden && surCours() && t > crPause && t - Math.max(CR.t, crA) >= (vueActuelle() === 'cours' ? 10e3 : 60e3)){ crA = t; chargerCours(); } }, 2e3);   // v227 : cours relus toutes les 10 secondes sur l'onglet Cours (60 lectures par minute, Bitvavo en accepte 1 000), chaque minute sur Robots ; pause de 5 minutes si Bitvavo refuse
 /* ce que l'affichage (trading.js) utilise */
 const depart = () => { const d = D.direct && D.direct.duel && D.direct.duel.depuis, j = (D.jours || [])[0]; return d || (j && j[0]) || null; };
 /* la crypto la plus proche d'un achat par robot 1 ; null tant que les cours ne sont pas lus */
@@ -344,6 +395,6 @@ function attente2(){
   const l = CR.d.BTCa && CR.d.BTCa.l; if (!l) return null; const c = l.filter(x => x[0] + J1 <= Date.now()).map(x => x[4]), n = c.length;
   return n > 224 ? VOTES2.map(h => [h, c[n - 1] > c[n - 1 - h]]) : null;
 }
-return {DEPART, SERIES, load, chargerCours, chargerDetail, chargerAn, alertes, lierHTML, duelHTML, opsHTML, decHTML, iaHTML, temHTML, courbe, detailCours, mesures, cryptos, petite, prix, gros, sp, se, eur, cl, net, nb, NOMS, PERS, jour, jm, attente1, attente2, depart, dateC, AN,
+return {val, verifHTML, DEPART, SERIES, load, chargerCours, chargerDetail, chargerAn, alertes, lierHTML, duelHTML, opsHTML, decHTML, iaHTML, temHTML, courbe, detailCours, mesures, cryptos, petite, prix, gros, sp, se, eur, cl, net, nb, NOMS, PERS, jour, jm, attente1, attente2, depart, dateC, AN,
   get relie(){ return !!CODE; }, get d(){ return D; }, get per(){ return PERC; }, set per(v){ PERC = v; LS.set('robots:perc', v); if (AN()) chargerAn(); if (OUV) chargerDetail(OUV); }, get ouv(){ return OUV; }, set ouv(v){ OUV = v; }, get tri(){ return TRI; }, get t(){ return CR.t; }, get chargeA(){ return chargeA; }, get erreur(){ return CRE; }, get an(){ return anEnCours; }};
 })();
