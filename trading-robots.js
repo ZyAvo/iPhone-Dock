@@ -1,4 +1,4 @@
-// mon-ecran-version: 40ef4519
+// mon-ecran-version: cade818f
 /* Page Trading : partie « robots » et cours Bitvavo (v223 ; jusqu'à la v222 : robots.html). Lecture et calculs ; l'affichage général est dans trading.js.
    Robots de trading (v216) : suivi en lecture seule. Le serveur des robots (programme « suivi ») dépose un résumé sur ntfy.sh, à une adresse
    secrète. Ce code n'est PAS dans le dépôt : il se colle une fois et reste sur l'appareil (clé « robots:code »).
@@ -50,16 +50,17 @@ function fondre(anciens, nouveaux, cle, max){
 async function load(){
   if (!CODE) return render();
   tourne(1); chargeA = Date.now();
-  const l = await Promise.allSettled(['', '-o', '-d', '-g', '-t'].map(lire)), [a, o, d, g, t] = l.map(x => x.status === 'fulfilled' ? x.value : null);
+  const l = await Promise.allSettled(['', '-o', '-d', '-g', '-t', '-r'].map(lire)), [a, o, d, g, t, r3] = l.map(x => x.status === 'fulfilled' ? x.value : null);
   const rate = l.filter(x => x.status === 'rejected');
-  PANNE = !rate.length ? '' : rate.some(x => /iOS/.test(x.reason)) ? 'Cet appareil est trop ancien pour lire l’historique (il faut iOS 16.4 ou plus récent).' : rate.length === 5 ? 'Le résumé n’a pas pu être lu. Voici les dernières données reçues sur cet appareil.' : 'Une partie des données n’a pas pu être lue.';
+  PANNE = !rate.length ? '' : rate.some(x => /iOS/.test(x.reason)) ? 'Cet appareil est trop ancien pour lire l’historique (il faut iOS 16.4 ou plus récent).' : rate.length === l.length ? 'Le résumé n’a pas pu être lu. Voici les dernières données reçues sur cet appareil.' : 'Une partie des données n’a pas pu être lue.';
   const avant = D.direct; if (a) D.direct = a;
   if (t) D.tem = t;
+  const su3 = caisse3(avant, D.eleve); if (r3 && r3.L && (!D.eleve || r3.t > D.eleve.t)) D.eleve = r3;
   if (o) D.ops = fondre(D.ops, o.ops, x => [x.b, x.t, x.s, x.p].join(), 1500).sort((x, y) => x.t - y.t);
   if (d){ D.avis = d.avis; D.refus = fondre(D.refus, d.refus, x => [x.t, x.p].join(), 300).sort((x, y) => x.t - y.t); D.notables = fondre(D.notables, d.notables, x => [x.b, x.t, x.k, x.p].join(), 400).sort((x, y) => x.t - y.t); }
   if (g){ D.jours = fondre(D.jours, g.jours, x => x[0], 1500).sort((x, y) => x[0] < y[0] ? -1 : 1); D.ia = fondre(D.ia, g.ia, x => x.t, 200).sort((x, y) => x.t - y.t); }
   if (!LS.set('robots:donnees', D)) LS.set('robots:donnees', {direct:D.direct, tem:D.tem, avis:D.avis, jours:D.jours, ia:D.ia, ops:(D.ops || []).slice(-200)});
-  tourne(-1); render(); if (a && avant && a.t > avant.t) comparer(avant, a);
+  tourne(-1); render(); if (a && avant && a.t > avant.t) comparer(avant, a, su3);
 }
 
 /* ---------- courbe du duel ---------- */
@@ -237,18 +238,19 @@ function dessinerCours(vues){
 }
 /* v227 : valeur des robots calculée ici, en direct : euros en caisse + quantités (« vif » du résumé, suivi.py) × prix d'achat proposé chez Bitvavo, frais de vente retirés, comme robot 1.
    Sans quantités (ancien suivi) ou sans prix de moins de 2 minutes : le chiffre du serveur. */
-const FRAIS = .0025, EN_DIRECT = ['ensemble', 'robots'];
-const caisse = (a, b) => (a && a.vif && a.vif[b]) || null, detient = c => c ? Object.keys(c.q || {}) : [];
+const FRAIS = .0025, EN_DIRECT = ['ensemble', 'robots', 'eleve'];
+const caisse = (a, b) => (a && a.vif && a.vif[b]) || null,
+  caisse3 = (a, E) => E && E.e && (!a || E.t > a.t) ? {e:E.e.e, q:E.e.p ? {[E.e.p.s]:E.e.p.q} : {}, c:E.e.p ? E.e.p.c : 0} : null,      /* robot 3 : sa page part dès qu'il agit, avant le résumé */ detient = c => c ? Object.keys(c.q || {}) : [];
 const serveur = (a, b) => { const r = a && a['r' + b]; return !r ? null : b === 2 ? r.now ?? r.val : r.val; };
 const vendre = (c, px) => c.e + detient(c).reduce((s, k) => s + c.q[k] * px(k) * (1 - FRAIS), 0);
 const prixVif = s => { const m = CR.m[s]; return m && m.k && Date.now() - m.t < 2 * 60e3 ? m.k.bid || m.k.last : null; };
 function val(b){
-  const c = caisse(D.direct, b), l = detient(c), v = serveur(D.direct, b); if (v == null) return {v:null, vif:false};
+  const f = b === 3 ? caisse3(D.direct, D.eleve) : null, c = f || caisse(D.direct, b), l = detient(c), v = f ? f.e + f.c : serveur(D.direct, b); if (v == null) return {v:null, vif:false};
   return l.length && l.every(prixVif) ? {v:vendre(c, prixVif), vif:true} : {v, vif:false};
 }
 let crH = 0, dernier = '';
 async function chargerTenues(){
-  const l = [...new Set([1, 2, 3].flatMap(b => detient(caisse(D.direct, b))))]; if (!l.length) return; const now = Date.now();
+  const l = [...new Set([1, 2, 3].flatMap(b => detient(b === 3 && caisse3(D.direct, D.eleve) || caisse(D.direct, b))))]; if (!l.length) return; const now = Date.now();
   const r = await Promise.allSettled(l.map(async s => { const x = await lire24(s), m = CR.m[s] = CR.m[s] || {}; m.k = x; m.t = now; }));
   if (r.some(x => x.status === 'rejected' && /429|105/.test(x.reason.message))) crPause = Date.now() + 5 * 60e3;
   const n = [1, 2, 3].map(b => { const x = val(b); return x.v == null ? '' : x.v.toFixed(2) + x.vif; }).join(); if (n !== dernier){ dernier = n; dessinerCours(EN_DIRECT); }
@@ -259,10 +261,10 @@ async function prixA(s, t){
   const fin = t * 1000, l = await bitvavo(`/${s}-EUR/candles?interval=1m&limit=15&end=${fin + 60e3}`, {action:'getCandles', market:s + '-EUR', interval:'1m', limit:15, end:fin + 60e3});
   const b = (Array.isArray(l) ? l : []).map(x => x.map(Number)).filter(x => x[0] <= fin && fin - x[0] < 15 * 60e3 && x[4] > 0).sort((x, y) => y[0] - x[0])[0]; if (!b) throw new Error('forme'); return b[4];
 }
-async function comparer(avant, a){
+async function comparer(avant, a, su3){
   const l = [];
   for (const b of [1, 2, 3]) try{
-    const p = caisse(avant, b), n = caisse(a, b), reel = serveur(a, b), t = b === 1 && a.r1 && a.r1.vu ? Math.min(a.r1.vu, a.t) : a.t; if (!p || !n || reel == null || !detient(p).length && !detient(n).length || b === 2 && detient(n).length && a.r2.now == null || b === 3 && a.r3.est) continue;   // sans prix côté serveur, son chiffre n'est pas une vraie mesure
+    const p = b === 3 && su3 || caisse(avant, b), n = caisse(a, b), reel = serveur(a, b), t = b === 1 && a.r1 && a.r1.vu ? Math.min(a.r1.vu, a.t) : a.t; if (!p || !n || reel == null || !detient(p).length && !detient(n).length || b === 2 && detient(n).length && a.r2.now == null || b === 3 && a.r3.est) continue;   // sans prix côté serveur, son chiffre n'est pas une vraie mesure
     const k = [...new Set([...detient(p), ...detient(n)])], o = k.some(s => Math.abs((p.q[s] || 0) - (n.q[s] || 0)) > 1e-6 * Math.max(p.q[s] || 0, n.q[s] || 0)), px = {};
     for (const s of detient(p)) px[s] = await prixA(s, t);
     l.push({t, b, c:Math.round(vendre(p, s => px[s]) * 100) / 100, s:reel, ...(o ? {o:1} : {})});
@@ -383,6 +385,69 @@ document.addEventListener('submit', e => {
 document.addEventListener('visibilitychange', () => { if (!document.hidden && CODE && Date.now() - chargeA > 60e3) load(); });
 setInterval(() => { if (!document.hidden && CODE && Date.now() - chargeA > 5 * 60e3) load(); }, 30e3);
 let crA = Date.now(); setInterval(() => { const t = Date.now(); if (!document.hidden && surCours() && t > crPause && t - Math.max(CR.t, crA) >= (vueActuelle() === 'cours' ? 10e3 : 60e3)){ crA = t; chargerCours(); } }, 2e3);   // v227 : cours relus toutes les 10 secondes sur l'onglet Cours (60 lectures par minute, Bitvavo en accepte 1 000), chaque minute sur Robots ; pause de 5 minutes si Bitvavo refuse
+/* ---------- Robot 3 en direct (v228) ----------
+   Le serveur envoie la leçon, la position et les ordres (sujet « -r », suivi.py, dans la minute après un ordre). La page refait le calcul de robot 3 (robot3.py : situation, note, choisir) avec les bougies d'une heure de Bitvavo.
+   Elle ne lui envoie rien : si elle se trompe, robot 3 n'en sait rien. */
+const SUIVEUR = .03, ACHATS_JOUR = 6, COUPURE = 5.5; let H3 = {t:0, b:{}, err:''}, h3EnCours = false, H3VUE = LS.get('robots:eleve', 'suite'), crE = 0, crP = 0, HAUT = {};
+const situation = b => { const n = b.length, c = b[n - 1][4], j = b.slice(-24), m = j.reduce((s, x) => s + x[5] * x[4], 0) / 24; return [c / Math.max(...j.map(x => x[2])) - 1, c / b[n - 4][4] - 1, m ? b[n - 1][5] * c / m : 0]; };
+const points = (L, x) => x.map((v, k) => L.p[k][L.b[k].filter(y => v > y).length]), noter = (L, x) => points(L, x).reduce((s, v) => s + v, 0);
+const classer = (L, V) => Object.entries(V).map(([s, x]) => ({s, x, n:noter(L, x)})).sort((a, b) => b.n - a.n || a.x[0] - b.x[0] || (a.s < b.s ? 1 : -1));
+/* bougies terminées, sans trou (une heure sans échange garde le dernier prix) ; suite = true : l'heure en cours compte comme si elle finissait maintenant, volume ramené à l'heure entière */
+function heures(l, suite, now = Date.now()){
+  const deb = Math.floor(now / H) * H, r = []; const vide1 = () => { const c = r[r.length - 1][4]; r.push([r[r.length - 1][0] + H, c, c, c, c, 0]); };
+  for (const x of l.filter(x => x[0] < deb)){ while (r.length && r[r.length - 1][0] + H < x[0]) vide1(); r.push(x); }
+  while (r.length && r[r.length - 1][0] < deb - H) vide1();
+  if (suite && r.length){ const x = l.find(x => x[0] === deb); if (x) r.push([...x.slice(0, 5), x[5] / Math.max(1 / 12, (now - deb) / H)]); else vide1(); }
+  return r;
+}
+async function chargerEleve(){
+  if (h3EnCours || !D.eleve) return; h3EnCours = true; const now = Date.now();
+  const r = await Promise.allSettled(D.eleve.L.c.map(async s => { H3.b[s] = await lireBougies(s, '1h', 32); })), rate = r.filter(x => x.status === 'rejected');
+  if (rate.some(x => /429|105/.test(x.reason.message))) crPause = Date.now() + 5 * 60e3;
+  H3.err = !rate.length ? '' : rate.length < r.length ? 'Une partie des cours n’a pas pu être lue : le classement est incomplet.' : 'Les cours de Bitvavo n’ont pas pu être lus.'; if (rate.length < r.length) H3.t = now;
+  h3EnCours = false; await sommet(); dessinerCours(['eleve']);
+}
+/* plus haut depuis l'achat : celui du serveur, puis les prix vus depuis (robot 3 le relève chaque minute) */
+async function sommet(){
+  const p = D.eleve.e.p; if (!p) return; const d = D.direct || {}, sv = d.r3 && d.r3.p === p.s && d.r3.haut && d.t >= p.t ? [d.r3.haut, d.t] : [p.x, p.t], k = p.s + p.t, o = HAUT[k];
+  if (o && o.t >= sv[1]) { o.h = Math.max(o.h, sv[0]); return; }
+  let h = Math.max(sv[0], o ? o.h : 0); try{ const n = Math.min(720, Math.ceil((Date.now() / 1000 - sv[1]) / 60) + 1), l = await lireBougies(p.s, '1m', n); h = Math.max(h, ...l.filter(x => x[0] >= sv[1] * 1000).map(x => x[4])); }catch{}
+  HAUT = {[k]:{h, t:Date.now() / 1000}};
+}
+const heureDe = t => new Date(t).toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'});
+const RAISON = t => { let m; return /ressemble/.test(t) ? 'Ressemblait aux achats du joueur parfait' : (m = /^gardee (\d+) h/.exec(t)) ? `Gardée ${m[1]} h, sa durée maximale` : (m = /^redescendu de (\S+) %/.exec(t)) ? `Retombée de ${m[1]} % sous son plus haut` : maj(t); };
+const nomC = s => NOMS[s] || s, traits = x => `${nb(-x[0] * 100, 1)} % sous son plus haut de 24 h, ${sp(x[1] * 100)} en 3 h, volume × ${nb(x[2], 1)}`;
+function eleveHTML(){
+  const E = D.eleve; if (!E) return vide('Robot 3 n’a encore rien envoyé. Il faut installer « suivi-eleve » sur le serveur.');
+  const L = E.L, e = E.e, p = e.p, now = Date.now(), v = val(3).v, dep = (D.direct && D.direct.r3 && D.direct.r3.dep) || 10, auj = new Date().toISOString().slice(0, 10), nA = e.j === auj ? e.n : 0, reste = Math.max(0, ACHATS_JOUR - nA);
+  const stop = e.f ? 'Il s’est arrêté pour de bon : sa caisse est sous 5,50 €.' : e.a ? 'Il est en pause.' : '';
+  let etat;
+  if (p){
+    const px = prixVif(p.s), k = (HAUT[p.s + p.t] || {}).h, haut = Math.max(p.x, k || 0, px || 0), seuil = haut * (1 - SUIVEUR), fin = (p.t + L.d * 3600) * 1000, g = px ? p.q * px * (1 - FRAIS) - p.c : null, mn = Math.max(0, Math.round((fin - now) / 60e3)), ici = px && (px <= seuil || mn === 0);
+    etat = `<section class="card"><h2>Il détient ${esc(nomC(p.s))}</h2><p class="tq">Achetée ${esc(quand(p.t))} à ${prix(p.x)}, pour ${eur(p.c)}.</p>
+      <div class="stats"><div><b>${prix(px)}</b><span>prix de vente</span></div><div><b class="${g == null ? 'flat' : cl(g)}">${g == null ? '–' : se(g)}</b><span>s’il vendait, frais compris</span></div><div><b>${prix(haut)}</b><span>plus haut depuis l’achat</span></div></div>
+      <h2>Ce qui le fera vendre</h2><div>${critere(px && px <= seuil, `Redescendre à ${prix(seuil)}`, '3 % sous son plus haut', px ? px <= seuil ? '' : sp((seuil / px - 1) * 100) : '')}${critere(mn === 0, `Atteindre ${heureDe(fin)}`, `${L.d} h, sa durée maximale`, mn === 0 ? '' : `dans ${mn < 60 ? mn + ' min' : Math.floor(mn / 60) + ' h ' + String(mn % 60).padStart(2, '0')}`)}</div>
+      <p class="tq">${ici ? '<b>Une condition est remplie : il devrait vendre dans la minute.</b> ' : ''}Il regarde le prix chaque minute. La première condition remplie suffit, qu’il gagne ou qu’il perde.</p></section>`;
+  } else etat = `<section class="card"><h2>${stop ? 'Il ne joue plus' : 'Il n’a que des euros'}</h2><p class="tq">${stop || `Prochaine décision à ${heureDe((Math.floor(now / H) + 1) * H + 60e3)}. ${reste ? `Encore ${pl(reste, 'achat')} possible${reste > 1 ? 's' : ''} aujourd’hui, sur ${ACHATS_JOUR}.` : 'Il a déjà fait ses 6 achats du jour : il attend demain.'}`}</p></section>`;
+  const suite = H3VUE === 'suite', V = {}; for (const s of L.c) if (H3.b[s]){ const b = heures(H3.b[s], suite); if (b.length >= 26) V[s] = situation(b); }
+  const C = classer(L, V), hi = Math.max(L.s, ...C.map(x => x.n)), lo = Math.min(0, ...C.map(x => x.n)), P = x => ((x - lo) / (hi - lo || 1) * 100).toFixed(1), ok = C[0] && C[0].n >= L.s, h0 = Math.floor(now / H) * H, libre = !p && !stop && reste;
+  const mot = !C.length ? '' : ok ? `<b>${esc(nomC(C[0].s))}</b> ${suite ? 'dépasse' : 'dépassait'} la barre.${libre ? suite ? ' S’il décidait maintenant, il l’achèterait.' : ' C’était son choix à cette heure.' : p ? ' Il a déjà une crypto : il n’en achète qu’une à la fois.' : ''}` : `Aucune ${suite ? 'n’atteint' : 'n’atteignait'} la barre : ${suite ? 'il n’achèterait rien.' : 'il n’avait rien à acheter.'}`;
+  const regarde = `<section class="card"><h2>Ce qu’il regarde</h2><div class="seg" role="group" aria-label="Moment">${[['suite', `Pour ${new Date(h0 + H).getHours()} h`], ['der', `À ${new Date(h0).getHours()} h`]].map(([k, t]) => `<button type="button" data-eleve="${k}" aria-pressed="${k === H3VUE}">${t}</button>`).join('')}</div>
+    ${H3.err ? `<p class="tq">${H3.err}</p>` : ''}${C.length ? `<p class="tq">${mot}${suite ? ' Provisoire : tout peut changer d’ici la fin de l’heure.' : ''}</p>
+    <div>${C.map(x => { const q = points(L, x.x); return `<details class="lig el"><summary><div class="x"><b>${esc(nomC(x.s))}</b></div><b class="${x.n >= L.s ? 'up' : ''}">${sg(x.n)}</b><i class="el-b${x.n >= L.s ? ' ok' : ''}" style="--a:${P(Math.min(0, x.n))}%;--l:${(P(Math.max(0, x.n)) - P(Math.min(0, x.n))).toFixed(1)}%;--s:${P(L.s)}%"></i></summary><p>${[`${nb(-x.x[0] * 100, 1)} % sous son plus haut de 24 h`, `${sp(x.x[1] * 100)} sur 3 heures`, `Volume de l’heure × ${nb(x.x[2], 1)}`].map((t, k) => `${t} : <b>${sg(q[k])}</b>`).join('<br>')}</p></details>`; }).join('')}</div>
+    <p class="tq">La note dit à quel point une crypto ressemble aux achats du joueur parfait. Le trait est la barre à dépasser : ${sg(L.s)}. Touche une ligne pour le détail.</p>` : H3.err ? '' : '<p class="tq">Lecture des cours…</p>'}</section>`;
+  const O = [...E.o].reverse(), T = E.tot, ordres = `<section class="card"><h2>Ses ordres</h2>${T.n ? `<div class="stats"><div><b>${T.g} sur ${T.n}</b><span>coups gagnants</span></div><div><b class="${cl(T.s)}">${se(T.s)}</b><span>résultat des ventes</span></div><div><b>${eur(T.f)}</b><span>frais payés</span></div></div>` : ''}
+    ${O.length ? `<div class="liste">${O.slice(0, 20).map(([t, s, a, eu, x, g, q]) => `<div class="lig"><div class="x"><b>${a === 'a' ? 'Achat' : 'Vente'} ${esc(nomC(s))}</b><small>${esc(maj(quand(t)))}, à ${prix(x)}<br>${esc(RAISON(q))}</small></div><div class="d"><b class="${g == null ? '' : cl(g)}">${g == null ? eur(eu) : se(g)}</b></div></div>`).join('')}</div>` : '<p class="tq">Aucun ordre pour l’instant.</p>'}</section>`;
+  const ct = L.ct, lecon = `<section class="card"><h2>Ce qu’il a appris</h2><p class="tq">Il a étudié ${L.n} grands coups du joueur parfait. Juste avant, la crypto était à ${traits(L.m)}. D’habitude : ${traits(L.o)}.</p>
+    ${ct ? `<p class="tq">Sur les 180 jours d’avant, ces règles ont fait fondre 10 € à ${eur(ct.fin)}${ct.fini ? ` en ${ct.j} jours` : ''}, avec ${ct.g} coups gagnants sur ${ct.n}. C’est pour cela qu’il reste en argent virtuel.</p>` : ''}</section>`;
+  return `<div><p class="tr-res"><b>${eur(v)}</b> <span class="${cl(v - dep)}">${se(v - dep)}</span><br><small>${nb(dep, 0)} € fictifs, depuis le ${esc(jm(new Date(e.t0 * 1000)))}</small></p>${etat}${regarde}</div><div>${ordres}${lecon}<p class="pied">Dernière nouvelle de robot 3 ${esc(quand(E.t))}. Cette page refait ses calculs : elle peut différer un peu de ce qu’il a vraiment vu.</p></div>`;
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-eleve]'); if (!b) return; H3VUE = b.dataset.eleve; LS.set('robots:eleve', H3VUE); render(); });
+async function lireEleve(){ try{ const x = await lire('-r'); if (x && x.L && (!D.eleve || x.t > D.eleve.t)){ D.eleve = x; LS.set('robots:donnees', D); await sommet(); dessinerCours(['eleve', 'robots']); } }catch{} }
+setInterval(() => { const t = Date.now(); if (document.hidden || !CODE || vueActuelle() !== 'eleve') return;
+  if (t - crP >= 60e3){ crP = t; lireEleve(); }
+  if (t > crPause && (t - crE >= 60e3 || Math.floor(t / H) !== Math.floor(crE / H) && t % H > 5e3)){ crE = t; chargerEleve(); } }, 2e3);
+
 /* ce que l'affichage (trading.js) utilise */
 const depart = () => { const d = D.direct && D.direct.duel && D.direct.duel.depuis, j = (D.jours || [])[0]; return d || (j && j[0]) || null; };
 /* la crypto la plus proche d'un achat par robot 1 ; null tant que les cours ne sont pas lus */
@@ -395,6 +460,6 @@ function attente2(){
   const l = CR.d.BTCa && CR.d.BTCa.l; if (!l) return null; const c = l.filter(x => x[0] + J1 <= Date.now()).map(x => x[4]), n = c.length;
   return n > 224 ? VOTES2.map(h => [h, c[n - 1] > c[n - 1 - h]]) : null;
 }
-return {val, verifHTML, DEPART, SERIES, load, chargerCours, chargerDetail, chargerAn, alertes, lierHTML, duelHTML, opsHTML, decHTML, iaHTML, temHTML, courbe, detailCours, mesures, cryptos, petite, prix, gros, sp, se, eur, cl, net, nb, NOMS, PERS, jour, jm, attente1, attente2, depart, dateC, AN,
+return {val, verifHTML, eleveHTML, essai:{situation, noter, classer, heures}, DEPART, SERIES, load, chargerCours, chargerDetail, chargerAn, alertes, lierHTML, duelHTML, opsHTML, decHTML, iaHTML, temHTML, courbe, detailCours, mesures, cryptos, petite, prix, gros, sp, se, eur, cl, net, nb, NOMS, PERS, jour, jm, attente1, attente2, depart, dateC, AN,
   get relie(){ return !!CODE; }, get d(){ return D; }, get per(){ return PERC; }, set per(v){ PERC = v; LS.set('robots:perc', v); if (AN()) chargerAn(); if (OUV) chargerDetail(OUV); }, get ouv(){ return OUV; }, set ouv(v){ OUV = v; }, get tri(){ return TRI; }, get t(){ return CR.t; }, get chargeA(){ return chargeA; }, get erreur(){ return CRE; }, get an(){ return anEnCours; }};
 })();

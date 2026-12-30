@@ -1,10 +1,10 @@
-// mon-ecran-version: 28115167
+// mon-ecran-version: 885752bb
 /* Page Trading (v223) : l'affichage. Placements (trading-placements.js) et robots, cours Bitvavo (trading-robots.js) y sont réunis ; maquette du 29/12/2026, version 2.
    Idée directrice : partout, un trait marque l'argent versé ; au-dessus tu gagnes, en dessous tu perds. L'argent ajouté ne compte jamais comme un gain.
-   Vues (adresse « #… ») : ensemble, placements, robots, cours ; et fonds-<ligne>, ajout-<ligne>, parts, vente, temoin. */
+   Vues (adresse « #… ») : ensemble, placements, robots, cours ; et fonds-<ligne>, ajout-<ligne>, parts, vente, temoin, eleve (robot 3). */
 const APP = (() => { try{ return sessionStorage.getItem('trading') === 'app'; }catch{ return false; } })();   // appli Trading à part : pas de retour vers KiosK
 const ONGLETS = {ensemble:['Ensemble', '<path d="M3 15h18M3 15l5-6 4 3 6-8"/>'], placements:['Placements', '<path d="M5 20v-5M12 20V9M19 20V4"/>'], robots:['Robots', '<rect x="4.5" y="8" width="15" height="11" rx="3"/><path d="M12 8V4.5M9.5 13v.01M14.5 13v.01"/>'], cours:['Cours', '<path d="M7 4v4M7 15v5M4.5 8h5v7h-5zM17 3v3M17 14v7M14.5 6h5v8h-5z"/>']};
-const PARENT = {fonds:'placements', ajout:'placements', parts:'placements', vente:'placements', temoin:'robots'};
+const PARENT = {fonds:'placements', ajout:'placements', parts:'placements', vente:'placements', temoin:'robots', eleve:'robots'};
 const PERIODES = [[1, '1 j', 'Aujourd’hui', 'ce jour'], [30, '1 mois', 'Sur un mois', 'sur 1 mois'], [91, '3 mois', 'Sur trois mois', 'sur 3 mois'], [182, '6 mois', 'Sur six mois', 'sur 6 mois'], [366, '1 an', 'Sur un an', 'sur 1 an'], [0, 'Tout', 'Depuis le début', '']];   // v224 : 1 jour et Tout
 let VUE = 'ensemble', ARG = null, PRE = {}, TOURNE = 0, CH = null, IDX = '', TOUTOPS = false;
 let PERV = LS.get('trading:per', 366), GRP = LS.get('trading:groupe', 'tous'), REP = LS.get('trading:repart', 'region'), JRN = LS.get('trading:journal', 'tout');
@@ -234,7 +234,7 @@ function robotsHTML(){
     ${R('Robot 1', 'Cassures sur 10 cryptos', v1, t1)}${R('Robot 2', 'Tendance lente du Bitcoin', v2, t2)}
     <p class="tq">${V < 30 ? `Trop tôt pour conclure : ${V} vente${V > 1 ? 's' : ''} de robot 1, il en faut au moins 30.` : `${V} ventes de robot 1 : on peut commencer à comparer.`}</p>
     ${L.length ? `<div class="card"><h2>Sur 30 jours, face au joueur parfait</h2>${L.map(([nom, v, txt, sous]) => `<div class="tr-d"><span>${nom}${sous ? `<small>${sous}</small>` : ''}</span><b class="${sens(v)}">${txt || Robots.se(v)}</b><span class="tr-z" style="--z:${z.toFixed(2)}%"><i class="${v >= 0 ? 'g' : 'p'}" style="left:${(v >= 0 ? z : z - Math.abs(v) / et * 100).toFixed(2)}%;width:${(Math.abs(v) / et * 100).toFixed(2)}%"></i></span></div>`).join('')}
-      <p class="tq">${r3 ? 'Robots 1 et 2 : ce que leurs' : 'Ce que leurs'} règles auraient fait sur les 30 derniers jours. Le joueur parfait connaît l’avenir.${r3 ? ' Robot 3 : son vrai parcours, en argent virtuel.' : ''}</p><button class="lk" type="button" data-aller="temoin">Voir pourquoi</button></div>` : ''}${Robots.verifHTML()}${suite}</div>
+      <p class="tq">${r3 ? 'Robots 1 et 2 : ce que leurs' : 'Ce que leurs'} règles auraient fait sur les 30 derniers jours. Le joueur parfait connaît l’avenir.${r3 ? ' Robot 3 : son vrai parcours, en argent virtuel.' : ''}</p><button class="lk" type="button" data-aller="temoin">Voir pourquoi</button>${r3 ? '<button class="lk" type="button" data-aller="eleve">Suivre robot 3 en direct</button>' : ''}</div>` : ''}${Robots.verifHTML()}${suite}</div>
     <div><div class="card"><h2>Journal</h2>${seg([['tout', 'Tout'], ['ordres', 'Ordres'], ['dec', 'Décisions'], ['ia', 'IA']], 'jrn', JRN, 'Filtrer le journal')}</div>${JRN === 'ordres' ? Robots.opsHTML() : JRN === 'dec' ? Robots.decHTML() : JRN === 'ia' ? Robots.iaHTML() : journalHTML()}
     <p class="pied">Lecture seule : cette page ne peut rien acheter ni vendre. <button type="button" data-oublier>Retirer le code</button></p></div></div>`;
 }
@@ -284,7 +284,7 @@ function stamp(){
 }
 
 /* ---------- affichage et navigation ---------- */
-const FAIRE = {ensemble:ensembleHTML, placements:placementsHTML, fonds:fondsHTML, ajout:ajoutHTML, parts:partsHTML, vente:() => retour('Si je vends', 'placements') + `<div class="wrap">${venteHTML()}</div>`, robots:robotsHTML, temoin:() => retour('Le joueur parfait', 'robots') + `<div class="wrap">${Robots.temHTML()}</div>`, cours:coursHTML};
+const FAIRE = {ensemble:ensembleHTML, placements:placementsHTML, fonds:fondsHTML, ajout:ajoutHTML, parts:partsHTML, vente:() => retour('Si je vends', 'placements') + `<div class="wrap">${venteHTML()}</div>`, robots:robotsHTML, eleve:() => retour('Robot 3', 'robots') + `<div class="wrap cols">${Robots.eleveHTML()}</div>`, temoin:() => retour('Le joueur parfait', 'robots') + `<div class="wrap">${Robots.temHTML()}</div>`, cours:coursHTML};
 const saisieEnCours = () => ['ajout', 'parts'].includes(VUE) && !!$('#out form');
 function tourne(n){ TOURNE = Math.max(0, TOURNE + n); const b = $('#refreshBtn'); if (b) b.classList.toggle('spin', TOURNE > 0); }
 function rendre(force){
