@@ -1,10 +1,10 @@
-// mon-ecran-version: 6220d6e9
+// mon-ecran-version: 2fe48f14
 /* Page Trading (v223) : l'affichage. Placements (trading-placements.js) et robots, cours Bitvavo (trading-robots.js) y sont réunis ; maquette du 29/12/2026, version 2.
    Idée directrice : partout, un trait marque l'argent versé ; au-dessus tu gagnes, en dessous tu perds. L'argent ajouté ne compte jamais comme un gain.
    Vues (adresse « #… ») : ensemble, placements, robots, cours ; et fonds-<ligne>, ajout-<ligne>, parts, vente, temoin, eleve (robot 3). */
 const APP = (() => { try{ return sessionStorage.getItem('trading') === 'app'; }catch{ return false; } })();   // appli Trading à part : pas de retour vers KiosK
 const ONGLETS = {ensemble:['Ensemble', '<path d="M3 15h18M3 15l5-6 4 3 6-8"/>'], placements:['Placements', '<path d="M5 20v-5M12 20V9M19 20V4"/>'], robots:['Robots', '<rect x="4.5" y="8" width="15" height="11" rx="3"/><path d="M12 8V4.5M9.5 13v.01M14.5 13v.01"/>'], cours:['Cours', '<path d="M7 4v4M7 15v5M4.5 8h5v7h-5zM17 3v3M17 14v7M14.5 6h5v8h-5z"/>']};
-const PARENT = {fonds:'placements', ajout:'placements', parts:'placements', vente:'placements', temoin:'robots', eleve:'robots'};
+const PARENT = {fonds:'placements', ajout:'placements', parts:'placements', vente:'placements', temoin:'robots', eleve:'robots', impots:'ensemble'};
 const PERIODES = [[1, '1 j', 'Aujourd’hui', 'ce jour'], [30, '1 mois', 'Sur un mois', 'sur 1 mois'], [91, '3 mois', 'Sur trois mois', 'sur 3 mois'], [182, '6 mois', 'Sur six mois', 'sur 6 mois'], [366, '1 an', 'Sur un an', 'sur 1 an'], [0, 'Tout', 'Depuis le début', '']];   // v224 : 1 jour et Tout
 let VUE = 'ensemble', ARG = null, PRE = {}, TOURNE = 0, CH = null, IDX = '', TOUTOPS = false;
 let PERV = LS.get('trading:per', 366), GRP = LS.get('trading:groupe', 'tous'), REP = LS.get('trading:repart', 'region'), JRN = LS.get('trading:journal', 'tout');
@@ -115,7 +115,7 @@ function ensembleHTML(){
     ${Robots.relie ? rang('data-aller="robots"', 'Robots', rob ? mene() : 'Chargement…', rob ? Robots.eur(rob.v) : '–', rob ? Robots.se(gR) : '', rob ? sens(gR) : 'flat', pcR ?? 0, ech, cry) : ''}
     <div class="tr-l">${du.length ? info(jj(dem).replace(/ \d{4}$/, ''), `${masked() ? 'Un versement' : fmt(du.reduce((s, x) => s + x.p.m, 0), du.some(x => x.p.m % 1) ? 2 : 0) + ' €'} ${du.length > 1 ? `partent sur ${du.length} fonds` : `part sur ${esc(court(du[0].l))}`}.`) : ''}
       ${ag ? info(new Date(ag.d).toLocaleDateString('fr-FR', {day:'numeric', month:'short'}), esc(ag.t) + '.') : ''}${av.map(r => `<div class="tr-i un"><span>${r.t}</span></div>`).join('')}</div>
-    ${LIGNES.length && !pl.length ? '<button class="btn wide" type="button" data-act="plan">Programmer mes versements réguliers</button>' : ''}</div>`;
+    ${LIGNES.length && !pl.length ? '<button class="btn wide" type="button" data-act="plan">Programmer mes versements réguliers</button>' : ''}<button class="btn wide" type="button" data-aller="impots">Mes impôts</button></div>`;
 }
 
 /* ---------- Placements ---------- */
@@ -287,7 +287,7 @@ function stamp(){
 }
 
 /* ---------- affichage et navigation ---------- */
-const FAIRE = {ensemble:ensembleHTML, placements:placementsHTML, fonds:fondsHTML, ajout:ajoutHTML, parts:partsHTML, vente:() => retour('Si je vends', 'placements') + `<div class="wrap">${venteHTML()}</div>`, robots:robotsHTML, eleve:() => retour('Robot 3', 'robots') + `<div class="wrap cols">${Robots.eleveHTML()}</div>`, temoin:() => retour('Le joueur parfait', 'robots') + `<div class="wrap">${Robots.temHTML()}</div>`, cours:coursHTML};
+const FAIRE = {ensemble:ensembleHTML, placements:placementsHTML, fonds:fondsHTML, ajout:ajoutHTML, parts:partsHTML, vente:() => retour('Si je vends', 'placements') + `<div class="wrap">${venteHTML()}</div>`, robots:robotsHTML, eleve:() => retour('Robot 3', 'robots') + `<div class="wrap cols">${Robots.eleveHTML()}</div>`, temoin:() => retour('Le joueur parfait', 'robots') + `<div class="wrap">${Robots.temHTML()}</div>`, cours:coursHTML, impots:() => Impots.html()};
 const saisieEnCours = () => ['ajout', 'parts'].includes(VUE) && !!$('#out form');
 function tourne(n){ TOURNE = Math.max(0, TOURNE + n); const b = $('#refreshBtn'); if (b) b.classList.toggle('spin', TOURNE > 0); }
 /* v229 : met la page à jour sur place : textes et attributs changés seulement. Garde le focus, les détails ouverts et le défilement quand les montants bougent toutes les 3 secondes */
@@ -318,7 +318,7 @@ function aller(v, arg = null, o = {}){
   try{ if (v in ONGLETS) localStorage.setItem('trading:vue', v); }catch{} rendre(true); ouvrirVue();
 }
 const allerFonds = i => aller('fonds', i);
-function ouvrirVue(){ if (['cours', 'robots'].includes(VUE)){ if (Date.now() - Robots.t > 30e3) Robots.chargerCours(); if (VUE === 'cours' && Robots.AN()) Robots.chargerAn(); } }
+function ouvrirVue(){ if (VUE === 'impots') Robots.chargerImpots(true); if (['cours', 'robots'].includes(VUE)){ if (Date.now() - Robots.t > 30e3) Robots.chargerCours(); if (VUE === 'cours' && Robots.AN()) Robots.chargerAn(); } }
 function lireAdresse(){ const m = location.hash.match(/^#([a-z]+)(?:-(\d+))?$/), v = m && FAIRE[m[1]] ? m[1] : null; if (!v) return false; VUE = v; ARG = m[2] == null ? null : +m[2]; return true; }
 addEventListener('popstate', () => { closeSheet(); PRE = {}; if (!lireAdresse()){ VUE = 'ensemble'; ARG = null; } rendre(true); ouvrirVue(); });
 document.addEventListener('click', e => {

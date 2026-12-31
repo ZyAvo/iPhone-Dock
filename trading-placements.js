@@ -1,4 +1,4 @@
-// mon-ecran-version: b0ea8b06
+// mon-ecran-version: b079a033
 /* Page Trading : partie « placements » (v223 ; jusqu'à la v222 : invest.html). Calculs, fenêtres, verrou et synchro ; l'affichage est dans trading.js.
    ========== Réglages lus aussi par la tâche GitHub « Marchés » (outils/marches-data.mjs) ==========
    INDICES : le tableau « Marchés » (accueil:true → affiché aussi dans le widget de l'accueil).
@@ -772,7 +772,7 @@ document.addEventListener('click', e => {
   else if (a === 'pin-reset-ok'){ LIGNES = []; saveL(); VERS = []; saveV(); try{ localStorage.removeItem(PIN_KEY); localStorage.removeItem(TRY_KEY); }catch{} REG.verrou = false; saveR(); setOuvert(false); closeSheet(); render(); toastMsg('Code et lignes effacés'); }
   else if (a === 'pin-noted'){ const f = PAD.apres; PAD.apres = null; f && f(); }
   else if (t.dataset.k != null) padKey(t.dataset.k);
-  else if (a === 'del'){ if (bloque()){ closeSheet(); return; } const i = +$('#lineForm').dataset.i; avecDepart(() => LIGNES.splice(i, 1)); saveL(); closeSheet(); render(); }
+  else if (a === 'del'){ if (bloque()){ closeSheet(); return; } const i = +$('#lineForm').dataset.i; Impots.archiver(LIGNES[i]); avecDepart(() => LIGNES.splice(i, 1)); saveL(); closeSheet(); render(); }
   else if (a === 'copy'){ const ta = $('#sheet textarea'); ta.select(); (navigator.clipboard ? navigator.clipboard.writeText(ta.value) : Promise.reject()).then(() => { t.textContent = 'Copié ✓'; }).catch(() => { try{ document.execCommand('copy'); t.textContent = 'Copié ✓'; }catch{} }); }
   else if (a === 'import'){ try{ const j = JSON.parse(unb64($('#codeIn').value)); if (!Array.isArray(j.l)) throw 0; LIGNES = j.l; REG = Object.assign(REG, j.r || {}); if (Array.isArray(j.v)){ VERS = j.v; saveV(); } if (!pinRec()) REG.verrou = false; saveL(); saveR(); closeSheet(); render(); }catch{ $('#trMsg').textContent = 'Code invalide.'; } }
 });

@@ -1,4 +1,4 @@
-// mon-ecran-version: a2ad16fa
+// mon-ecran-version: 9df90c3a
 /* Page Trading : partie « robots » et cours Bitvavo (v223 ; jusqu'à la v222 : robots.html). Lecture et calculs ; l'affichage général est dans trading.js.
    Robots de trading (v216) : suivi en lecture seule. Le serveur des robots (programme « suivi ») dépose un résumé sur ntfy.sh, à une adresse
    secrète. Ce code n'est PAS dans le dépôt : il se colle une fois et reste sur l'appareil (clé « robots:code »).
@@ -29,18 +29,31 @@ const maj = s => s ? s[0].toUpperCase() + s.slice(1) : '';
 const pl = (n, m) => `${n} ${m}${n > 1 ? 's' : ''}`;
 
 /* ---------- lecture ---------- */
-async function lire(suffixe){
+async function lireBrut(suffixe){
   const r = await fetch(`https://ntfy.sh/${CODE}${suffixe}/json?poll=1&since=latest`, {cache:'no-store'});
   if (!r.ok) throw new Error('HTTP ' + r.status);
   let t = null;
   for (const l of (await r.text()).split('\n')){ try{ const m = JSON.parse(l); if (m.event === 'message' && m.message) t = m.message; }catch{} }
-  if (!t) return null;
+  return t;
+}
+const degzip = async b64 => new Response(new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+async function lire(suffixe){
+  let t = await lireBrut(suffixe); if (!t) return null;
   if (t.startsWith('z1:')){
     if (!('DecompressionStream' in window)) throw new Error('iOS');
-    const o = Uint8Array.from(atob(t.slice(3)), c => c.charCodeAt(0));
-    t = await new Response(new Blob([o]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    t = await degzip(t.slice(3));
   }
   const j = JSON.parse(t); return j && j.v === 1 ? j : null;
+}
+/* v231 : ventes de crypto pour les impôts (sujets « -i », « -i2 »…) : « i1:<empreinte>:<n>/<total>:<morceau> », le tout en gzip. Gardé à part : l'historique complet vient du serveur, rien n'est perdu si l'appareil l'oublie */
+let IMP = LS.get('robots:impots', null), impEn = false, impA = 0;
+async function chargerImpots(force){
+  if (!CODE || impEn || !('DecompressionStream' in window) || !force && Date.now() - impA < 10 * 60e3) return; impEn = true; impA = Date.now();
+  try{
+    const ouvre = t => /^i1:(\w+):(\d+)\/(\d+):(.+)$/s.exec(t || ''), a = ouvre(await lireBrut('-i'));
+    if (a){ const n = +a[3], l = [a, ...(await Promise.all(Array.from({length:n - 1}, (_, i) => lireBrut('-i' + (i + 2))))).map(ouvre)];
+      if (l.every((x, i) => x && x[1] === a[1] && +x[2] === i + 1)){ const j = JSON.parse(await degzip(l.map(x => x[4]).join(''))); if (j && j.v === 1){ IMP = j; LS.set('robots:impots', j); if (vueActuelle() === 'impots') render(); } } }
+  }catch{} impEn = false;
 }
 /* ajoute ce qui est nouveau à ce que l'appareil a déjà, sans doublon */
 function fondre(anciens, nouveaux, cle, max){
@@ -402,7 +415,7 @@ document.addEventListener('click', e => {
   }
   const v = e.target.closest('[data-tout]'); if (v){ TOUT[v.dataset.tout] = true; render(); return; }
   const p = e.target.closest('[data-perr]'), s = e.target.closest('[data-somme]'); if (p || s){ if (p){ PER = p.dataset.perr; LS.set('robots:periode', PER); } else SOMME = +s.dataset.somme; render(); return; }
-  if (e.target.closest('[data-oublier]')){ CODE = ''; D = {}; LS.del('robots:code'); LS.del('robots:donnees'); aller('ensemble'); }
+  if (e.target.closest('[data-oublier]')){ CODE = ''; D = {}; IMP = null; LS.del('robots:code'); LS.del('robots:donnees'); LS.del('robots:impots'); aller('ensemble'); }
 });
 document.addEventListener('submit', e => {
   if (e.target.id !== 'lier') return; e.preventDefault();
@@ -488,6 +501,6 @@ function attente2(){
   const l = CR.d.BTCa && CR.d.BTCa.l; if (!l) return null; const c = l.filter(x => x[0] + J1 <= Date.now()).map(x => x[4]), n = c.length;
   return n > 224 ? VOTES2.map(h => [h, c[n - 1] > c[n - 1 - h]]) : null;
 }
-return {val, tenues, cryptosHTML, verifHTML, eleveHTML, essai:{situation, noter, classer, heures}, DEPART, VERSE, SERIES, load, chargerCours, chargerDetail, chargerAn, alertes, lierHTML, duelHTML, opsHTML, decHTML, iaHTML, temHTML, courbe, detailCours, mesures, cryptos, petite, prix, gros, sp, se, eur, cl, net, nb, NOMS, PERS, jour, jm, attente1, attente2, depart, dateC, AN,
+return {chargerImpots, get impots(){ return IMP; }, val, tenues, cryptosHTML, verifHTML, eleveHTML, essai:{situation, noter, classer, heures}, DEPART, VERSE, SERIES, load, chargerCours, chargerDetail, chargerAn, alertes, lierHTML, duelHTML, opsHTML, decHTML, iaHTML, temHTML, courbe, detailCours, mesures, cryptos, petite, prix, gros, sp, se, eur, cl, net, nb, NOMS, PERS, jour, jm, attente1, attente2, depart, dateC, AN,
   get relie(){ return !!CODE; }, get d(){ return D; }, get per(){ return PERC; }, set per(v){ PERC = v; LS.set('robots:perc', v); if (AN()) chargerAn(); if (OUV) chargerDetail(OUV); }, get ouv(){ return OUV; }, set ouv(v){ OUV = v; }, get tri(){ return TRI; }, get t(){ return CR.t; }, get chargeA(){ return chargeA; }, get erreur(){ return CRE; }, get an(){ return anEnCours; }};
 })();
