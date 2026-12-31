@@ -1,4 +1,4 @@
-// mon-ecran-version: ce23f63c
+// mon-ecran-version: bf53cb7e
 /* Page Trading : partie « robots » et cours Bitvavo (v223 ; jusqu'à la v222 : robots.html). Lecture et calculs ; l'affichage général est dans trading.js.
    Robots de trading (v216) : suivi en lecture seule. Le serveur des robots (programme « suivi ») dépose un résumé sur ntfy.sh, à une adresse
    secrète. Ce code n'est PAS dans le dépôt : il se colle une fois et reste sur l'appareil (clé « robots:code »).
@@ -69,10 +69,11 @@ async function load(){
   const avant = D.direct; if (a) D.direct = a;
   if (t) D.tem = t;
   const su3 = caisse3(avant, D.eleve); if (r3 && r3.L && (!D.eleve || r3.t > D.eleve.t)) D.eleve = r3;
+  if (o && Array.isArray(o.m)) D.opsM = o.m;
   if (o) D.ops = fondre(D.ops, o.ops, x => [x.b, x.t, x.s, x.p].join(), 1500).sort((x, y) => x.t - y.t);
   if (d){ D.avis = d.avis; D.refus = fondre(D.refus, d.refus, x => [x.t, x.p].join(), 300).sort((x, y) => x.t - y.t); D.notables = fondre(D.notables, d.notables, x => [x.b, x.t, x.k, x.p].join(), 400).sort((x, y) => x.t - y.t); }
   if (g){ D.jours = fondre(D.jours, g.jours, x => x[0], 1500).sort((x, y) => x[0] < y[0] ? -1 : 1); D.ia = fondre(D.ia, g.ia, x => x.t, 200).sort((x, y) => x.t - y.t); }
-  if (!LS.set('robots:donnees', D)) LS.set('robots:donnees', {direct:D.direct, tem:D.tem, avis:D.avis, jours:D.jours, ia:D.ia, ops:(D.ops || []).slice(-200)});
+  if (!LS.set('robots:donnees', D)) LS.set('robots:donnees', {direct:D.direct, tem:D.tem, avis:D.avis, jours:D.jours, ia:D.ia, ops:(D.ops || []).slice(-200), opsM:D.opsM});
   tourne(-1); render(); if (a && avant && a.t > avant.t) comparer(avant, a, su3);
 }
 
@@ -356,26 +357,51 @@ function petite(l){
   return `<svg class="mini" viewBox="0 0 72 28" aria-hidden="true"><polyline points="${l.map((v, i) => (2 + i / (l.length - 1) * 68).toFixed(1) + ',' + (25 - (v - a) / e * 22).toFixed(1)).join(' ')}"/></svg>`;
 }
 const dateC = (t, p) => { const d = new Date(t); return p === 'a' || p === 'x' ? d.toLocaleDateString('fr-FR', {day:'numeric', month:'short', year:'numeric', timeZone:'UTC'}) : d.toLocaleDateString('fr-FR', {weekday:'short', day:'numeric', month:'short'}) + ', ' + d.toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'}); };
-function coursGraph(s, l, p){
+/* v234 : bougies. Trop de points pour un téléphone : on en réunit plusieurs, alignés sur l'heure ou le jour (semaine : à partir du lundi). [nombre sur téléphone, sur grand écran, durée d'une bougie écrite] */
+const REUNIR = {j:[2, 1, ['30 minutes', '15 minutes']], s:[4, 1, ['4 heures', '1 heure']], m:[6, 1, ['1 jour', '4 heures']], x:[7, 1, ['1 semaine', '1 jour']], a:[7, 7, ['1 semaine', '1 semaine']]};
+let GRAPH = LS.get('robots:graph', 'courbe') === 'bougies' ? 'bougies' : 'courbe';
+function reunir(l, p, k){
+  if (k === 1) return l.map(x => [...x.slice(0, 5), x[5], x[4] * x[5]]); const o = [], pas = PERS[p][3], dec = pas === J1 && k === 7 ? 3 * J1 : 0; let c = null;
+  for (const x of l){ const n = Math.floor((x[0] + dec) / (k * pas)); if (!c || c.n !== n){ c = [x[0], x[1], x[2], x[3], x[4], 0, 0]; c.n = n; o.push(c); } c[2] = Math.max(c[2], x[2]); c[3] = Math.min(c[3], x[3]); c[4] = x[4]; c[5] += x[5]; c[6] += x[4] * x[5]; }
+  return o;
+}
+/* ordres réels des robots 1, 2 et M sur cette crypto, et leurs seuils de vente */
+const NOMR = b => 'Robot ' + (b === 'm' ? 'M' : b);
+const ordresDe = s => [...(D.ops || []).filter(x => !x.essai), ...(D.opsM || []).map(x => ({...x, b:'m'}))].filter(x => x.p === s && x.x > 0);
+const seuilsDe = s => { const a = D.direct || {}; return [[1, a.r1], ['m', a.rm]].flatMap(([b, r]) => ((r && r.pos) || []).filter(x => x.p === s && x.stop > 0).map(x => ({b, v:x.stop}))); };
+function coursGraph(s, l0, p){
+  const bg = GRAPH === 'bougies', R = REUNIR[p], ix = innerWidth > 700 ? 1 : 0, l = bg ? reunir(l0, p, R[ix]) : l0, duree = PERS[p][3] * (bg ? R[ix] : 1), k = (CR.m[s] || {}).k;
+  if (bg && k && k.last > 0){ const z = l[l.length - 1]; z[4] = k.last; z[2] = Math.max(z[2], k.last); z[3] = Math.min(z[3], k.last); }
   const large = innerWidth > 700, W = large ? 760 : 320, hp = large ? 220 : 150, hv = large ? 70 : 46, dr = large ? 64 : 56, h = 10, y0 = h + hp + 20, HT = y0 + hv + 22, n = l.length, pas = (W - dr) / n, X = i => (i + .5) * pas;
-  let mi = Math.min(...l.map(x => x[4])), ma = Math.max(...l.map(x => x[4])); const g = (ma - mi || ma * .01) * .06; mi -= g; ma += g;
-  const Y = v => h + hp * (1 - (v - mi) / (ma - mi)), vol = l.map(x => x[4] * x[5]), vm = Math.max(...vol, 1), br = (ma - mi) / 4, p10 = 10 ** Math.floor(Math.log10(br)), un = [1, 2, 2.5, 5, 10].map(x => x * p10).find(x => x >= br);
+  let mi = Math.min(...l.map(x => x[bg ? 3 : 4])), ma = Math.max(...l.map(x => x[bg ? 2 : 4])); const e0 = ma - mi || ma * .01, SE = seuilsDe(s), vus = SE.filter(x => x.v < ma && mi - x.v < e0 * .5), OR = ordresDe(s).map(x => ({...x, i:l.findLastIndex(y => y[0] <= x.t * 1000)})).filter(x => x.i >= 0 && x.t * 1000 < l[n - 1][0] + duree + 60e3);   // seuil trop loin : écrit sous le graphique, il écraserait la courbe
+  if (vus.length) mi = Math.min(mi, ...vus.map(x => x.v)); const g = e0 * (OR.length ? .13 : .06); mi -= g; ma += g;
+  const Y = v => h + hp * (1 - (v - mi) / (ma - mi)), vol = l.map(x => bg ? x[6] : x[4] * x[5]), vm = Math.max(...vol, 1), br = (ma - mi) / 4, p10 = 10 ** Math.floor(Math.log10(br)), un = [1, 2, 2.5, 5, 10].map(x => x * p10).find(x => x >= br);
   let o = ''; const dec = Math.max(0, Math.min(8, -Math.floor(Math.log10(un)) + (Math.abs(un / 10 ** Math.floor(Math.log10(un)) - 2.5) < .01 ? 1 : 0)));
   for (let v = Math.ceil(mi / un) * un; v <= ma; v += un) o += `<line x1="0" x2="${W - dr}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="var(--line)"/><text x="${W - dr + 6}" y="${(Y(v) + 4).toFixed(1)}">${nb(v, dec)}</text>`;
-  o += `<polyline points="${l.map((x, i) => X(i).toFixed(1) + ',' + Y(x[4]).toFixed(1)).join(' ')}" fill="none" stroke="var(--c1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${X(n - 1)}" cy="${Y(l[n - 1][4])}" r="4" fill="var(--c1)" stroke="var(--base)" stroke-width="2"/>`;
+  if (bg){ const lc = Math.max(1.2, Math.min(14, pas * .72)); l.forEach((x, i) => { const c = x[4] >= x[1] ? 'var(--up)' : 'var(--down)', a = Y(Math.max(x[1], x[4])), z = Math.max(1, Y(Math.min(x[1], x[4])) - a); o += `<line x1="${X(i).toFixed(1)}" x2="${X(i).toFixed(1)}" y1="${Y(x[2]).toFixed(1)}" y2="${Y(x[3]).toFixed(1)}" stroke="${c}" stroke-width="1.2"/><rect x="${(X(i) - lc / 2).toFixed(1)}" y="${a.toFixed(1)}" width="${lc.toFixed(1)}" height="${z.toFixed(1)}" fill="${c}"/>`; });
+    o += `<line x1="0" x2="${W - dr}" y1="${Y(l[n - 1][4]).toFixed(1)}" y2="${Y(l[n - 1][4]).toFixed(1)}" stroke="var(--ink-soft)" stroke-dasharray="1.5 3"/>`; }
+  else o += `<polyline points="${l.map((x, i) => X(i).toFixed(1) + ',' + Y(x[4]).toFixed(1)).join(' ')}" fill="none" stroke="var(--c1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${X(n - 1)}" cy="${Y(l[n - 1][4])}" r="4" fill="var(--c1)" stroke="var(--base)" stroke-width="2"/>`;
+  for (const x of vus) o += `<line x1="0" x2="${W - dr}" y1="${Y(x.v).toFixed(1)}" y2="${Y(x.v).toFixed(1)}" stroke="var(--warn)" stroke-width="1.4" stroke-dasharray="6 4"/><text x="2" y="${(Y(x.v) + 13).toFixed(1)}" style="fill:var(--warn)">${NOMR(x.b)} vend ici</text>`;
+  const poses = [], faits = new Set(); for (const x of OR){ const cle = [x.i, x.s, x.b].join(); if (faits.has(cle)) continue; faits.add(cle);   // un repère par robot, par sens et par bougie
+    const a = x.s === 'a', cx = Math.min(W - dr - 6, Math.max(6, X(x.i))), d = a ? 1 : -1; let y = a ? Y(l[x.i][bg ? 3 : 4]) + 5 : Y(l[x.i][bg ? 2 : 4]) - 5;
+    for (let r = 0; r < 6; r++){ const z = poses.find(q => Math.abs(q[0] - cx) < 12 && Math.min(q[1], q[1] + q[2] * 20) < Math.max(y, y + d * 20) && Math.max(q[1], q[1] + q[2] * 20) > Math.min(y, y + d * 20)); if (!z) break; y = d > 0 ? Math.max(z[1], z[1] + z[2] * 20) + 2 : Math.min(z[1], z[1] + z[2] * 20) - 2; } poses.push([cx, y, d]);   // repères voisins : l'un au-dessous de l'autre
+    o += `<path d="M${cx.toFixed(1)} ${y.toFixed(1)}l5 ${8 * d}h-10z" fill="var(--ink)"/><text x="${cx.toFixed(1)}" y="${(a ? y + 19 : y - 10).toFixed(1)}" text-anchor="middle" style="fill:var(--ink);font-weight:700">${x.b === 'm' ? 'M' : esc(x.b)}</text>`; }
   o += `<line x1="0" x2="${W - dr}" y1="${y0 + hv}" y2="${y0 + hv}" stroke="var(--line)"/><text x="${W - dr + 6}" y="${y0 + 8}">${gros(vm)}</text>`;
-  const lb = Math.max(.6, pas - (pas > 4 ? 1.5 : .4)); vol.forEach((v, i) => { const z = Math.max(.5, v / vm * hv); o += `<rect x="${(X(i) - lb / 2).toFixed(2)}" y="${(y0 + hv - z).toFixed(1)}" width="${lb.toFixed(2)}" height="${z.toFixed(1)}" fill="var(--c3)"${l[i][0] + PERS[p][3] > Date.now() ? ' opacity=".5"' : ''}/>`; });
+  const lb = Math.max(.6, pas - (pas > 4 ? 1.5 : .4)); vol.forEach((v, i) => { const z = Math.max(.5, v / vm * hv); o += `<rect x="${(X(i) - lb / 2).toFixed(2)}" y="${(y0 + hv - z).toFixed(1)}" width="${lb.toFixed(2)}" height="${z.toFixed(1)}" fill="var(--c3)"${l[i][0] + duree > Date.now() ? ' opacity=".5"' : ''}/>`; });
   for (const [i, a] of [[0, 'start'], [Math.round((n - 1) / 2), 'middle'], [n - 1, 'end']]){ const d = new Date(l[i][0]); o += `<text x="${a === 'start' ? 0 : a === 'end' ? W - dr : X(i)}" y="${HT - 5}" text-anchor="${a}">${esc(p === 'j' ? d.toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'}) : p === 'a' ? d.toLocaleDateString('fr-FR', {month:'short', year:'2-digit'}) : jm(d))}</text>`; }
-  CPTS = l.map((x, i) => ({x:X(i) / W, y:X(i), l:x, v:vol[i], p}));
-  return `<div class="g" id="cg"><svg viewBox="0 0 ${W} ${HT}" role="img" aria-label="${esc(NOMS[s] || s)} sur ${PERS[p][0]} : de ${prix(l[0][1])} à ${prix(l[n - 1][4])}. Dessous, les volumes échangés.">${o}<line id="cgl" y1="${h}" y2="${y0 + hv}" stroke="var(--ink-soft)" visibility="hidden"/></svg><div class="bulle" id="cgb" hidden></div></div>
-    <div class="leg"><span><i style="border-color:var(--c1)"></i>Cours en euros</span><span><i style="border-top-width:8px;width:8px;border-color:var(--c3)"></i>Volume échangé</span></div>`;
+  CPTS = l.map((x, i) => ({x:X(i) / W, y:X(i), l:x, v:vol[i], p, bg, o:OR.filter(z => z.i === i)}));
+  const loin = SE.filter(x => !vus.includes(x)), F = (a, t) => `<span><b aria-hidden="true">${a}</b>${t}</span>`;
+  return `<div class="tr-seg tr-gr" role="group" aria-label="Type de graphique" style="--n:2">${[['courbe', 'Courbe'], ['bougies', 'Bougies']].map(([a, t]) => `<button type="button" data-graph="${a}" aria-pressed="${a === GRAPH}">${t}</button>`).join('')}</div>
+    <div class="g" id="cg"><svg viewBox="0 0 ${W} ${HT}" role="img" aria-label="${esc(NOMS[s] || s)} sur ${PERS[p][0]} : de ${prix(l[0][1])} à ${prix(l[n - 1][4])}. Dessous, les volumes échangés.">${o}<line id="cgl" y1="${h}" y2="${y0 + hv}" stroke="var(--ink-soft)" visibility="hidden"/></svg><div class="bulle" id="cgb" hidden></div></div>
+    <div class="leg">${bg ? `<span><i style="border-top-width:10px;width:6px;border-color:var(--up)"></i>Hausse</span><span><i style="border-top-width:10px;width:6px;border-color:var(--down)"></i>Baisse</span><span>Une bougie : ${R[2][ix]}</span>` : '<span><i style="border-color:var(--c1)"></i>Cours en euros</span>'}<span><i style="border-top-width:8px;width:8px;border-color:var(--c3)"></i>Volume échangé</span>${OR.some(x => x.s === 'a') ? F('▲', 'achat d’un robot') : ''}${OR.some(x => x.s === 'v') ? F('▼', 'vente') : ''}</div>${loin.map(x => `<p class="tq">${NOMR(x.b)} vendra sous ${prix(x.v)}, plus bas que ce graphique.</p>`).join('')}`;
 }
 function viserCours(e){
   const b = $('#cgb'); if (!b) return; const g = e.target.closest && e.target.closest('#cg'), l = $('#cgl'); if (!g || !CPTS.length){ b.hidden = true; l.setAttribute('visibility', 'hidden'); return; }
   const r = g.getBoundingClientRect(), f = (e.clientX - r.left) / r.width, p = CPTS.reduce((a, q) => Math.abs(q.x - f) < Math.abs(a.x - f) ? q : a);
   l.setAttribute('x1', p.y); l.setAttribute('x2', p.y); l.setAttribute('visibility', 'visible');
-  b.innerHTML = `<b>${esc(dateC(p.l[0], p.p))}</b><br>Cours <b>${prix(p.l[4])}</b><br>De ${prix(p.l[3])} à ${prix(p.l[2])}<br>Volume <b>${gros(p.v)}</b>`;
-  b.hidden = false; b.style.left = Math.min(Math.max(0, p.x * r.width - b.offsetWidth / 2), r.width - b.offsetWidth) + 'px';
+  const va = (p.l[4] / p.l[1] - 1) * 100;
+  b.innerHTML = `<b>${esc(dateC(p.l[0], p.p))}</b><br>` + (p.bg ? `Ouverture <b>${prix(p.l[1])}</b><br>Plus haut <b>${prix(p.l[2])}</b><br>Plus bas <b>${prix(p.l[3])}</b><br>Clôture <b>${prix(p.l[4])}</b> <span class="${cl(va)}">${sp(va)}</span>` : `Cours <b>${prix(p.l[4])}</b><br>De ${prix(p.l[3])} à ${prix(p.l[2])}`) + `<br>Volume <b>${gros(p.v)}</b>` + p.o.map(x => `<br>${NOMR(x.b)} ${x.s === 'a' ? 'achète' : 'vend'} à <b>${prix(x.x)}</b>${x.s === 'v' && x.g != null ? `, ${se(x.g)}` : ''}`).join('');
+  b.hidden = false; const large = b.offsetWidth, px = p.x * r.width; b.style.left = Math.min(Math.max(0, p.bg ? (p.x < .45 ? px + 14 : px - large - 14) : px - large / 2), r.width - large) + 'px';   // bougies : à côté, pour ne pas cacher celle qu'on vise
 }
 document.addEventListener('pointermove', viserCours); document.addEventListener('pointerdown', viserCours);
 const critere = (bon, t, s, v) => `<div class="cri"><svg viewBox="0 0 24 24" class="${bon ? 'up' : 'flat'}" role="img" aria-label="${bon ? 'Rempli' : 'Pas rempli'}">${bon ? '<path d="M5 12.5l4.5 4.5L19 7.5"/>' : '<path d="M7 7l10 10M17 7L7 17"/>'}</svg><div><b>${t}</b><small>${s}</small></div><span>${v}</span></div>`;
@@ -417,6 +443,7 @@ function lierHTML(){
     <form id="lier"><input id="codeRob" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="kr-…" aria-label="Code de suivi"><button class="btn main" type="submit">Relier</button><p id="codeMsg" aria-live="polite"></p></form></section>`;
 }
 document.addEventListener('click', e => {
+  const gr = e.target.closest('[data-graph]'); if (gr){ GRAPH = gr.dataset.graph; LS.set('robots:graph', GRAPH); render(); return; }   // v234
   const cr = e.target.closest('[data-crypto]'), tr = e.target.closest('[data-tri]'), pc = e.target.closest('[data-perc]');   // v219
   if (cr || tr || pc){
     if (tr){ TRI = tr.dataset.tri; LS.set('robots:tri', TRI); } else if (pc){ PERC = pc.dataset.perc; LS.set('robots:perc', PERC); } else OUV = OUV === cr.dataset.crypto ? '' : cr.dataset.crypto;
