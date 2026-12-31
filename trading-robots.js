@@ -1,4 +1,4 @@
-// mon-ecran-version: cade818f
+// mon-ecran-version: 7014bc9e
 /* Page Trading : partie « robots » et cours Bitvavo (v223 ; jusqu'à la v222 : robots.html). Lecture et calculs ; l'affichage général est dans trading.js.
    Robots de trading (v216) : suivi en lecture seule. Le serveur des robots (programme « suivi ») dépose un résumé sur ntfy.sh, à une adresse
    secrète. Ce code n'est PAS dans le dépôt : il se colle une fois et reste sur l'appareil (clé « robots:code »).
@@ -233,6 +233,7 @@ document.addEventListener('pointerdown', () => { DOIGT = true; }, true); ['point
 function dessinerCours(vues){
   clearTimeout(zDes); if (!(Array.isArray(vues) ? vues.includes(vueActuelle()) : surCours())) return;
   if (DOIGT || Date.now() - DEFILE < 500){ zDes = setTimeout(dessinerCours, 300, vues); return; }
+  if (vues === EN_DIRECT) return rendre('vif');                                                                // v229 : seuls les chiffres changés sont réécrits
   const ouverts = [...document.querySelectorAll('#out details')].map(x => x.open); render();
   [...document.querySelectorAll('#out details')].forEach((x, i) => { if (ouverts[i]) x.open = true; });      // un détail ouvert le reste
 }
@@ -248,14 +249,36 @@ function val(b){
   const f = b === 3 ? caisse3(D.direct, D.eleve) : null, c = f || caisse(D.direct, b), l = detient(c), v = f ? f.e + f.c : serveur(D.direct, b); if (v == null) return {v:null, vif:false};
   return l.length && l.every(prixVif) ? {v:vendre(c, prixVif), vif:true} : {v, vif:false};
 }
-let crH = 0, dernier = '';
+/* v229 : ce que les robots 1 et 2 (argent réel) détiennent, crypto par crypto. Même calcul que val() : cryptos + euros = valeur des robots, au centime près */
+function tenues(){
+  const a = D.direct; if (!a || !a.vif) return null; const L = []; let euros = 0, total = 0;
+  for (const b of [1, 2]){ const c = caisse(a, b), x = val(b); if (!c || x.v == null) continue; const l = detient(c); euros += c.e; if (l.length) total += x.v - c.e;
+    for (const s of l){ const p = b === 1 ? ((a.r1 && a.r1.pos) || []).find(y => y.p === s) : null, px = x.vif ? prixVif(s) : p && p.x || null, v = px ? c.q[s] * px * (1 - FRAIS) : l.length === 1 ? x.v - c.e : null; L.push({b, s, q:c.q[s], px, v, vif:x.vif, g:p && p.cout > 0 && v != null ? v - p.cout : null}); } }
+  return {L:L.sort((x, y) => (y.v || 0) - (x.v || 0)), euros, total, vif:L.length > 0 && L.every(x => x.vif)};
+}
+const heureS = t => new Date(t).toLocaleTimeString('fr-FR'), qteC = v => v.toLocaleString('fr-FR', {maximumSignificantDigits:5});
+function cryptosHTML(){
+  const T = tenues(); if (!T) return ''; const L = T.L, lu = L.length ? Math.min(...L.map(x => (CR.m[x.s] || {}).t || 0)) : 0;
+  return `<section class="card" id="mesCryptos"><h2>Tes cryptos</h2><div class="stats deux"><div><b>${eur(T.total)}</b><span>en crypto</span></div><div><b>${eur(T.euros)}</b><span>en euros, pas investis</span></div></div>
+    ${L.length ? `<div class="liste">${L.map(x => `<div class="lig"><div class="x"><b>${esc(NOMS[x.s] || x.s)}</b><small>Robot ${x.b}, ${qteC(x.q)} ${esc(x.s)}${x.px ? `<br>Prix : ${prix(x.px)}` : ''}</small></div><div class="d"><b>${x.v == null ? '–' : eur(x.v)}</b>${x.g == null ? '' : `<small><span class="${cl(x.g)}">${se(x.g)}</span></small>`}</div></div>`).join('')}</div>
+    <p class="tq">${T.vif ? `En direct, prix de ${heureS(lu)}.` : 'Prix de Bitvavo en attente : dernière valeur du serveur.'} Frais de vente retirés.</p>` : '<p class="tq">Les robots n’ont acheté aucune crypto pour l’instant. Dès qu’ils en ont, chaque montant s’affiche ici en direct.</p>'}
+    <p class="tq">Seul l’argent des robots 1 et 2 est compté, pas le reste de ton compte Bitvavo.</p></section>`;
+}
+let crH = 0, tnEnCours = false, dirA = Date.now();
 async function chargerTenues(){
+  if (tnEnCours) return; tnEnCours = true; try{ await lireTenues(); } finally{ tnEnCours = false; }
+}
+async function lireTenues(){
   const l = [...new Set([1, 2, 3].flatMap(b => detient(b === 3 && caisse3(D.direct, D.eleve) || caisse(D.direct, b))))]; if (!l.length) return; const now = Date.now();
   const r = await Promise.allSettled(l.map(async s => { const x = await lire24(s), m = CR.m[s] = CR.m[s] || {}; m.k = x; m.t = now; }));
   if (r.some(x => x.status === 'rejected' && /429|105/.test(x.reason.message))) crPause = Date.now() + 5 * 60e3;
-  const n = [1, 2, 3].map(b => { const x = val(b); return x.v == null ? '' : x.v.toFixed(2) + x.vif; }).join(); if (n !== dernier){ dernier = n; dessinerCours(EN_DIRECT); }
+  dessinerCours(EN_DIRECT);
 }
-setInterval(() => { const t = Date.now(); if (!document.hidden && CODE && EN_DIRECT.includes(vueActuelle()) && t > crPause && t - crH >= 10e3){ crH = t; chargerTenues(); } }, 2e3);
+/* v229 : le résumé seul est relu chaque minute ; un nouveau message (achat, vente) fait tout relire, sans attendre les 5 minutes */
+async function guetter(){ try{ const a = await lire(''); if (a && (!D.direct || a.t > D.direct.t)) load(); }catch{} }
+setInterval(() => { const t = Date.now(); if (document.hidden || !CODE || !EN_DIRECT.includes(vueActuelle())) return;
+  if (t > crPause && t - crH >= 3e3){ crH = t; chargerTenues(); }                                            // v229 : 3 secondes (10 avant), seulement les cryptos détenues
+  if (t - Math.max(dirA, chargeA) >= 60e3){ dirA = t; guetter(); } }, 1e3);
 /* à chaque message du serveur : ce que la page aurait affiché au même instant, avec ce qu'elle savait avant, face à son chiffre. Le prix de cet instant vient des bougies d'une minute. */
 async function prixA(s, t){
   const fin = t * 1000, l = await bitvavo(`/${s}-EUR/candles?interval=1m&limit=15&end=${fin + 60e3}`, {action:'getCandles', market:s + '-EUR', interval:'1m', limit:15, end:fin + 60e3});
@@ -460,6 +483,6 @@ function attente2(){
   const l = CR.d.BTCa && CR.d.BTCa.l; if (!l) return null; const c = l.filter(x => x[0] + J1 <= Date.now()).map(x => x[4]), n = c.length;
   return n > 224 ? VOTES2.map(h => [h, c[n - 1] > c[n - 1 - h]]) : null;
 }
-return {val, verifHTML, eleveHTML, essai:{situation, noter, classer, heures}, DEPART, SERIES, load, chargerCours, chargerDetail, chargerAn, alertes, lierHTML, duelHTML, opsHTML, decHTML, iaHTML, temHTML, courbe, detailCours, mesures, cryptos, petite, prix, gros, sp, se, eur, cl, net, nb, NOMS, PERS, jour, jm, attente1, attente2, depart, dateC, AN,
+return {val, tenues, cryptosHTML, verifHTML, eleveHTML, essai:{situation, noter, classer, heures}, DEPART, SERIES, load, chargerCours, chargerDetail, chargerAn, alertes, lierHTML, duelHTML, opsHTML, decHTML, iaHTML, temHTML, courbe, detailCours, mesures, cryptos, petite, prix, gros, sp, se, eur, cl, net, nb, NOMS, PERS, jour, jm, attente1, attente2, depart, dateC, AN,
   get relie(){ return !!CODE; }, get d(){ return D; }, get per(){ return PERC; }, set per(v){ PERC = v; LS.set('robots:perc', v); if (AN()) chargerAn(); if (OUV) chargerDetail(OUV); }, get ouv(){ return OUV; }, set ouv(v){ OUV = v; }, get tri(){ return TRI; }, get t(){ return CR.t; }, get chargeA(){ return chargeA; }, get erreur(){ return CRE; }, get an(){ return anEnCours; }};
 })();
