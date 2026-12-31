@@ -1,4 +1,4 @@
-// mon-ecran-version: 57eb1fd2
+// mon-ecran-version: 60260b7e
 /* Page Trading (v223) : l'affichage. Placements (trading-placements.js) et robots, cours Bitvavo (trading-robots.js) y sont réunis ; maquette du 29/12/2026, version 2.
    Idée directrice : partout, un trait marque l'argent versé ; au-dessus tu gagnes, en dessous tu perds. L'argent ajouté ne compte jamais comme un gain.
    Vues (adresse « #… ») : ensemble, placements, robots, cours ; et fonds-<ligne>, ajout-<ligne>, parts, vente, temoin, eleve (robot 3). */
@@ -234,7 +234,7 @@ function robotsHTML(){
   const hi = Math.max(0, ...L.map(x => x[1])), lo = Math.min(0, ...L.map(x => x[1])), et = hi - lo || 1, z = -lo / et * 100;
   const duel = Robots.duelHTML(), suite = duel.slice(duel.indexOf('</section>') + 10);
   return entete('Robots') + `<div class="wrap cols"><div>${alerteRobots()}<p class="tr-res">${mene()}. Chacun est parti avec ${n} €.</p>
-    ${Robots.cryptosHTML()}${R('Robot 1', Robots.usdc() ? 'Cassures sur 5 cryptos, en USDC' : 'Cassures sur 10 cryptos', v1, t1)}${R('Robot 2', 'Tendance lente du Bitcoin', v2, t2)}
+    ${Robots.cryptosHTML()}${Robots.mainHTML()}${R('Robot 1', Robots.usdc() ? 'Cassures sur 5 cryptos, en USDC' : 'Cassures sur 10 cryptos', v1, t1)}${R('Robot 2', 'Tendance lente du Bitcoin', v2, t2)}
     <p class="tq">${V < 30 ? `Trop tôt pour conclure : ${V} vente${V > 1 ? 's' : ''} de robot 1, il en faut au moins 30.` : `${V} ventes de robot 1 : on peut commencer à comparer.`}</p>
     ${L.length ? `<div class="card"><h2>Sur 30 jours, face au joueur parfait</h2>${L.map(([nom, v, txt, sous]) => `<div class="tr-d"><span>${nom}${sous ? `<small>${sous}</small>` : ''}</span><b class="${sens(v)}">${txt || Robots.se(v)}</b><span class="tr-z" style="--z:${z.toFixed(2)}%"><i class="${v >= 0 ? 'g' : 'p'}" style="left:${(v >= 0 ? z : z - Math.abs(v) / et * 100).toFixed(2)}%;width:${(Math.abs(v) / et * 100).toFixed(2)}%"></i></span></div>`).join('')}
       <p class="tq">${r3 ? 'Robots 1 et 2 : ce que leurs' : 'Ce que leurs'} règles auraient fait sur les 30 derniers jours. Le joueur parfait connaît l’avenir.${r3 ? ' Robot 3 : son vrai parcours, en argent virtuel.' : ''}</p><button class="lk" type="button" data-aller="temoin">Voir pourquoi</button>${r3 ? '<button class="lk" type="button" data-aller="eleve">Suivre robot 3 en direct</button>' : ''}</div>` : ''}${Robots.verifHTML()}${suite}</div>
