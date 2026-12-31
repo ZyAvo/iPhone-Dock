@@ -1,4 +1,4 @@
-// mon-ecran-version: c41f1f00
+// mon-ecran-version: 6220d6e9
 /* Page Trading (v223) : l'affichage. Placements (trading-placements.js) et robots, cours Bitvavo (trading-robots.js) y sont réunis ; maquette du 29/12/2026, version 2.
    Idée directrice : partout, un trait marque l'argent versé ; au-dessus tu gagnes, en dessous tu perds. L'argent ajouté ne compte jamais comme un gain.
    Vues (adresse « #… ») : ensemble, placements, robots, cours ; et fonds-<ligne>, ajout-<ligne>, parts, vente, temoin, eleve (robot 3). */
@@ -26,11 +26,13 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', couleurs);
 const verseAuj = l => cout(l) ?? valeur(l).v ?? 0;                                                       // prix d'achat inconnu : compté à sa valeur, donc sans gain
 const verseLe = (l, d) => Math.max(0, verseAuj(l) - opsDe(l).reduce((s, o) => s + (jourDe(o.d) > d ? (o.a && o.c != null ? o.c : o.m) : 0), 0));
 const jourN = j => { const d = Robots.jour(j); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY); };
-function robotsLe(){                                                                                       // les 2 robots : 50 € chacun, depuis le premier jour du duel
+/* le compte Bitvavo : versements réels (« cpt.f », v230 ; à défaut 110 € au premier jour du duel). Aujourd'hui, le solde ; les jours passés, valeur des robots en fin de journée + ce qu'ils n'utilisent pas */
+function robotsLe(){
   if (!Robots.relie) return null; const D = Robots.d, a = D.direct || {}, J = (D.jours || []).map(x => [jourN(x[0]), x[1], x[3]]), dep = Robots.depart(); if (!a.r1 && !a.r2 && !J.length) return null;
-  const d0 = dep ? jourN(dep) : TODAY, n = a.r2 || J.some(x => x[2] != null) ? 2 : 1, V = d => { let v1 = null, v2 = null; for (const x of J) if (x[0] <= d){ v1 = x[1] ?? v1; v2 = x[2] ?? v2; } return (v1 ?? Robots.DEPART) + (n > 1 ? v2 ?? Robots.DEPART : 0); };
+  const dd = dep ? jourN(dep) : TODAY, F = a.cpt && a.cpt.f && a.cpt.f.length ? a.cpt.f.map(x => ({d:jourN(x[0]), m:x[1]})) : [{d:dd, m:Robots.VERSE}], d0 = F[0].d, verse = d => F.reduce((s, x) => s + (x.d <= d ? x.m : 0), 0), n = a.r2 || J.some(x => x[2] != null) ? 2 : 1, V = d => { let v1 = null, v2 = null; for (const x of J) if (x[0] <= d){ v1 = x[1] ?? v1; v2 = x[2] ?? v2; } return (v1 ?? Robots.DEPART) + (n > 1 ? v2 ?? Robots.DEPART : 0); };
   const auj = Robots.val(1).v, auj2 = Robots.val(2).v, fin = auj == null && auj2 == null ? V(TODAY) : (auj ?? Robots.DEPART) + (n > 1 ? auj2 ?? Robots.DEPART : 0);
-  return {d0, n, mise:n * Robots.DEPART, v:fin, le:d => d < d0 ? 0 : V(d)};
+  const le = d => d < d0 ? 0 : d < dd ? verse(d) : V(d) + Math.max(0, verse(d) - n * Robots.DEPART), T = Robots.tenues();
+  return {d0, n, flux:F, verse, mise:verse(TODAY), v:T ? T.tout : fin + Math.max(0, verse(TODAY) - n * Robots.DEPART), le};
 }
 /* v224 : tout se rapporte à la période : p = valeur au départ + argent ajouté depuis (le trait), ve = argent ajouté depuis, g = gain depuis. « Tout » (jours = 0) : p = ve = argent versé en tout.
    → {pts:[{d, v:valeur, p, ve, g}], aj:argent ajouté sur la période, ga:gain de la période, pc:en % (Dietz)} ; null sans cours */
@@ -39,10 +41,10 @@ function historique(LIG, jours, rob){
   const man = LIG.filter(l => l.type === 'manuel' && num(l.valeur) != null), tenues = [...cotes.map(x => x.l), ...man]; if (!tenues.length && !rob) return null;
   const tout = !jours, seance = cotes.length ? Math.min(TODAY, Math.max(...cotes.map(x => x.j))) : TODAY; if (tout) jours = 366;
   const deb = Math.max(jours === 1 ? seance - 1 : TODAY - jours, ...cotes.map(x => x.s[0][0])), S = new Set([deb, TODAY]); cotes.forEach(x => x.s.forEach(([d]) => { if (d >= deb) S.add(d); })); tenues.forEach(l => opsDe(l).forEach(o => { const d = jourDe(o.d); if (d >= deb && d <= TODAY) S.add(d); }));
-  if (rob && rob.d0 >= deb) S.add(rob.d0); if (!cotes.length) for (let d = deb; d < TODAY; d += 7) S.add(d);
+  if (rob) rob.flux.forEach(x => { if (x.d >= deb && x.d <= TODAY) S.add(x.d); }); if (!cotes.length) for (let d = deb; d < TODAY; d += 7) S.add(d);
   const pts = [...S].sort((a, b) => a - b).map(d => { const f = d === TODAY;
-    return {d, v:man.reduce((s, l) => s + manuelLe(l, d), 0) + cotes.reduce((s, x) => s + (f ? valeur(x.l).v : partsLe(x.l, d) * (at(x.s, d) ?? 0) * (fxOf(x.cur, d) ?? 0)), 0) + (rob ? (f ? rob.v : rob.le(d)) : 0), p:tenues.reduce((s, l) => s + verseLe(l, d), 0) + (rob && d >= rob.d0 ? rob.mise : 0)}; });
-  if (pts.length < 2) return null; const A0 = pts[0], Z = pts[pts.length - 1], fl = [ ...fluxDe(tenues, A0.d), ...(rob && rob.d0 > A0.d ? [{d:rob.d0, m:rob.mise}] : [])], g = gainPeriode(A0.v, Z.v, fl, A0.d, Z.d);
+    return {d, v:man.reduce((s, l) => s + manuelLe(l, d), 0) + cotes.reduce((s, x) => s + (f ? valeur(x.l).v : partsLe(x.l, d) * (at(x.s, d) ?? 0) * (fxOf(x.cur, d) ?? 0)), 0) + (rob ? (f ? rob.v : rob.le(d)) : 0), p:tenues.reduce((s, l) => s + verseLe(l, d), 0) + (rob ? rob.verse(d) : 0)}; });
+  if (pts.length < 2) return null; const A0 = pts[0], Z = pts[pts.length - 1], fl = [ ...fluxDe(tenues, A0.d), ...(rob ? rob.flux.filter(x => x.d > A0.d) : [])], g = gainPeriode(A0.v, Z.v, fl, A0.d, Z.d);
   if (!tout) fl.sort((a, b) => a.d - b.d); pts.forEach(p => { if (!tout){ p.ve = fl.reduce((s, x) => s + (x.d <= p.d ? x.m : 0), 0); p.p = A0.v + p.ve; } else p.ve = p.p; p.g = p.v - p.p; });
   return {pts, tout, seance, aj:tout ? Z.p : g.f, ga:tout ? Z.g : g.e, pc:tout ? (Z.p > 1 ? Z.g / Z.p : null) : g.v, court:!tout && jours > 1 && deb > TODAY - jours + 12, date:LIG.some(l => opsDe(l).length)};
 }
@@ -105,8 +107,8 @@ function ensembleHTML(){
   const rob = robotsLe(), H = historique(LIGNES, PERV, rob), Lc = A.rows.filter(r => r.v != null), v = A.total, p = Lc.reduce((s, r) => s + verseAuj(r.l), 0);
   const tete = `<div class="tr-tete">${versKiosk}<h1 class="p">Trading</h1>${outils()}</div>`, pl = plans(), dem = pl.length ? Math.min(...pl.map(x => suivant(x.p) ?? 1e9)) : null, du = dem && dem < 1e9 ? pl.filter(x => suivant(x.p) === dem) : [];
   const av = A.rules.filter(r => r.lvl === 'warn' && !/ pèse /.test(r.court)).slice(0, 2), ag = [...AGENDA].filter(a => jourDe(a.d) >= TODAY && jourDe(a.d) < TODAY + 8)[0];
-  const HP = H && !H.tout ? historique(LIGNES, PERV, null) : null, r0 = rob && HP ? rob.d0 > HP.pts[0].d ? rob.mise : rob.le(HP.pts[0].d) : rob ? rob.mise : 0, gP = HP ? HP.ga : v - p, gR = rob ? rob.v - r0 : 0;   // v224 : gains de la période choisie
-  const pcP = HP ? HP.pc == null ? null : HP.pc * 100 : p > 0 ? (v / p - 1) * 100 : null, pcR = rob ? (rob.v / r0 - 1) * 100 : null, ech = echelle([pcP, pcR]);
+  const HP = H && !H.tout ? historique(LIGNES, PERV, null) : null, r0 = !rob ? 0 : HP ? rob.le(HP.pts[0].d) + rob.flux.reduce((s, x) => s + (x.d > HP.pts[0].d ? x.m : 0), 0) : rob.mise, gP = HP ? HP.ga : v - p, gR = rob ? rob.v - r0 : 0;   // v224 : gains de la période choisie
+  const pcP = HP ? HP.pc == null ? null : HP.pc * 100 : p > 0 ? (v / p - 1) * 100 : null, pcR = rob && r0 > 0 ? (rob.v / r0 - 1) * 100 : null, ech = echelle([pcP, pcR]);
   const te = rob && Robots.tenues(), cry = !te ? '' : te.L.length ? `Dont ${Robots.eur(te.total)} en crypto${te.vif ? ', en direct' : ''}` : 'Aucune crypto en ce moment, que des euros';   // v229
   return bandeau(H, tete, {v:v + (rob ? rob.v : 0), p:p + (rob ? rob.mise : 0)}) + `<div class="wrap">${alerteRobots()}
     ${LIGNES.length ? rang('data-aller="placements"', 'Placements', `${LIGNES.length} ligne${LIGNES.length > 1 ? 's' : ''}${pl.length ? `, ${eur(pl.reduce((s, x) => s + parMois(x.p), 0))} par mois` : ''}`, e2(v), es(gP), sens(gP), pcP, ech) : videPlacements()}
