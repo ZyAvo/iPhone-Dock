@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="mon-ecran-version" content="2046627b">
+<meta name="mon-ecran-version" content="3890c000">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pronos</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -18,7 +18,7 @@ img{max-width:100%}
 [hidden]{display:none!important}
 </style>
 <script src="config/config.js"></script>
-<script src="noyau.js?v=ebfe47e5"></script>
+<script src="noyau.js?v=a14fc96b"></script>
 <script src="themes.js?v=094a2533"></script>
 <script src="synchro.js?v=848eea30"></script>
 <script>/* page désactivée dans Réglages › Pages et widgets : on s'arrête là (aucun chargement) */Noyau.accueil.garde('pronos');</script>
@@ -342,6 +342,7 @@ html.desk .f-sheet{border-radius:26px}
 .p-chip.prov{border-style:dashed}
 .p-vs:has(.p-vrai){max-width:none}
 .p-vs .p-vrai{height:auto;font-size:1.25rem;white-space:nowrap;letter-spacing:0}
+.p-tel{color:var(--ink-soft);font-weight:600}
 .pop{display:inline-block;animation:pop .45s ease-out}
 @keyframes pop{0%{transform:scale(.5);opacity:0}60%{transform:scale(1.18);opacity:1}100%{transform:none}}
 .p-chips{grid-column:1 / -1;display:flex;flex-wrap:wrap;gap:6px}
@@ -947,6 +948,13 @@ const DISTANT = {
     LS.set('pronos:moi', {pseudo:vrai, pin, groupe, avatar:av}); synchroPlusTard(); return {ok:true}; },
   async parier(m, h, a){ const me = this.moi(); return this.appel('parier', {...me, match:m.id, ligue:m.league, h, a}); },
   async tout(matchs){ const me = this.moi(); return this.appel('etat', {...me}); },
+  /* v235 : pronos et paris en une seule demande ; serveur d'avant la v235 : deux demandes, comme avant */
+  async ouvrir(){ const me = this.moi(), r = await this.appel('tout', {...me});
+    if (r.err === 'action') return {etat:await this.appel('etat', {...me})};
+    return r.err ? {etat:r} : r; },
+  async parierLot(pronos, me){ const r = await this.appel('parierLot', {...me, pronos}); if (r.err !== 'action') return r;
+    const res = {}; for (const p of pronos){ const x = await this.appel('parier', {...me, ...p}); if (x.err === 'code') return x; res[p.match] = x.ok ? 'ok' : x.err; }
+    return {ok:true, res}; },
   async combiner(selections, mise, id, annuler){ const me = this.moi(); return this.appel('combiner', {...me, selections, mise, id, annuler}); },   // v77
   async paris(){ const me = this.moi(); return this.appel('paris', {...me}); },                                // v60
   async miser(match, choix, mise){ const me = this.moi(); return this.appel('miser', {...me, match, choix, mise}); },
@@ -967,13 +975,13 @@ let FICHIERS = null;
 const MOTS_VIDES = new Set(['stade', 'racing', 'olympique', 'olympic', 'club', 'union', 'sporting', 'athletic', 'football', 'rugby', 'saint', 'real', 'city', 'united', 'sport']);
 const mots = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !MOTS_VIDES.has(w));
 const slugL = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-async function chargerFichiers(){
-  if (FICHIERS) return;
-  try{ const j = await (await fetch('fichiers.json', {cache:'no-cache'})).json(), l = j.logos || [];
-    const base = f => f.split('/').pop().replace(/\.[a-z0-9]+$/i, '');
+function lireFichiers(j){ const l = j.logos || [], base = f => f.split('/').pop().replace(/\.[a-z0-9]+$/i, '');
     FICHIERS = {clubs:l.filter(f => f.startsWith('logos/clubs/')).map(f => ({pays:f.split('/')[2], k:mots(base(f).replace(/[-_]+/g, ' ')), u:encodeURI(f)})),
       comps:Object.fromEntries(l.filter(f => f.startsWith('logos/competitions/')).map(f => [base(f).toLowerCase(), encodeURI(f)]))};
-  }catch{ FICHIERS = {clubs:[], comps:{}}; }
+}
+async function chargerFichiers(){
+  if (FICHIERS) return;
+  try{ const j = await (await fetch('fichiers.json', {cache:'no-cache'})).json(); lireFichiers(j); garderD('fichiers.json', j); }catch{ FICHIERS = FICHIERS || {clubs:[], comps:{}}; }
 }
 const NATIONS = ['uefa.nations', '17567'];                       // v79 : équipes nationales : le drapeau d'ESPN est le bon logo, pas de logo de club
 const PAYS_L = {'eng.1':'angleterre', 'esp.1':'espagne', 'ita.1':'italie', 'ger.1':'allemagne', nba:'usa', nfl:'usa'};
@@ -992,16 +1000,27 @@ function avecJeu(j, f){ const v = JEU; JEU = j; try{ return f(); }finally{ JEU =
    une compétition absente (fichier pas encore produit, ou compétition ajoutée depuis) est lue comme avant dans son fichier de saison */
 let PRONOS_F = null;
 async function lirePronosF(){ try{ const r = await fetch('donnees/sport/pronos.json', {cache:'no-cache'}); if (!r.ok) return null; const j = await r.json(); return j && j.leagues ? j : null; }catch{ return null; } }
+/* v235 : à l'ouverture, les derniers matchs connus s'affichent tout de suite (copie gardée par sw.js, ou par la page dans l'appli iPhone, qui n'a pas de sw.js) */
+const MEM_D = 'donnees-v1', adrD = f => new URL(f, document.baseURI).href;
+async function memoireD(f){ try{ const r = await (await caches.open(MEM_D)).match(adrD(f)); return r ? await r.json() : null; }catch{ return null; } }
+async function garderD(f, j){ try{ if (!(navigator.serviceWorker && navigator.serviceWorker.controller)) await (await caches.open(MEM_D)).put(adrD(f), new Response(JSON.stringify(j), {headers:{'content-type':'application/json'}})); }catch{} }
+async function matchsConnus(){
+  const [j, f] = await Promise.all([memoireD('donnees/sport/pronos.json'), memoireD('fichiers.json')]); if (!j || !j.leagues || tous().length) return false;
+  if (f && !FICHIERS) lireFichiers(f);
+  PRONOS_F = j; const [a, b] = await Promise.all([chargerLigues(LIGUES, true), actifs().length ? chargerLigues(EXTRAS, true) : []]);
+  if (tous().length) return false;
+  MATCHS = a; PLUSM = b; finisLire(); finaliser(); return tous().length > 0;
+}
 async function chargerMatchs(){
-  await chargerFichiers();
-  PRONOS_F = await lirePronosF();
+  const [, j] = await Promise.all([chargerFichiers(), lirePronosF()]); PRONOS_F = j; if (j) garderD('donnees/sport/pronos.json', j);   // v235 : ensemble
   const [a, b] = await Promise.all([chargerLigues(LIGUES), actifs().length ? chargerLigues(EXTRAS) : []]);
-  MATCHS = a; PLUSM = b;
+  if (a.length || b.length || !tous().length){ MATCHS = a; PLUSM = b; }                // v235 : sans réseau, les matchs déjà affichés restent
   finisLire(); finaliser();                                                           // v180
 }
-async function chargerLigues(LS_){
+async function chargerLigues(LS_, memoire){
   const now = Date.now(), out = [];
   await Promise.all(LS_.map(async L => { try{
+    if (memoire && !PRONOS_F.leagues[L.id]) return;
     const j = (PRONOS_F && PRONOS_F.leagues[L.id]) || await (await fetch(`donnees/sport/${L.f}.json`, {cache:'no-cache'})).json();
     COMP[L.id] = {logo:j.logo || '', logoDark:j.logoDark || ''};
     TABLES[L.id] = tableDe(j, L.id);                                                   // v69
@@ -1299,12 +1318,12 @@ function ligneJouer(m, me){
   const ferme = Date.now() >= m.t, d = ferme ? vivant(m) : null, dir = d && d.state !== 'post', cls = `pl pl-j${dir ? ' direct' : ''}`, h = `<span class="pl-h">${ferme ? tempsCourt(m, d) : esc(hm(m.t))}</span>`;
   if (VAINQUEUR(m)){
     const pr = monProno(m, me), c = choixV(pr), eq = (k, t) => `<button type="button" class="pl-eb" data-vq="${k}" aria-pressed="${c === k}"${ferme ? ' disabled' : ''}>${logoEq(m, t)}<span>${esc(t.name)}</span></button>`;
-    return `<div class="${cls}" data-m="${esc(m.id)}">${h}${eq('h', m.home)}<span class="pl-sc">${d ? `<b class="pl-v">${d.h}–${d.a}</b>` : '<span class="pl-sep">–</span>'}</span>${eq('a', m.away)}${fleCh(d && c ? (d.state === 'post' ? ptCourt(points(pr, enDirect(m, d))) : (d.h > d.a ? 'h' : d.h < d.a ? 'a' : '') === c ? '🟢' : '🔴') : !ferme && c ? '<span class="ok">✓</span>' : '⌄')}</div>`;
+    return `<div class="${cls}" data-m="${esc(m.id)}">${h}${eq('h', m.home)}<span class="pl-sc">${d ? `<b class="pl-v">${d.h}–${d.a}</b>` : '<span class="pl-sep">–</span>'}</span>${eq('a', m.away)}${fleCh(d && c ? (d.state === 'post' ? ptCourt(points(pr, enDirect(m, d))) : (d.h > d.a ? 'h' : d.h < d.a ? 'a' : '') === c ? '🟢' : '🔴') : !ferme && c ? okHTML(m.id, true) : '⌄')}</div>`;
   }
   const p = monProno(m, me) || ['', ''], saisi = p[0] !== '';
   const champ = (i, t) => `<div class="p-st"><input inputmode="numeric" maxlength="3" placeholder="?" aria-label="Score ${esc(t.name)}" value="${esc(p[i])}"></div>`;
   const centre = d ? `<b class="pl-v">${d.h}–${d.a}</b>` : ferme ? `<b class="pl-v pl-pr">${saisi ? `${esc(p[0])}–${esc(p[1])}` : '–'}</b>` : `${champ(0, m.home)}<span class="pl-sep">:</span>${champ(1, m.away)}`;
-  return `<div class="${cls}" data-m="${esc(m.id)}">${h}${eqCourt(m, m.home)}<span class="pl-sc">${centre}</span>${eqCourt(m, m.away, true)}${fleCh(d && saisi ? ptCourt(points(p, enDirect(m, d))) : !ferme && saisi ? '<span class="ok">✓</span>' : '⌄')}</div>`;
+  return `<div class="${cls}" data-m="${esc(m.id)}">${h}${eqCourt(m, m.home)}<span class="pl-sc">${centre}</span>${eqCourt(m, m.away, true)}${fleCh(d && saisi ? ptCourt(points(p, enDirect(m, d))) : !ferme && saisi ? okHTML(m.id, true) : '⌄')}</div>`;
 }
 function ligneRes(m, me){
   const p = monProno(m, me), pr = !p ? '–' : VAINQUEUR(m) ? esc((p[0] > p[1] ? m.home : m.away).abbr || '🏆') : `${esc(p[0])}–${esc(p[1])}`;
@@ -1324,7 +1343,7 @@ function matchVainqueur(m, me){                 // v68 : NBA, NFL : deux boutons
   const moi = d ? `<span class="p-moi-pr">${c ? `🏆 <b>${esc(nomV(m, monProno(m, me)))}</b> ${d.state === 'post' ? provBadge(points(monProno(m, me), enDirect(m, d)), true)
     : mene === c ? '<span class="p-bd p3">mène</span>' : mene ? '<span class="p-bd p0">est mené</span>' : '<span class="p-bd p0">égalité</span>'}` : 'Pas de prono'}</span>` : '';
   return `<div class="p-m p-mv${d && d.state !== 'post' ? ' direct' : ''}" data-m="${esc(m.id)}">${eq('h', m.home)}<span class="p-vs">${d ? `<b class="p-vrai">${d.h} – ${d.a}</b>` : ferme || c ? '' : 'Qui gagne ?'}</span>${eq('a', m.away)}
-    <div class="p-pied">${gauche}<span data-etat>${!ferme && c ? '<span class="ok">✓ enregistré</span>' : moi}</span>${ferme ? '' : quiHTML(m, me)}</div>
+    <div class="p-pied">${gauche}<span data-etat>${!ferme && c ? okHTML(m.id) : moi}</span>${ferme ? '' : quiHTML(m, me)}</div>
     ${ferme ? `<div class="p-chips">${autresHTML(m, me) || '<span class="note">Aucun prono</span>'}</div>` : ''}</div>`;
 }
 function matchJouer(m, me){
@@ -1339,7 +1358,7 @@ function matchJouer(m, me){
     <div class="p-eq">${logoEq(m, m.home)}<span>${esc(m.home.name)}</span>${infoEq(m, m.home)}</div>
     ${centre}
     <div class="p-eq">${logoEq(m, m.away)}<span>${esc(m.away.name)}</span>${infoEq(m, m.away)}</div>
-    <div class="p-pied">${gauche}<span data-etat>${!ferme && p[0] !== '' ? '<span class="ok">✓ enregistré</span>' : moi}</span>${ferme ? '' : quiHTML(m, me)}</div>
+    <div class="p-pied">${gauche}<span data-etat>${!ferme && p[0] !== '' ? okHTML(m.id) : moi}</span>${ferme ? '' : quiHTML(m, me)}</div>
     ${ferme ? `<div class="p-chips">${autresHTML(m, me) || '<span class="note">Aucun prono</span>'}</div>` : ''}</div>`;
 }
 function jouerHTML(me){
@@ -1443,14 +1462,14 @@ let PARIS = null, PVUE = LS.get('pronos:pvue', 'jour'), PCL = 'mois', PCHOIX = {
 const cote = c => Number(c).toFixed(2).replace('.', ',');
 const nomMois = M => { const [a, m] = M.split('-').map(Number); return new Date(a, m - 1, 1).toLocaleDateString('fr-FR', {month:'long', year:'numeric'}); };
 const moisSuivant = M => { const [a, m] = M.split('-').map(Number); return new Date(a, m, 1).toLocaleDateString('fr-FR', {day:'numeric', month:'long'}).replace(/^1 /, '1ᵉʳ '); };
-async function chargerParis(){
+async function chargerParis(donnees){                                  // v235 : donnees = paris reçus avec l'ouverture
   const jours = async () => { try{ const j = await (await fetch('donnees/sport/jours.json', {cache:'no-cache'})).json();          // équipes (logos) et logos des compétitions
     (j.events || []).forEach(e => { if (!JOURS[e.id]) JOURS[e.id] = e; });
     Object.entries(j.leagues || {}).forEach(([id, v]) => { if (!COMP[id] && v) COMP[id] = {logo:v.logo || '', logoDark:v.logoDark || ''}; }); }catch{} };
   JOURS = {};
   if (PRONOS_F) Object.entries(PRONOS_F.leagues).forEach(([id, l]) => { (l.events || []).forEach(e => { JOURS[e.id] = e; }); if (!COMP[id]) COMP[id] = {logo:l.logo || '', logoDark:l.logoDark || ''}; });   // v70
   else await jours();
-  try{ PARIS = await BASE.paris(); }catch{ PARIS = {err:'reseau'}; }
+  try{ PARIS = donnees || await BASE.paris(); }catch{ PARIS = {err:'reseau'}; }
   if (PRONOS_F && PARIS && PARIS.cotes && Object.keys(PARIS.cotes).some(id => !JOURS[id])) await jours();       // match d'une compétition hors Pronos : le fichier des jours en plus
 }
 function matchParis(id, c){
@@ -1528,13 +1547,13 @@ async function validerCombi(){
   msg('Enregistrement…');
   try{ const r = await BASE.combiner(ids.map(id => ({match:id, choix:COMBI.sel[id]})), mise, COMBI.edit || '', false);
     if (!r.ok) return msg(ERR_COMBI(r));
-    COMBI = {on:false, sel:{}, mise:10, edit:null}; PARIS = await BASE.paris(); rendre(); window.scrollTo(0, 0); if (navigator.vibrate) navigator.vibrate(12); toast('🧩 Combiné enregistré'); }
+    COMBI = {on:false, sel:{}, mise:10, edit:null}; PARIS = r.paris || await BASE.paris(); rendre(); window.scrollTo(0, 0); if (navigator.vibrate) navigator.vibrate(12); toast('🧩 Combiné enregistré'); }
   catch{ msg('Pas enregistré (réseau) : réessaie.'); }
 }
 async function annulerCombi(id, b){
   const msg = t => { const m = b.closest('.pa-cb').querySelector('[data-cmsg2]'); if (m) m.textContent = t; };
   msg('Annulation…');
-  try{ const r = await BASE.combiner([], 0, id, true); if (!r.ok) return msg(ERR_COMBI(r)); PARIS = await BASE.paris(); rendre(); }
+  try{ const r = await BASE.combiner([], 0, id, true); if (!r.ok) return msg(ERR_COMBI(r)); PARIS = r.paris || await BASE.paris(); rendre(); }
   catch{ msg('Pas annulé (réseau) : réessaie.'); }
 }
 /* v77 : clavier ouvert (iPhone) : le ticket remonte au-dessus */
@@ -1619,7 +1638,7 @@ async function validerPari(box, annuler){
   msg('Enregistrement…');
   try{ const r = await BASE.miser(id, annuler ? '' : ch.choix, mise);
     if (!r.ok) return msg({solde:`Pas assez de crédits (disponible : ${r.dispo}).`, ferme:'Trop tard : le match a commencé.', cote:'Pas de cote du matin pour ce match.', mise:'Mise : 1 crédit au moins.', code:'Pseudo ou code non reconnu : actualise la page.'}[r.err] || 'Refusé par le serveur.');
-    delete PCHOIX[id]; PARIS = await BASE.paris(); rendre();
+    delete PCHOIX[id]; PARIS = r.paris || await BASE.paris(); rendre();
     if (!annuler){ const b = document.querySelector(`[data-pm="${CSS.escape(id)}"] .pa-moi`); if (b) b.classList.add('pop'); if (navigator.vibrate) navigator.vibrate(12); } }
   catch{ msg('Pas enregistré (réseau) : réessaie.'); }
 }
@@ -1647,6 +1666,92 @@ function feterExacts(){
   LS.set('pronos:fete', [...new Set([...(vus || []), ...exacts.map(m => m.id)])].slice(-300));   // première visite : on retient sans fêter
 }
 
+/* ---------- v235 : pronos gardés sur le téléphone, puis envoyés ensemble ----------
+   Un prono saisi est gardé tout de suite (pronos:envois, par groupe et pseudo) et affiché ; la file part 1,2 s après la dernière saisie, en une seule demande.
+   Il ne quitte la file que lorsque le serveur a répondu « ok » (ou refusé). Pas de réseau : nouvel essai tout seul (4 s à 1 min, au retour du réseau, au retour
+   dans la page, à l'ouverture suivante) ; en quittant la page, la file est envoyée une dernière fois. L'heure limite reste celle du serveur :
+   un prono resté sur le téléphone jusqu'au coup d'envoi n'est pas compté (le joueur en est prévenu). */
+const FILE_K = 'pronos:envois', CONFIRMES = {};
+let FILE_M = null;                                                       // mémoire du téléphone pleine ou interdite : file gardée dans la page seulement
+const fileDe = me => { const f = FILE_M || LS.get(FILE_K, null); return f && me && f.g === me.groupe && f.p === me.pseudo ? f.l || {} : {}; };
+function fileGarder(me, l){
+  const f = {g:me.groupe, p:me.pseudo, l}, t = JSON.stringify(f); FILE_M = null;
+  try{ if (!Object.keys(l).length) localStorage.removeItem(FILE_K); else { localStorage.setItem(FILE_K, t); if (localStorage.getItem(FILE_K) !== t) FILE_M = f; } }catch{ FILE_M = f; }
+}
+let ENVOI = null, T_ENVOI = null, ECHECS = 0;
+function okHTML(id, court){
+  const x = !SIM && fileDe(BASE.moi())[id];
+  if (!x) return court ? '<span class="ok">✓</span>' : '<span class="ok">✓ enregistré</span>';
+  return court ? `<span class="p-tel" title="Gardé sur ton téléphone">${ECHECS ? '📱' : '✓'}</span>` : `<span class="p-tel">${ECHECS ? '📱 gardé, pas encore envoyé' : '✓ gardé, envoi…'}</span>`;
+}
+function majOk(id, pop){
+  const b = document.querySelector(`[data-m="${CSS.escape(id)}"]`), e = b && b.querySelector('[data-etat]'); if (!e) return;
+  e.innerHTML = okHTML(id, b.classList.contains('pl')); if (pop && e.firstChild) e.firstChild.classList.add('pop');
+}
+function refaireCase(me, id){ const b = document.querySelector(`[data-m="${CSS.escape(id)}"]`), m = tous().find(x => String(x.id) === id); if (b && m) b.outerHTML = b.classList.contains('pl') ? ligneJouer(m, me) : matchJouer(m, me); }   // prono refusé : la case reprend sa valeur d'avant
+const majHero = me => { const h = $('#hero'); if (h) h.outerHTML = heroHTML(me); };
+function poserProno(me, id, v){                                        // v : [dom, ext], ou null pour retirer
+  const P = ETAT.pronos[id] || (ETAT.pronos[id] = {}), Q = ETAT.qui && (ETAT.qui[id] || (ETAT.qui[id] = []));
+  if (v){ P[me.pseudo] = v; if (Q && !Q.includes(me.pseudo)) Q.push(me.pseudo); }
+  else { delete P[me.pseudo]; if (Q && Q.includes(me.pseudo)) Q.splice(Q.indexOf(me.pseudo), 1); }
+}
+/* l'état du serveur ne remplace pas un prono encore dans la file, ni un prono confirmé après sa demande */
+function poserFile(depuis = Infinity){
+  const me = BASE.moi(); if (SIM || !me) return;
+  Object.entries(CONFIRMES).forEach(([id, x]) => { if (x.at > depuis && x.qui === me.pseudo) poserProno(me, id, x.v); });
+  Object.entries(fileDe(me)).forEach(([id, x]) => poserProno(me, id, [x.h, x.a]));
+}
+function etatGarder(at){ const me = BASE.moi(); if (!SIM && me) LS.set('pronos:etat', {g:me.groupe, p:me.pseudo, at, e:ETAT}); }
+function noterProno(m, h, a){
+  const me = BASE.moi(), id = String(m.id); if (!me) return;
+  if (SIM){ poserProno(me, id, [h, a]); BASE.parier(m, h, a).then(() => { majOk(id, true); majHero(me); }); return; }
+  const l = fileDe(me), avant = l[id] ? l[id].avant : (ETAT.pronos[id] || {})[me.pseudo] || null;
+  l[id] = {h, a, lg:m.league, t:m.t, le:Date.now(), avant, nom:`${m.home.name} – ${m.away.name}`}; fileGarder(me, l);
+  poserProno(me, id, [h, a]); majOk(id, false); majHero(me);
+  if (FILE_M) toast('Mémoire du téléphone pleine : garde la page ouverte jusqu\'à « enregistré ».');
+  try{ sessionStorage.removeItem('pronos:pastille'); }catch{}         // v66 : pastille de l'accueil à recompter
+  planifierEnvoi(1200);
+}
+function planifierEnvoi(ms){ clearTimeout(T_ENVOI); T_ENVOI = setTimeout(envoyerFile, ms); }
+const colis = l => Object.entries(l).slice(0, 80).map(([id, x]) => ({match:id, ligue:x.lg, h:x.h, a:x.a, le:x.le}));
+function envoyerFile(){
+  const me = BASE.moi(), l = fileDe(me); clearTimeout(T_ENVOI);
+  if (SIM || ENVOI || !Object.keys(l).length) return ENVOI || Promise.resolve();
+  ENVOI = (async () => {
+    let delai = 0, touches = Object.keys(l);
+    try{
+      const r = await BASE.parierLot(colis(l), me);
+      if (r.err === 'code'){ ECHECS = Math.max(ECHECS, 1); toast('Pseudo ou code non reconnu : reconnecte-toi, tes pronos restent sur ce téléphone.'); return; }
+      if (!r.ok || !r.res) throw new Error(r.err || 'serveur');
+      ECHECS = 0;
+      const f = fileDe(me), refus = [];
+      for (const [id, x] of Object.entries(l)){
+        const etat = r.res[id], y = f[id], meme = y && y.le === x.le; if (!etat) continue;
+        if (etat === 'ok'){ CONFIRMES[id] = {v:[x.h, x.a], at:Date.now(), qui:me.pseudo}; if (meme) delete f[id]; else if (y) y.avant = [x.h, x.a]; }
+        else if (etat === 'match'){ delai = 3e5; }                     // pas encore dans les fichiers du serveur : nouvel essai dans 5 min
+        else if (y){ delete f[id]; refus.push(x); if (memeJoueur(me)){ poserProno(me, id, x.avant); refaireCase(me, id); } }
+      }
+      fileGarder(me, f);
+      if (memeJoueur(me)) etatGarder(Date.now());
+      if (refus.length) toast(refus.length === 1 ? `Trop tard pour ${refus[0].nom} : prono non compté.` : `${refus.length} pronos arrivés trop tard : non comptés.`);
+      if (Object.keys(f).length && !delai) delai = 600;
+    }catch{ ECHECS++; delai = Math.min(6e4, 2000 * 2 ** ECHECS); }
+    finally{ ENVOI = null; if (memeJoueur(me)){ touches.forEach(id => majOk(id, !fileDe(me)[id])); majHero(me); if (delai) planifierEnvoi(delai); } }
+  })();
+  return ENVOI;
+}
+/* affiche, sauf pendant la saisie d'un score ou d'une mise (fait dès qu'on quitte la case) */
+function vue(){ const a = document.activeElement; if (a && a.closest && a.closest('.p-st,.pa-mise,.pa-slip') && a.tagName === 'INPUT') MAJ_ATTENTE = true; else { MAJ_ATTENTE = false; rendre(); } }
+const memeJoueur = me => { const x = BASE.moi(); return !!x && x.groupe === me.groupe && x.pseudo === me.pseudo; };
+/* en quittant : dernier envoi sans attendre la réponse ; la file reste gardée et sera reconfirmée à l'ouverture suivante */
+let PARTI = 0;
+function envoyerEnPartant(){ const me = BASE.moi(), l = fileDe(me); if (SIM || !Object.keys(l).length || Date.now() - PARTI < 1500) return; PARTI = Date.now();
+  try{ fetch(API, {method:'POST', keepalive:true, body:JSON.stringify({action:'parierLot', ...me, pronos:colis(l)})}).catch(() => {}); }catch{} }
+document.addEventListener('visibilitychange', () => { if (document.hidden) envoyerEnPartant(); else if (!SIM) planifierEnvoi(300); });
+window.addEventListener('pagehide', envoyerEnPartant);
+window.addEventListener('online', () => { ECHECS = 0; if (!SIM) planifierEnvoi(300); });
+document.addEventListener('focusout', () => setTimeout(() => { if (MAJ_ATTENTE && !(document.activeElement && document.activeElement.closest('.p-st,.pa-mise,.pa-slip'))) majVue(); }, 400));
+
 /* ---------- actions ---------- */
 /* v144 : les matchs s'affichent dès que le fichier est chargé (avec le dernier état connu du groupe), sans attendre le serveur
    des pronos (Apps Script, parfois 10 à 20 s au réveil) ; au-delà de 8 s, bandeau « le serveur tarde », et la page se complète
@@ -1654,43 +1759,47 @@ function feterExacts(){
 const DELAI_SERVEUR = 8000;
 let TOUR = 0;
 function etatConnu(){ const c = !SIM && LS.get('pronos:etat', null), me = BASE.moi(); return c && c.e && me && c.g === me.groupe && c.p === me.pseudo ? c : null; }
-function appliquerEtat(e){
+function appliquerEtat(e, depuis){
   const me = BASE.moi(), vrai = !SIM && !e.joueurs.includes(me.pseudo) && e.joueurs.find(n => n.toLowerCase() === me.pseudo.toLowerCase());
   if (vrai) LS.set('pronos:moi', {...me, pseudo:vrai});                           // v63 : « marc » tapé, « Marc » sur le serveur
-  ETAT = e; finaliser(); photosAJour().then(c => { if (c) rendre(); });            // v180 : finaliser = scores réglés par le serveur
+  ETAT = e; poserFile(depuis); finaliser(); photosAJour().then(c => { if (c) vue(); });            // v180 : finaliser = scores réglés par le serveur
   if (!SIM) LS.set('pronos:etat', {g:BASE.moi().groupe, p:BASE.moi().pseudo, at:Date.now(), e});   // v70 : dernier état gardé (serveur injoignable)
 }
 function etatEchec(e){
   if (e.message === 'code'){ ETAT = {joueurs:[], pronos:{}}; BASE.effacer(); localStorage.removeItem('pronos:etat'); PANNE = 'Pseudo ou code non reconnu par le serveur : reconnecte-toi.'; return; }   // v55
   const c = etatConnu();
-  if (c){ ETAT = c.e; PANNE = `Serveur des pronos injoignable : dernier état connu du groupe (${new Date(c.at).toLocaleString('fr-FR', {weekday:'long', hour:'2-digit', minute:'2-digit'})}). Réessaie avec ↻.`; }
+  if (c){ ETAT = c.e; poserFile(); finaliser(); PANNE = `Serveur des pronos injoignable : dernier état connu du groupe (${new Date(c.at).toLocaleString('fr-FR', {weekday:'long', hour:'2-digit', minute:'2-digit'})}). Réessaie avec ↻.`; }
   else { ETAT = {joueurs:[], pronos:{}}; PANNE = 'Serveur des pronos injoignable : les pronos affichés peuvent être incomplets. Réessaie avec ↻.'; }
 }
 async function actualiser(){
-  const tour = ++TOUR;
+  const tour = ++TOUR, moi = BASE.moi(), debut = Date.now();
   $('#refreshBtn').classList.add('spin');
   PANNE = '';
+  /* v235 : le serveur est interrogé tout de suite, pendant que les matchs se chargent (avant : l'un après l'autre) */
+  const req = moi && !SIM ? BASE.ouvrir().then(r => { if (!r.etat || r.etat.err) throw new Error((r.etat && r.etat.err) || 'serveur'); return r; }) : null;
+  if (req) req.catch(() => {});
+  const connu = () => { const c = etatConnu(); if (c && !(ETAT.joueurs || []).length){ ETAT = c.e; poserFile(); finaliser(); } };   // v144 : dernier état connu
+  const recu = r => { appliquerEtat(r.etat, debut); return chargerParis(r.paris).then(() => { if (tour === TOUR) vue(); }); };
   try{
-    await chargerMatchs();
-    if (BASE.moi()){
-      const c = etatConnu(); if (c && !(ETAT.joueurs || []).length) ETAT = c.e;      // v144 : on montre tout de suite les matchs et le dernier état connu
-      rendre();
-      const req = BASE.tout(tous()).then(e => { if (e.err) throw new Error(e.err); return e; });
-      const r = await Promise.race([req.then(e => ({e}), x => ({x})), new Promise(res => setTimeout(() => res({lent:true}), DELAI_SERVEUR))]);
+    if (!tous().length && await matchsConnus() && tour === TOUR){ connu(); rendre(); }
+    await chargerMatchs(); if (tour !== TOUR) return;
+    if (moi && SIM){ ETAT = await BASE.tout(tous()); finaliser(); }
+    else if (moi){
+      connu(); poserFile(); vue();
+      const r = await Promise.race([req.then(e => ({e}), x => ({x})), new Promise(res => setTimeout(() => res({lent:true}), Math.max(0, debut + DELAI_SERVEUR - Date.now())))]);
       if (tour !== TOUR) return;
-      if (r.e) appliquerEtat(r.e);
+      if (r.e){ const p = recu(r.e); if (SECTION === 'paris') await p; }                  // v60, v62 : paris (page Paris et résumé de l'accueil)
       else if (r.x) etatEchec(r.x);
       else {                                                                          // le serveur tarde : on garde ce qu'on a, on se complète plus tard
         const c2 = etatConnu();
         PANNE = `Le serveur des pronos tarde à répondre${c2 ? ` : dernier état connu du groupe (${new Date(c2.at).toLocaleString('fr-FR', {weekday:'long', hour:'2-digit', minute:'2-digit'})})` : ''}. La page se complétera dès qu'il répond.`;
-        req.then(e => { if (tour !== TOUR) return; appliquerEtat(e); PANNE = ''; rendre(); feterExacts(); }, x => { if (tour !== TOUR) return; etatEchec(x); rendre(); });
+        req.then(e => { if (tour !== TOUR) return; PANNE = ''; recu(e); vue(); feterExacts(); }, x => { if (tour !== TOUR) return; etatEchec(x); vue(); });
       }
+      if (Object.keys(fileDe(moi)).length) planifierEnvoi(200);                         // v235 : pronos restés sur le téléphone
     }
-    if (SECTION === 'paris' && BASE.moi() && !SIM) await chargerParis();                 // v60
-    else if (BASE.moi() && !SIM) chargerParis().then(() => { if (SECTION === 'accueil' || SECTION === 'paris') rendre(); });   // v62 : résumé de l'accueil
-    rendre(); feterExacts();
-    if (!SIM) lireDirects().then(c => { if (c) majVue(); }); }                     // v73 : scores en direct
-  finally{ $('#refreshBtn').classList.remove('spin'); }
+    vue(); feterExacts();
+    if (!SIM) lireDirects().then(c => { if (c) vue(); }); }                     // v73 : scores en direct
+  finally{ if (tour === TOUR) $('#refreshBtn').classList.remove('spin'); }
 }
 document.addEventListener('submit', async e => {
   if (e.target.id !== 'inscr') return; e.preventDefault();
@@ -1734,38 +1843,18 @@ document.addEventListener('submit', async e => {                          // v63
 /* v77 : en mode compact, un message long ne tient pas dans la ligne : signe ⚠ et message en bandeau */
 function toast(texte){ const t = document.createElement('div'); t.className = 'p-toast'; t.setAttribute('role', 'status'); t.textContent = texte; document.body.appendChild(t); setTimeout(() => t.remove(), 4000); }
 function dire(el, texte){ if (el.closest('.pl')){ el.textContent = '⚠'; toast(texte); } else el.textContent = texte; }
-async function choisirVainqueur(box, k){        // v68 : NBA, NFL
-  const id = box.dataset.m, m = tous().find(x => x.id === id), me = BASE.moi(), court = box.classList.contains('pl'), vue = () => court ? ligneJouer(m, me) : matchVainqueur(m, me);
-  if (!m || Date.now() >= m.t) return;
-  const avant = (ETAT.pronos[id] || {})[me.pseudo], h = k === 'h' ? 1 : 0, a = k === 'a' ? 1 : 0;
-  (ETAT.pronos[id] || (ETAT.pronos[id] = {}))[me.pseudo] = [h, a];
-  box.outerHTML = vue(); const b2 = document.querySelector(`[data-m="${CSS.escape(id)}"]`), e2 = b2 && b2.querySelector('[data-etat]');
-  if (e2) e2.textContent = court ? '…' : 'Enregistrement…';
-  try{ const r = await BASE.parier(m, h, a);
-    if (r.ok){ try{ sessionStorage.removeItem('pronos:pastille'); }catch{}
-      if (ETAT.qui){ const l = ETAT.qui[id] || (ETAT.qui[id] = []); if (!l.includes(me.pseudo)) l.push(me.pseudo); }
-      if (e2) e2.innerHTML = court ? '<span class="ok pop">✓</span>' : '<span class="ok pop">✓ enregistré</span>'; const hero = $('#hero'); if (hero) hero.outerHTML = heroHTML(me); return; }
-    if (avant) ETAT.pronos[id][me.pseudo] = avant; else delete ETAT.pronos[id][me.pseudo];
-    const b3 = document.querySelector(`[data-m="${CSS.escape(id)}"]`); if (b3){ b3.outerHTML = vue(); const e3 = document.querySelector(`[data-m="${CSS.escape(id)}"] [data-etat]`);
-      if (e3) dire(e3, {ferme:'Trop tard : le match a commencé.', code:'Pseudo ou code non reconnu : actualise la page.', match:'Match pas encore connu du serveur : réessaie dans 10 min.'}[r.err] || 'Refusé par le serveur.'); } }
-  catch{ if (e2) dire(e2, 'Pas enregistré (réseau) : réessaie.'); }
+function choisirVainqueur(box, k){        // v68 : NBA, NFL ; v235 : gardé tout de suite, envoyé avec les autres
+  const id = box.dataset.m, m = tous().find(x => x.id === id), me = BASE.moi(); if (!m || Date.now() >= m.t) return;
+  noterProno(m, k === 'h' ? 1 : 0, k === 'a' ? 1 : 0);
+  box.outerHTML = box.classList.contains('pl') ? ligneJouer(m, me) : matchVainqueur(m, me);
+  if (navigator.vibrate) navigator.vibrate(8);
 }
-const enAttente = {};
 function programmer(box){
-  const id = box.dataset.m, m = tous().find(x => x.id === id), [a, b] = box.querySelectorAll('.p-st input'), et = box.querySelector('[data-etat]'), court = box.classList.contains('pl');
-  clearTimeout(enAttente[id]);
-  if (a.value === '' || b.value === ''){ et.textContent = court ? '…' : 'Complète les deux scores'; return; }
-  et.textContent = court ? '…' : 'Enregistrement…';
-  enAttente[id] = setTimeout(async () => {
-    try{ const h = +a.value, v = +b.value, r = await BASE.parier(m, h, v);
-      if (r.ok){ const me = BASE.moi(); (ETAT.pronos[id] || (ETAT.pronos[id] = {}))[me.pseudo] = [h, v]; try{ sessionStorage.removeItem('pronos:pastille'); }catch{}   // v66 : pastille de l'accueil à recompter
-        if (ETAT.qui){ const l = ETAT.qui[id] || (ETAT.qui[id] = []); if (!l.includes(me.pseudo)) l.push(me.pseudo); }
-        et.innerHTML = court ? '<span class="ok pop">✓</span>' : '<span class="ok pop">✓ enregistré</span>';
-        const hero = $('#hero'); if (hero) hero.outerHTML = heroHTML(me); }
-      else dire(et, {ferme:'Trop tard : le match a commencé.', code:'Pseudo ou code non reconnu : actualise la page.', match:'Match pas encore connu du serveur : réessaie dans 10 min.'}[r.err] || 'Refusé par le serveur.'); }
-    catch{ dire(et, 'Pas enregistré (réseau) : réessaie.'); }
-    finally{ delete enAttente[id]; }
-  }, 600);
+  const id = box.dataset.m, m = tous().find(x => x.id === id), [a, b] = box.querySelectorAll('.p-st input'), et = box.querySelector('[data-etat]');
+  if (!m) return;
+  if (a.value === '' || b.value === ''){ et.textContent = box.classList.contains('pl') ? '…' : 'Complète les deux scores'; clearTimeout(T_ENVOI); if (Object.keys(fileDe(BASE.moi())).length) planifierEnvoi(4000); return; }
+  if (Date.now() >= m.t){ dire(et, 'Trop tard : le match a commencé.'); return; }
+  noterProno(m, +a.value, +b.value);
 }
 document.addEventListener('input', e => {
   const si = e.target.closest('.pa-slip input');                                   // v77
@@ -1798,7 +1887,7 @@ document.addEventListener('click', async e => {
   if (rc){ const f = $('#inscr') || $('#reco');                                   // v63 : garder ce qui est déjà tapé
     if (f && !rc.closest('.msg')){ PRE.g = String(f.elements.groupe.value || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8); PRE.p = String(f.elements.pseudo.value || '').trim(); }
     RECO = rc.dataset.reco === '1'; rendre(); return; }
-  if (e.target.closest('[data-autre]')){ BASE.effacer(); ETAT = {joueurs:[], pronos:{}}; PARIS = null; CHOIX = null; RECO = true; PRE.g = LIEN.g; PRE.p = LIEN.p; rendre(); return; }
+  if (e.target.closest('[data-autre]')){ envoyerEnPartant(); BASE.effacer(); ETAT = {joueurs:[], pronos:{}}; PARIS = null; CHOIX = null; RECO = true; PRE.g = LIEN.g; PRE.p = LIEN.p; rendre(); return; }
   if (e.target.closest('[data-garder]')){ oublierLien(); rendre(); return; }
   if (e.target.closest('[data-lienreco]')){ const me = BASE.moi(), n = ($('#recoQui') || {}).value || me.pseudo;
     partager(n === me.pseudo ? `🔗 Mon lien pour revenir dans les pronos du groupe ${me.groupe} (le code à 4 chiffres reste secret) :` : `🔗 ${n}, ton lien pour revenir dans les pronos du groupe ${me.groupe} : il te reste à taper ton code à 4 chiffres.`, lienReco(me.groupe, n));
@@ -1870,7 +1959,7 @@ document.addEventListener('click', async e => {
     const a = $('#appareil'); if (a) a.scrollIntoView({block:'start', behavior:'smooth'}); return; }
   if (e.target.closest('[data-installer]') && INSTALLER){ const ev = INSTALLER; INSTALLER = null; ev.prompt(); ev.userChoice.finally(() => rendre()); return; }   // v72
   if (e.target.closest('[data-installer-vu]')){ LS.set('pronos:installer-vu', true); rendre(); return; }
-  if (e.target.closest('[data-quitter]')){ if (LS.get('pronos:notif', null)) notifCouper(); BASE.effacer(); ETAT = {joueurs:[], pronos:{}}; CHOIX = null; rendre(); return; }
+  if (e.target.closest('[data-quitter]')){ if (LS.get('pronos:notif', null)) notifCouper(); envoyerEnPartant(); BASE.effacer(); ETAT = {joueurs:[], pronos:{}}; CHOIX = null; rendre(); return; }
   const s = e.target.closest('[data-sim]');
   if (s && SIM){ if (s.dataset.sim === 'remplir'){ SIMU.remplirPasses(liste()); } else if (confirm('Effacer la simulation (pseudo et pronos) ?')) SIMU.effacer(); else return; actualiser(); return; }
 });
@@ -1889,7 +1978,7 @@ setInterval(() => {                         // comptes à rebours ; fermeture au
   if (document.hidden || !BASE.moi()) return;
   const now = Date.now(); let passe = false;
   document.querySelectorAll('[data-cd]').forEach(x => { const t = +x.dataset.cd; if (t <= now) passe = true; x.textContent = (x.dataset.pre || '') + compte(t); x.classList.toggle('urgent', x.classList.contains('p-cd') && t - now < 3600e3); });
-  if (passe && SECTION === 'pronos' && VUE === 'jouer' && !(document.activeElement && document.activeElement.closest('.p-st')) && !Object.keys(enAttente).length) rendre();
+  if (passe && SECTION === 'pronos' && VUE === 'jouer' && !(document.activeElement && document.activeElement.closest('.p-st'))) rendre();
   if (passe && SECTION === 'paris' && !Object.keys(PCHOIX).length && !(document.activeElement && document.activeElement.closest('.pa-slip'))) rendre();
   if (passe && SECTION === 'accueil') rendre();               // v60 : paris fermés au coup d'envoi
 }, 30e3);

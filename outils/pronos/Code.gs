@@ -1,4 +1,4 @@
-/* KiosK — serveur des pronos entre amis (Google Apps Script, v192).
+/* KiosK — serveur des pronos entre amis (Google Apps Script, v235).
    Garde les joueurs et les pronos dans le Google Sheets auquel ce script est attaché (onglets « Joueurs » et « Pronos », créés tout seuls).
    Refuse un prono après le coup d'envoi (horaires lus sur le site publié, pas envoyés par le téléphone) et ne montre
    les pronos des autres qu'une fois le match commencé. Jusqu'à la v153, les points et le classement étaient calculés par la page seulement.
@@ -40,6 +40,11 @@
    v192 encore : SpreadsheetApp.flush() avant de rendre chaque verrou. Sans lui, une écriture pouvait n'être faite qu'après la sortie :
    deux envois rapprochés du même prono ne voyaient pas la ligne de l'autre et en ajoutaient chacun une (10 doublons au 02/12/2026,
    comptés deux fois à la clôture de novembre).
+   v235 : serveur beaucoup plus rapide. Les pronos arrivent groupés (« parierLot » : le téléphone les garde tout de suite et les envoie ensemble) ;
+   « tout » répond en une fois pour les pronos et les paris ; « faits » donne seulement mes pronos (pastille de l'accueil) ;
+   les matchs finis sont réglés par entretien() (dans relancerTaches, toutes les 30 min) et plus à chaque ouverture de la page ;
+   les lectures chez ESPN et les calculs se font avant de prendre le verrou ; les horaires viennent d'un seul petit fichier (donnees/sport/horaires.json) ;
+   Récents et la liste des joueurs (sans les photos) restent en mémoire. relancerTaches lance aussi Marchés, le mail des cotes et les rappels (outils/relances.json).
    Mise en place : voir outils/dev/PRONOS.md. */
 const SITE = 'https://zyavo.github.io/iPhone-Dock/';            // adresse du dock publié
 const LIGUES = {'fra.1':'fra-1', 'eng.1':'eng-1', '270559':'270559', 'uefa.champions':'uefa-champions', 'uefa.nations':'uefa-nations', '17567':'17567'};   // id ESPN → fichier donnees/sport/<fichier>.json
@@ -102,17 +107,33 @@ const net = s => String(s || '').trim().slice(0, 20);
 const grp = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
 const empreinte = (g, p, pin) => Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, g + '|' + p.toLowerCase() + '|' + pin + '|mon-ecran'));
 
-/* joueur reconnu (groupe + pseudo + code) ; null sinon */
-function joueur(q){
+/* v235 : joueurs sans la colonne des photos (jusqu'à 40 Ko chacune), en mémoire 10 min ; vidé à chaque inscription ou changement de profil */
+const MEM = () => CacheService.getScriptCache();
+function joueursLus(frais){
+  const c = MEM(), v = frais ? null : c.get('joueurs'); if (v) return JSON.parse(v);
+  const f = JOUEURS(), n = f.getLastRow() - 1; if (n < 1) return [];
+  const a = f.getRange(2, 1, n, 5).getValues(), b = f.getRange(2, 7, n, 1).getValues();
+  const l = a.map((r, i) => ({g:T(r[0]), p:T(r[1]), e:T(r[2]), av:T(r[4]), ph:T(b[i][0])}));
+  try{ c.put('joueurs', JSON.stringify(l), 600); }catch(x){} return l;
+}
+const joueursChange = () => MEM().remove('joueurs');
+/* joueur reconnu (groupe + pseudo + code) ; null sinon ; frais : numéro de ligne sûr (avant d'écrire dans l'onglet Joueurs) */
+function joueur(q, frais){
   const g = grp(q.groupe), p = net(q.pseudo), pin = String(q.pin || '');
   if (!g || !p || !/^\d{4}$/.test(pin)) return null;
-  const l = JOUEURS().getDataRange().getValues().slice(1), h = empreinte(g, p, pin);
-  const i = l.findIndex(r => T(r[0]) === g && T(r[1]).toLowerCase() === p.toLowerCase()), x = l[i];
-  return x && T(x[2]) === h ? {g, p:T(x[1]), ligne:i + 2} : null;
+  const h = empreinte(g, p, pin), cherche = l => { const i = l.findIndex(x => x.g === g && x.p.toLowerCase() === p.toLowerCase()); return i >= 0 && l[i].e === h ? {g, p:l[i].p, ligne:i + 2} : null; };
+  return cherche(joueursLus(frais)) || (frais ? null : cherche(joueursLus(true)));       // code changé à la main dans le Sheets : relu
 }
 
-/* horaires des matchs : fichiers publiés par la tâche Sport (mémoire 10 min) */
+/* v235 : horaires en un seul petit fichier {h:{id:coup d'envoi}} (J-46 à J+8), mémoire 10 min ; sinon les 13 fichiers de saison (3 Mo), comme avant */
 function horaires(){
+  const c = MEM(), v = c.get('hz'); if (v) return JSON.parse(v);
+  try{ const h = lire('donnees/sport/horaires.json').h; if (h && Object.keys(h).length){ c.put('hz', JSON.stringify(h), 600); return h; } }catch(x){}
+  return horairesFichiers();
+}
+const heureDe = (H, id) => H[id] || horairesFichiers()[id] || 0;       // match absent du petit fichier (rare)
+/* horaires des matchs : fichiers publiés par la tâche Sport (mémoire 10 min) */
+function horairesFichiers(){
   const c = CacheService.getScriptCache(), fichiers = Object.values(LIGUES).concat(Object.values(EXTRAS));
   const cles = fichiers.map(f => 'h:' + f), deja = c.getAll(cles), out = {}, manque = fichiers.filter(f => !deja['h:' + f]);
   fichiers.forEach(f => { if (deja['h:' + f]) Object.assign(out, JSON.parse(deja['h:' + f])); });
@@ -131,7 +152,7 @@ function horaires(){
 
 /* ---------- Paris (v60) ---------- */
 const DEPART = 100, BONUS = [20, 10, 5], COMBI_MAX = 8;
-const moisDe = t => Utilities.formatDate(new Date(t), 'Europe/Paris', 'yyyy-MM');
+const moisDe = t => { const d = new Date(t), j = d.getUTCDate(); return j > 1 && j < 28 ? d.toISOString().slice(0, 7) : Utilities.formatDate(d, 'Europe/Paris', 'yyyy-MM'); };   // v235 : calcul direct, sauf près d'un changement de mois
 const suivant = M => { const [a, m] = M.split('-').map(Number); return m === 12 ? `${a + 1}-01` : `${a}-${String(m + 1).padStart(2, '0')}`; };
 function lire(chemin){ return JSON.parse(UrlFetchApp.fetch(SITE + chemin, {muteHttpExceptions:true}).getContentText()); }
 function enCache(cle, f){
@@ -185,24 +206,39 @@ function resultatEspn(lg, id, t){
   return null;
 }
 const fini = x => x && x[0] === 'post' && x[1] !== '' && x[2] !== '';
-/* règle les paris terminés du groupe (colonne gain : vide = en cours, 0 = perdu, mise × cote = gagné, mise = remboursé) */
+/* règle les paris terminés du groupe (colonne gain : vide = en cours, 0 = perdu, mise × cote = gagné, mise = remboursé) ;
+   v235 : tout est lu et calculé d'abord, le verrou n'est pris que pour écrire */
 function regler(g){
-  const f = PARIS(), l = f.getDataRange().getValues(), R = resultats(), now = Date.now(), anciens = {};
+  const f = PARIS(), l = f.getDataRange().getValues(), now = Date.now(), anciens = {}, fait = {}, cle = r => T(r[1]) + '|' + T(r[2]);
+  const dus = l.filter((r, k) => k && T(r[0]) === g && r[12] === '' && now >= +r[11]); if (!dus.length) return;
+  const R = resultats();
+  dus.forEach(r => {
+    if (estCombi(r)){ const z = reglerCombi(r, R, now, anciens); if (z) fait[cle(r)] = {...z, avant:T(r[13])}; return; }   // v77
+    const id = T(r[2]); let x = R[id];
+    if (!x && now - +r[11] > 10 * 864e5) x = anciens[id] || (anciens[id] = resultatAncien(r[3], id));
+    if (!fini(x)) x = resultatEspn(T(r[3]), id, r[11]) || x;          // v180
+    if (!x) return;
+    let gain = null;
+    if (x[0] === 'post' && x[1] !== '' && x[2] !== ''){ const h = +x[1], a = +x[2], v = h > a ? 'h' : h < a ? 'a' : 'd'; gain = T(r[4]) === v ? Math.round(+r[5] * +r[6]) : 0; }
+    else if (/POSTPONED|CANCEL|ABANDON/.test(x[3]) && now - +r[11] > 864e5) gain = +r[5];          // match reporté ou annulé : remboursé
+    if (gain !== null) fait[cle(r)] = {gain};
+  });
+  if (!Object.keys(fait).length) return;
   const verrou = LockService.getScriptLock(); verrou.waitLock(10000);
   try{
-    l.forEach((r, k) => {
-      if (!k || T(r[0]) !== g || r[12] !== '' || now < +r[11]) return;
-      if (estCombi(r)){ const z = reglerCombi(r, R, now, anciens); if (z){ if (z.sel) f.getRange(k + 1, 14).setValue(z.sel); if (z.gain !== null) f.getRange(k + 1, 13).setValue(z.gain); } return; }   // v77
-      const id = T(r[2]); let x = R[id];
-      if (!x && now - +r[11] > 10 * 864e5) x = anciens[id] || (anciens[id] = resultatAncien(r[3], id));
-      if (!fini(x)) x = resultatEspn(T(r[3]), id, r[11]) || x;          // v180
-      if (!x) return;
-      let gain = null;
-      if (x[0] === 'post' && x[1] !== '' && x[2] !== ''){ const h = +x[1], a = +x[2], v = h > a ? 'h' : h < a ? 'a' : 'd'; gain = T(r[4]) === v ? Math.round(+r[5] * +r[6]) : 0; }
-      else if (/POSTPONED|CANCEL|ABANDON/.test(x[3]) && now - +r[11] > 864e5) gain = +r[5];          // match reporté ou annulé : remboursé
-      if (gain !== null) f.getRange(k + 1, 13).setValue(gain);
+    f.getDataRange().getValues().forEach((r, k) => {                  // relu sous le verrou : une ligne a pu bouger
+      const z = k && T(r[0]) === g && r[12] === '' && now >= +r[11] && fait[cle(r)]; if (!z || (z.avant !== undefined && z.avant !== T(r[13]))) return;
+      if (z.sel) f.getRange(k + 1, 14).setValue(z.sel);
+      if (z.gain !== null) f.getRange(k + 1, 13).setValue(z.gain);
     });
   }finally{ SpreadsheetApp.flush(); verrou.releaseLock(); }   // v192 : écrire avant de rendre le verrou
+}
+/* v235 : avant d'afficher ou de prendre un pari : règle seulement si un match parié est sans doute fini, au plus une fois toutes les 2 min */
+const FIN = 100 * 60e3;
+function reglerSiDu(g, rows){
+  const now = Date.now();
+  if (!rows.some(r => T(r[0]) === g && r[12] === '' && now > +r[11] + FIN) || MEM().get('rp:' + g)) return false;
+  MEM().put('rp:' + g, '1', 120); regler(g); return true;
 }
 /* v77 : combiné : résultat de chaque match (r : ok, ko, nul) ; renvoie {sel : JSON à réécrire ou null, gain : null si pas encore décidé} */
 const estCombi = r => T(r[2]).slice(0, 2) === 'C-';
@@ -237,47 +273,59 @@ function pointsDe(p, h, a, lg, tous){
   return ecart(p) <= Math.min(ecart(p), ...tous.filter(bon).map(ecart)) ? 3 : 1;
 }
 const debutSaison = () => { const [a, m] = moisDe(Date.now()).split('-').map(Number); return (m >= 7 ? a : a - 1) + '-07'; };   // saison : de juillet à juin
-/* règle les pronos des matchs terminés du groupe (colonne K vide = pas encore réglé ; « - » = match annulé, pas compté) */
+/* règle les pronos des matchs terminés du groupe (colonne K vide = pas encore réglé ; « - » = match annulé, pas compté) ;
+   v235 : résultats cherchés d'abord, verrou pris seulement pour écrire */
 function reglerPronos(g){
+  const f = PRONOS(), now = Date.now(), H = horaires(), vus = {};
+  f.getDataRange().getValues().forEach((r, k) => { if (k && T(r[0]) === g && r[10] === '' && !vus[T(r[2])]) vus[T(r[2])] = r; });
+  const aVoir = Object.entries(vus).filter(([id, r]) => { const t = H[id] || +r[7] || 0; return !t || !+r[7] || now >= t; }); if (!aVoir.length) return;
+  const R = resultats(), fichiers = {}, fait = {};
+  const ancien = (lg, id) => {                                   // match sorti de passe.json / jours.json : fichier de sa compétition (lu une fois)
+    const c = LIGUES[lg] || EXTRAS[lg] || String(lg).replace(/\./g, '-');
+    if (!fichiers[c]){ fichiers[c] = {}; try{ (lire('donnees/sport/' + c + '.json').events || []).forEach(e => { if (e.home) fichiers[c][e.id] = resume(e); }); }catch(x){} }
+    return fichiers[c][id] || null;
+  };
+  aVoir.forEach(([id, r0]) => {
+    const lg = T(r0[3]), le = r0[6] instanceof Date ? r0[6].getTime() : now;
+    let t = +r0[7] || H[id] || 0, x = R[id];
+    if (!x && (t ? now > t + 2 * 3600e3 : true) && now - (t || le) < 60 * 864e5) x = ancien(lg, id);
+    if (!fini(x)) x = resultatEspn(lg, id, (x && +x[4]) || t) || x;    // v180 : la tâche Sport n'est pas repassée
+    if (x && +x[4]) t = +x[4];
+    if (!x) return;
+    if (x[0] === 'post' && x[1] !== '' && x[2] !== '') fait[id] = {t, h:+x[1], a:+x[2]};
+    else if (/CANCEL|ABANDON/.test(x[3] || '') && now - t > 2 * 864e5) fait[id] = {t, nul:1};
+    else if (t && !+r0[7]) fait[id] = {t, note:1};                  // pas fini : on note déjà le coup d'envoi (mois du prono)
+  });
+  if (!Object.keys(fait).length) return;
   const verrou = LockService.getScriptLock(); if (!verrou.tryLock(5000)) return;
   try{
-    const f = PRONOS(), l = f.getDataRange().getValues(), now = Date.now(), H = horaires(), R = resultats(), fichiers = {}, parMatch = {};
-    const ancien = (lg, id) => {                                   // match sorti de passe.json / jours.json : fichier de sa compétition (lu une fois)
-      const c = LIGUES[lg] || EXTRAS[lg] || String(lg).replace(/\./g, '-');
-      if (!fichiers[c]){ fichiers[c] = {}; try{ (lire('donnees/sport/' + c + '.json').events || []).forEach(e => { if (e.home) fichiers[c][e.id] = resume(e); }); }catch(x){} }
-      return fichiers[c][id] || null;
-    };
-    l.forEach((r, k) => { if (k && T(r[0]) === g && r[10] === '') (parMatch[T(r[2])] || (parMatch[T(r[2])] = [])).push(k); });
-    Object.entries(parMatch).forEach(([id, ks]) => {
-      const r0 = l[ks[0]], lg = T(r0[3]), le = r0[6] instanceof Date ? r0[6].getTime() : now;
-      let t = +r0[7] || H[id] || 0, x = R[id];
-      if (!x && (t ? now > t + 2 * 3600e3 : true) && now - (t || le) < 60 * 864e5) x = ancien(lg, id);
-      if (!fini(x)) x = resultatEspn(lg, id, (x && +x[4]) || t) || x;    // v180 : la tâche Sport n'est pas repassée
-      if (x && +x[4]) t = +x[4];
-      if (!x) return;
-      if (x[0] === 'post' && x[1] !== '' && x[2] !== ''){
-        const h = +x[1], a = +x[2], tous = l.filter((r, k) => k && T(r[0]) === g && T(r[2]) === id).map(r => [r[4], r[5]]);
-        ks.forEach(k => { const pt = pointsDe([l[k][4], l[k][5]], h, a, lg, tous); f.getRange(k + 1, 8, 1, 5).setValues([[t || '', h, a, pt, new Date()]]); });
-      } else if (/CANCEL|ABANDON/.test(x[3] || '') && now - t > 2 * 864e5) ks.forEach(k => f.getRange(k + 1, 8, 1, 5).setValues([[t || '', '', '', '-', new Date()]]));
-      else if (t && !+r0[7]) ks.forEach(k => f.getRange(k + 1, 8).setValue(t));   // pas fini : on note déjà le coup d'envoi (mois du prono)
+    const l = f.getDataRange().getValues(), groupe = {};           // relu sous le verrou
+    l.forEach((r, k) => { if (k && T(r[0]) === g && fait[T(r[2])]) (groupe[T(r[2])] || (groupe[T(r[2])] = [])).push(k); });
+    Object.entries(groupe).forEach(([id, ks]) => {
+      const z = fait[id], tous = ks.map(k => [l[k][4], l[k][5]]), le = new Date();
+      ks.filter(k => l[k][10] === '').forEach(k => {
+        if (z.note) f.getRange(k + 1, 8).setValue(z.t);
+        else f.getRange(k + 1, 8, 1, 5).setValues([z.nul ? [z.t || '', '', '', '-', le] : [z.t || '', z.h, z.a, pointsDe([l[k][4], l[k][5]], z.h, z.a, T(l[k][3]), tous), le]]);
+      });
     });
   }finally{ SpreadsheetApp.flush(); verrou.releaseLock(); }   // v192 : écrire avant de rendre le verrou
 }
 /* clôture des mois finis : une ligne par joueur ayant au moins un prono réglé ce mois-là (mois du coup d'envoi, heure de Paris),
    quand tous les pronos du mois sont réglés, ou au plus tard 3 jours après la fin du mois. Une fois écrit, un mois ne change plus. */
+function aCloturer(g){                                             // v235 : mois finis, pas encore inscrits, dont tous les pronos sont réglés (ou 3 jours passés)
+  const fait = new Set(HISTORIQUE().getDataRange().getValues().slice(1).filter(r => T(r[1]) === g).map(r => T(r[0]) + '|' + T(r[3]))), cur = moisDe(Date.now()), paquets = {};
+  lignesPronos().forEach(r => { if (T(r[0]) !== g || !+r[7]) return;   // v192 : Pronos + Récents
+    const M = moisDe(+r[7]), k = M + '|' + jeuDe(T(r[3])); if (M < cur && !fait.has(k)) (paquets[k] || (paquets[k] = [])).push(r); });
+  return Object.keys(paquets).sort().filter(k => { const [a, m] = suivant(k.split('|')[0]).split('-').map(Number);
+    return !(paquets[k].some(r => r[10] === '') && Date.now() < Date.UTC(a, m - 1, 1) + 3 * 864e5); }).map(k => [k, paquets[k]]);   // pronos pas encore tous réglés : on attend
+}
 function cloturer(g){
+  if (!aCloturer(g).length) return false;
   const verrou = LockService.getScriptLock(); if (!verrou.tryLock(5000)) return false;
   try{
-    const hf = HISTORIQUE(), fait = new Set(hf.getDataRange().getValues().slice(1).filter(r => T(r[1]) === g).map(r => T(r[0]) + '|' + T(r[3])));
-    const cur = moisDe(Date.now()), paquets = {};
-    lignesPronos().forEach(r => { if (T(r[0]) !== g || !+r[7]) return;   // v192 : Pronos + Récents
-      const M = moisDe(+r[7]); if (M < cur) (paquets[M + '|' + jeuDe(T(r[3]))] || (paquets[M + '|' + jeuDe(T(r[3]))] = [])).push(r); });
-    let ajout = false;
-    Object.keys(paquets).sort().forEach(k => {
-      if (fait.has(k)) return;
-      const [M, jeu] = k.split('|'), rs = paquets[k], [a, m] = suivant(M).split('-').map(Number);
-      if (rs.some(r => r[10] === '') && Date.now() < Date.UTC(a, m - 1, 1) + 3 * 864e5) return;    // pronos pas encore tous réglés : on attend
-      const S = {};
+    const hf = HISTORIQUE(); let ajout = false;
+    aCloturer(g).forEach(([k, rs]) => {
+      const [M, jeu] = k.split('|'), S = {};
       rs.forEach(r => { if (r[10] === '' || r[10] === '-') return; const p = T(r[1]), x = S[p] || (S[p] = {p, pts:0, ex:0, bons:0, nb:0}), pt = +r[10];
         x.pts += pt; x.nb++; if (pt === 3) x.ex++; if (pt) x.bons++; });
       Object.values(S).sort((x, y) => y.pts - x.pts || y.ex - x.ex || x.nb - y.nb || x.p.localeCompare(y.p))
@@ -286,6 +334,19 @@ function cloturer(g){
     if (ajout) tableau();
     return ajout;
   }finally{ SpreadsheetApp.flush(); verrou.releaseLock(); }   // v192 : écrire avant de rendre le verrou
+}
+/* v235 : règle pronos et paris et clôture les mois, pour tous les groupes (relancerTaches, toutes les 30 min) ; un souci sur un groupe n'arrête pas les autres */
+function entretien(){
+  MEM().put('entretien', '1', 2700);
+  [...new Set(joueursLus(true).map(x => x.g).filter(Boolean))].forEach(g => [reglerPronos, cloturer, regler].forEach(f => { try{ f(g); }catch(e){ Logger.log(f.name + ' ' + g + ' : ' + e); } }));
+}
+/* v235 : Récents d'un groupe, en mémoire 1 h (compressé) ; vidé par ranger(). Une ligne corrigée à la main dans Récents se voit donc au plus tard 1 h après */
+function recentsDe(g){
+  const c = MEM(), v = c.get('rec:' + g);
+  if (v) try{ return JSON.parse(Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(v), 'application/x-gzip')).getDataAsString()); }catch(x){}
+  const l = RECENTS().getDataRange().getValues().slice(1).filter(r => T(r[0]) === g).map(r => [T(r[0]), T(r[1]), T(r[2]), T(r[3]), r[4], r[5], '', +r[7] || '', r[8], r[9], r[10]]);
+  try{ c.put('rec:' + g, Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(JSON.stringify(l))).getBytes()), 3600); }catch(x){}
+  return l;
 }
 /* onglet « Tableau » (lecture seule, réécrit à chaque clôture) : par groupe et par jeu, joueurs en colonnes, mois en lignes, total en bas */
 function tableau(){
@@ -337,6 +398,7 @@ function ranger(){
     ajouterLignes(ARCHIVES(), versA);
     reecrire(fr, resteR.concat(versR), fr.getLastRow() - 1);
     reecrire(fp, garde, fp.getLastRow() - 1);
+    MEM().removeAll([...new Set(lp.concat(lr).map(r => 'rec:' + T(r[0])))]);   // v235
     Logger.log(`Rangement : ${versR.length} prono(s) vers Récents, ${versA.length} vers Archives ; restent ${garde.length} dans Pronos, ${resteR.length + versR.length} dans Récents`);
   }finally{ SpreadsheetApp.flush(); verrou.releaseLock(); }   // v192 : écrire avant de rendre le verrou
 }
@@ -349,9 +411,9 @@ function installerRangement(){
 }
 
 /* soldes mois par mois (mois du coup d'envoi, heure de Paris) ; podium des mois finis (joueurs ayant parié) → bonus du mois suivant ; général = cumul des soldes de fin de mois */
-function bilan(g){
-  const joueurs = JOUEURS().getDataRange().getValues().slice(1).filter(r => T(r[0]) === g).map(r => T(r[1]));
-  const rows = PARIS().getDataRange().getValues().slice(1).filter(r => T(r[0]) === g);
+function bilan(g, lignes){                                        // v235 : lignes de Paris déjà lues
+  const joueurs = joueursLus().filter(x => x.g === g).map(x => x.p);
+  const rows = (lignes || PARIS().getDataRange().getValues().slice(1)).filter(r => T(r[0]) === g);
   const cur = moisDe(Date.now()), parMois = {}, podiums = {}, general = {};
   let M = rows.reduce((m, r) => moisL(r) < m ? moisL(r) : m, cur), bonus = {};
   for (let garde = 0; garde < 120; garde++){
@@ -380,35 +442,54 @@ const ACTIONS = {
       if (x){ if (T(x[2]) !== empreinte(g, p, pin)) return {err:'pris'}; if (av) f.getRange(i + 2, 5).setValue(av); return {ok:true}; }
       ajouter(f, [g, p, empreinte(g, p, pin), new Date(), av]);
       return {ok:true};
-    }finally{ SpreadsheetApp.flush(); verrou.releaseLock(); }   // v192 : écrire avant de rendre le verrou
+    }finally{ SpreadsheetApp.flush(); joueursChange(); verrou.releaseLock(); }   // v192 : écrire avant de rendre le verrou
   },
-  parier(q){
+  parier(q){                                                       // un seul prono (pages d'avant la v235)
+    const r = ACTIONS.parierLot({...q, pronos:[{match:q.match, ligue:q.ligue, h:q.h, a:q.a}]}); if (r.err) return r;
+    const x = r.res[String(q.match)]; return x === 'ok' ? {ok:true} : {err:x};
+  },
+  /* v235 : pronos gardés sur le téléphone, envoyés ensemble : {pronos:[{match, ligue, h, a, le}]} → {ok, res:{<match> : 'ok' | 'ferme' | 'match' | 'score'}}.
+     « le » : heure de saisie sur le téléphone ; sert seulement à ignorer un envoi plus ancien arrivé après un plus récent. L'heure limite reste celle du serveur. */
+  parierLot(q){
     const j = joueur(q); if (!j) return {err:'code'};
-    const t = horaires()[String(q.match)];
-    if (!t) return {err:'match'};
-    if (Date.now() >= t) return {err:'ferme'};
-    const h = Math.max(0, Math.min(200, parseInt(q.h, 10))), a = Math.max(0, Math.min(200, parseInt(q.a, 10)));
-    if (isNaN(h) || isNaN(a)) return {err:'score'};
+    const H = horaires(), now = Date.now(), res = {}, bons = new Map();
+    [].concat(q.pronos || []).slice(0, 80).forEach(x => {
+      const id = String(x && x.match || ''), t = id && heureDe(H, id), h = Math.max(0, Math.min(200, parseInt(x.h, 10))), a = Math.max(0, Math.min(200, parseInt(x.a, 10)));
+      if (!id) return;
+      if (!t) res[id] = 'match'; else if (now >= t) res[id] = 'ferme'; else if (isNaN(h) || isNaN(a)) res[id] = 'score'; else bons.set(id, {id, lg:String(x.ligue || ''), h, a, t, le:+x.le || 0});
+    });
+    if (!bons.size) return {ok:true, res};
     const verrou = LockService.getScriptLock(); verrou.waitLock(10000);
     try{
-      const f = PRONOS(), l = f.getDataRange().getValues();
-      const i = l.findIndex((r, k) => k > 0 && T(r[0]) === j.g && T(r[1]) === j.p && T(r[2]) === String(q.match));
-      const ligne = [j.g, j.p, String(q.match), String(q.ligue || ''), h, a, new Date(), t];          // v154 : + coup d'envoi (colonne H)
-      if (i > 0) f.getRange(i + 1, 1, 1, ligne.length).setValues([ligne]); else ajouter(f, ligne);
-      return {ok:true};
+      const c = MEM(), kLe = 'le:' + j.g + '|' + j.p, le = JSON.parse(c.get(kLe) || '{}'), f = PRONOS(), l = f.getDataRange().getValues(), rang = {}, neuves = [];
+      l.forEach((r, k) => { if (k && T(r[0]) === j.g && T(r[1]) === j.p) rang[T(r[2])] = k; });
+      bons.forEach(x => {
+        res[x.id] = 'ok'; if (x.le && le[x.id] > x.le) return;       // un envoi plus récent est déjà passé
+        if (x.le) le[x.id] = x.le;
+        const ligne = [j.g, j.p, x.id, x.lg, x.h, x.a, new Date(), x.t];          // v154 : + coup d'envoi (colonne H)
+        if (rang[x.id]) f.getRange(rang[x.id] + 1, 1, 1, ligne.length).setValues([ligne]); else neuves.push(ligne);
+      });
+      if (neuves.length){ const n = f.getLastRow() + 1; place(f, n + neuves.length - 1); f.getRange(n, 1, neuves.length, 8).setValues(neuves); }
+      try{ c.put(kLe, JSON.stringify(le), 900); }catch(x){}
+      return {ok:true, res};
     }finally{ SpreadsheetApp.flush(); verrou.releaseLock(); }   // v192 : écrire avant de rendre le verrou
   },
-  avatar(q){
+  faits(q){                                                        // v235 : matchs que j'ai déjà pronostiqués (pastille de l'accueil)
     const j = joueur(q); if (!j) return {err:'code'};
+    return {faits:PRONOS().getDataRange().getValues().slice(1).filter(r => T(r[0]) === j.g && T(r[1]) === j.p).map(r => T(r[2]))};
+  },
+  tout(q){ const e = ACTIONS.etat(q); return e.err ? e : {etat:e, paris:ACTIONS.paris(q)}; },   // v235 : ouverture de la page en une seule demande
+  avatar(q){
+    const j = joueur(q, true); if (!j) return {err:'code'};
     const av = AV(q.avatar); if (!av) return {err:'avatar'};
-    JOUEURS().getRange(j.ligne, 5).setValue(av);
+    JOUEURS().getRange(j.ligne, 5).setValue(av); joueursChange();
     return {ok:true};
   },
   photo(q){                                                        // v69 : photo de profil (vide = retirer)
-    const j = joueur(q); if (!j) return {err:'code'};
+    const j = joueur(q, true); if (!j) return {err:'code'};
     const d = String(q.photo || ''), ph = PHOTO(d); if (d && !ph) return {err:'photo'};
     const v = ph ? 'v' + Date.now().toString(36) : '';
-    JOUEURS().getRange(j.ligne, 6, 1, 2).setValues([[ph, v]]);
+    JOUEURS().getRange(j.ligne, 6, 1, 2).setValues([[ph, v]]); joueursChange();
     return {ok:true, v};
   },
   photos(q){                                                       // v69 : images des joueurs demandés (même groupe)
@@ -459,7 +540,7 @@ const ACTIONS = {
     const mise = Math.floor(Number(q.mise));
     if (choix && !(mise >= 1)) return {err:'mise'};
     const M = moisDe(C.t);
-    regler(j.g);
+    reglerSiDu(j.g, PARIS().getDataRange().getValues());             // v235
     const verrou = LockService.getScriptLock(); verrou.waitLock(10000);
     try{
       const f = PARIS(), l = f.getDataRange().getValues();
@@ -475,7 +556,7 @@ const ACTIONS = {
   },
   combiner(q){                                                     // v77 : créer, modifier (q.id) ou annuler (q.id + q.annuler) un combiné
     const j = joueur(q); if (!j) return {err:'code'};
-    regler(j.g);
+    reglerSiDu(j.g, PARIS().getDataRange().getValues());             // v235
     const verrou = LockService.getScriptLock(); verrou.waitLock(10000);
     try{
       const f = PARIS(), l = f.getDataRange().getValues(), now = Date.now(), id0 = String(q.id || '');
@@ -506,25 +587,27 @@ const ACTIONS = {
   },
   paris(q){
     const j = joueur(q); if (!j) return {err:'code'};
-    regler(j.g);
-    const B = bilan(j.g), now = Date.now(), C = cotesMatin(), cotes = {};
+    let l = PARIS().getDataRange().getValues(); if (reglerSiDu(j.g, l)) l = PARIS().getDataRange().getValues();   // v235 : lu une fois
+    l = l.slice(1).filter(r => T(r[0]) === j.g);
+    const B = bilan(j.g, l), now = Date.now(), C = cotesMatin(), cotes = {};
     Object.entries(C).forEach(([id, c]) => { if (c.t > now - 6 * 3600e3) cotes[id] = c; });
-    const paris = PARIS().getDataRange().getValues().slice(1).filter(r => T(r[0]) === j.g && (T(r[1]) === j.p || now >= +r[11]))   // paris des autres : au coup d'envoi
+    const paris = l.filter(r => T(r[1]) === j.p || now >= +r[11])   // paris des autres : au coup d'envoi
       .map(r => { const o = {p:T(r[1]), match:T(r[2]), lg:T(r[3]), choix:T(r[4]), mise:+r[5], cote:+r[6], mois:moisL(r), dom:T(r[9]), ext:T(r[10]), t:+r[11], gain:r[12] === '' ? null : +r[12]};
         if (estCombi(r)) try{ const s = JSON.parse(T(r[13])); o.sel = T(r[1]) === j.p ? s : s.map(x => now >= +x.t ? x : {cache:1, t:x.t}); }catch(x){}   // v77 : les matchs pas commencés d'un autre restent cachés
         return o; });
     const qui = {};
-    PARIS().getDataRange().getValues().slice(1).forEach(r => { if (T(r[0]) === j.g && now < +r[11]) (qui[T(r[2])] || (qui[T(r[2])] = [])).push(T(r[1])); });
+    l.forEach(r => { if (now < +r[11]) (qui[T(r[2])] || (qui[T(r[2])] = [])).push(T(r[1])); });
     return {mois:B.mois, soldes:B.parMois[B.mois], podiums:B.podiums, general:B.general, cotes, paris, qui};
   },
   etat(q){
     const j = joueur(q); if (!j) return {err:'code'};
-    try{ reglerPronos(j.g); cloturer(j.g); }catch(x){}                 // v154 : un souci de réglage ne doit pas empêcher d'afficher la page
+    if (!MEM().get('entretien')){ MEM().put('entretien', '1', 2700); try{ reglerPronos(j.g); cloturer(j.g); }catch(x){} }   // v235 : réglage fait par entretien() toutes les 30 min ; ici seulement s'il n'est pas passé
     const H = horaires(), now = Date.now(), pronos = {}, qui = {}, res = {}, debut = debutSaison();
     const histo = HISTORIQUE().getDataRange().getValues().slice(1).filter(r => T(r[1]) === j.g)
       .map(r => [T(r[0]), T(r[3]), T(r[2]), +r[4], +r[5], +r[6], +r[7], +r[8]]);           // [mois, jeu, pseudo, points, exacts, justes, pronos, rang]
     const fermes = new Set(histo.map(x => x[0] + '|' + x[1]));
-    lignesPronos().filter(r => T(r[0]) === j.g).forEach(r => {       // v192 : Pronos + Récents (Résultats de la page : 45 jours)
+    const lp = PRONOS().getDataRange().getValues().slice(1).filter(r => T(r[0]) === j.g), dejaP = new Set(lp.map(r => T(r[1]) + '|' + T(r[2])));
+    lp.concat(recentsDe(j.g).filter(r => !dejaP.has(r[1] + '|' + r[2]))).forEach(r => {       // v192 : Pronos + Récents (Résultats de la page : 45 jours) ; v235 : Récents en mémoire
       const t = +r[7], M = t ? moisDe(t) : '';                     // v154 : résultat des matchs réglés pas encore clôturés (la page les compte même s'ils ne sont plus dans ses fichiers)
       if (r[10] !== '' && r[10] !== '-' && t && M >= debut && !fermes.has(M + '|' + jeuDe(T(r[3])))) res[T(r[2])] = [+r[8], +r[9], t, T(r[3])];
       const id = T(r[2]), nom = T(r[1]), h0 = H[id] || t, commence = r[10] !== '' || (h0 && now >= h0);   // v154 : horaire noté dans la ligne si le fichier du match a disparu
@@ -533,15 +616,18 @@ const ACTIONS = {
       (pronos[id] || (pronos[id] = {}))[nom] = [r[4], r[5]];
     });
     const joueurs = [], avatars = {}, photos = {};
-    JOUEURS().getDataRange().getValues().slice(1).filter(r => T(r[0]) === j.g).forEach(r => { joueurs.push(T(r[1])); if (AV(r[4])) avatars[T(r[1])] = T(r[4]); if (r[5] && T(r[6])) photos[T(r[1])] = T(r[6]); });
+    joueursLus().filter(x => x.g === j.g).forEach(x => { joueurs.push(x.p); if (AV(x.av)) avatars[x.p] = x.av; if (x.ph) photos[x.p] = x.ph; });
     return {joueurs, pronos, avatars, photos, qui, res, histo, debut};
   }
 };
 
+/* v235 : un pari accepté répond avec les paris à jour (avant : une seconde demande) ; hors du verrou */
+['miser', 'combiner'].forEach(n => { const f = ACTIONS[n]; ACTIONS[n] = q => { const r = f(q); if (r.ok) try{ r.paris = ACTIONS.paris(q); }catch(x){} return r; }; });
+
 /* À lancer une fois depuis l'éditeur (menu des fonctions › verifier › Exécuter) : demande les autorisations
    et vérifie que les horaires des matchs se lisent sur le site publié (journal : nombre de matchs trouvés). */
 function verifier(){
-  CacheService.getScriptCache().removeAll(Object.values(LIGUES).concat(Object.values(EXTRAS)).map(f => 'h:' + f));
+  MEM().removeAll(['hz', 'joueurs'].concat(Object.values(LIGUES).concat(Object.values(EXTRAS)).map(f => 'h:' + f)));
   const n = Object.keys(horaires()).length;
   Logger.log(n ? n + ' matchs trouvés sur ' + SITE : 'Aucun match lu : vérifier SITE (' + SITE + ')');
   JOUEURS(); PRONOS(); PARIS(); ABONNEMENTS(); HISTORIQUE(); RECENTS(); ARCHIVES();
@@ -560,6 +646,8 @@ const RELANCES = [                                                  // secours s
   {tache:'actus.yml', fichier:'donnees/actus/actus.json', soir:45, jour:45},
   {tache:'programme-tv.yml', fichier:'tv.json', soir:300, jour:300}
 ];
+/* v235 : en plus des relances sur l'âge d'un fichier : « heures » [de, à[ (heure de Paris) et « semaine » (lundi à vendredi) limitent une relance ;
+   « heure » : une fois par jour, au premier passage après cette heure (8.67 = 8 h 40), jusqu'à 3 h plus tard ; « si » : 'abonnes' = seulement si quelqu'un a activé les rappels */
 /* v181 : liste publiée avec le site (outils/relances.json) : tâche, fichier qui porte sa date (« updated »), âge maximal en minutes
    le soir (17 h – 1 h et le week-end après midi) et le reste du temps */
 function listeRelances(){
@@ -569,23 +657,32 @@ function listeRelances(){
       if (r.getResponseCode() !== 200) throw new Error('relances ' + r.getResponseCode());
       return JSON.parse(r.getContentText()).taches;
     });
-    const ok = (l || []).filter(x => x && /^[a-z0-9-]+\.yml$/.test(x.tache) && /^[\w./-]+\.json$/.test(x.fichier) && !/\.\./.test(x.fichier) && +x.soir > 0 && +x.jour > 0);
+    const ok = (l || []).filter(x => x && /^[a-z0-9-]+\.yml$/.test(x.tache) && (+x.heure > 0 || x.si || /^[\w./-]+\.json$/.test(x.fichier) && !/\.\./.test(x.fichier) && +x.soir > 0 && +x.jour > 0));
     if (ok.length) return ok;
   }catch(e){}
   return RELANCES;
 }
 function relancerTaches(){
-  const jeton = PropertiesService.getScriptProperties().getProperty('GH_JETON');
+  try{ entretien(); }catch(e){ Logger.log('Entretien : ' + e); }     // v235 : même sans jeton GitHub
+  const P = PropertiesService.getScriptProperties(), jeton = P.getProperty('GH_JETON');
   if (!jeton) return;
-  const h = +Utilities.formatDate(new Date(), 'Europe/Paris', 'H'), soir = h >= 17 || h < 1, wk = /^(Sat|Sun)/.test(Utilities.formatDate(new Date(), 'Europe/Paris', 'EEE'));
-  listeRelances().forEach(x => {
-    let age = Infinity;
-    try{ age = (Date.now() - Date.parse(JSON.parse(UrlFetchApp.fetch(SITE + x.fichier + '?t=' + Date.now(), {muteHttpExceptions:true}).getContentText()).updated)) / 60e3; }catch(e){}
-    if (!(age > (soir || (wk && h >= 12) ? x.soir : x.jour))) return;
+  const maint = new Date(), F = f => Utilities.formatDate(maint, 'Europe/Paris', f), h = +F('H'), hm = h + +F('m') / 60, jour = F('yyyy-MM-dd'), soir = h >= 17 || h < 1, wk = /^(Sat|Sun)/.test(F('EEE'));
+  listeRelances().forEach(x => { try{
+    if (x.semaine && wk || x.heures && !(hm >= x.heures[0] && hm < x.heures[1])) return;
+    const du = 'FAIT_' + x.tache; let age = null;
+    if (+x.heure > 0){ if (hm < +x.heure || hm >= +x.heure + 3 || P.getProperty(du) === jour) return; }
+    else if (x.si === 'abonnes'){ if (ABONNEMENTS().getLastRow() < 2) return; }
+    else if (x.si) return;
+    else {
+      age = Infinity;
+      try{ age = (Date.now() - Date.parse(JSON.parse(UrlFetchApp.fetch(SITE + x.fichier + '?t=' + Date.now(), {muteHttpExceptions:true}).getContentText()).updated)) / 60e3; }catch(e){}
+      if (!(age > (soir || (wk && h >= 12) ? x.soir : x.jour))) return;
+    }
     const r = UrlFetchApp.fetch(`https://api.github.com/repos/${DEPOT}/actions/workflows/${x.tache}/dispatches`, {method:'post', muteHttpExceptions:true, contentType:'application/json',
-      headers:{Authorization:'Bearer ' + jeton, Accept:'application/vnd.github+json'}, payload:JSON.stringify({ref:'main'})});
-    Logger.log(`${x.tache} : données de ${Math.round(age)} min → relance ${r.getResponseCode() === 204 ? 'demandée' : 'refusée (' + r.getResponseCode() + ')'}`);
-  });
+      headers:{Authorization:'Bearer ' + jeton, Accept:'application/vnd.github+json'}, payload:JSON.stringify({ref:'main'})}), ok = r.getResponseCode() === 204;
+    if (ok && +x.heure > 0) P.setProperty(du, jour);
+    Logger.log(`${x.tache} : ${age == null ? 'heure prévue' : `données de ${Math.round(age)} min`} → ${ok ? 'lancée' : 'refusée (' + r.getResponseCode() + ')'}`);
+  }catch(e){ Logger.log(x.tache + ' : ' + e); } });
 }
 function installerRelance(){
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'relancerTaches').forEach(t => ScriptApp.deleteTrigger(t));

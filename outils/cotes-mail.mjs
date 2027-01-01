@@ -1,4 +1,4 @@
-// mon-ecran-version: a4531b68
+// mon-ecran-version: 75154d7f
 // Rapport des cotes du matin par mail (v48) — lancé par la tâche GitHub « Cotes (mail) », chaque matin après le relevé de 8 h.
 // Tableau : en lignes les matchs du jour (1 / N / 2), en colonnes les sites de paris, la meilleure cote en gras,
 // les cotes qui s'écartent des autres d'au moins le seuil du classeur (onglet Cotes, « rapport ») surlignées avec l'écart.
@@ -25,6 +25,13 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;', '<':'&lt
 const fr = (n, d = 2) => Number(n).toLocaleString('fr-FR', {minimumFractionDigits:d, maximumFractionDigits:d});
 const heure = t => new Date(t).toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit', timeZone:'Europe/Paris'});
 const jourParis = t => new Date(t).toLocaleDateString('fr-CA', {timeZone:'Europe/Paris'});   // AAAA-MM-JJ
+
+/* v235 : GitHub lance souvent cette tâche l'après-midi au lieu de 8 h 40 : c'est le serveur des pronos qui la lance le matin (outils/relances.json, « heure »).
+   Le passage programmé par GitHub ne sert donc plus, sauf si cette ligne est retirée de relances.json */
+if (process.env.GITHUB_EVENT_NAME === 'schedule'){
+  let releve = false; try{ releve = JSON.parse(fs.readFileSync(new URL('./relances.json', import.meta.url), 'utf8')).taches.some(x => x.tache === 'cotes-mail.yml' && +x.heure > 0); }catch{}
+  if (releve){ console.log('Mail envoyé le matin par le serveur des pronos (relancerTaches) : rien à faire à ce passage.'); process.exit(0); }
+}
 
 let j;
 try{ j = JSON.parse(fs.readFileSync(FICHIER, 'utf8')); }catch{ console.log('Pas de relevé de cotes disponible : rien à envoyer.'); process.exit(0); }

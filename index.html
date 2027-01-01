@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="mon-ecran-version" content="4ad64985">
+<meta name="mon-ecran-version" content="3d400638">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mon Écran</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -18,7 +18,7 @@ img{max-width:100%}
 [hidden]{display:none!important}
 </style>
 <script src="config/config.js"></script>
-<script src="noyau.js?v=ebfe47e5"></script>
+<script src="noyau.js?v=a14fc96b"></script>
 <script src="themes.js?v=094a2533"></script>
 <link rel="preload" href="polices/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="commun.css?v=0d005bbb">
@@ -806,11 +806,16 @@ async function pronosPastille(){
   if (c && c.cle === cle && Date.now() - c.at < 5 * 60e3){ PRONOS_N = c.n; pastilles(); return; }
   try{
     const ids = new Set([...Noyau.pronos.ligues(), ...Noyau.pronos.extrasActifs()].map(L => String(L.id))), now = Date.now();   // v68 : + pronos en plus choisis
-    const [p, e] = await Promise.all([lireProchains(),
-      fetch(S.api, {method:'POST', body:JSON.stringify({action:'etat', groupe:me.groupe, pseudo:me.pseudo, pin:me.pin})}).then(r => r.json())]);
+    const appel = x => fetch(S.api, {method:'POST', body:JSON.stringify({groupe:me.groupe, pseudo:me.pseudo, pin:me.pin, ...x})}).then(r => r.json());
+    const f = Noyau.stockage.lire('pronos:envois', null), file = f && f.g === me.groupe && f.p === me.pseudo ? f.l || {} : {}, L = Object.entries(file);   // v235 : pronos restés sur le téléphone : renvoyés d'ici aussi (la page Pronos les confirme)
+    if (L.length) appel({action:'parierLot', pronos:L.slice(0, 80).map(([id, x]) => ({match:id, ligue:x.lg, h:x.h, a:x.a, le:x.le}))}).catch(() => {});
+    const mesPronos = async () => { const r = await appel({action:'faits'}); if (r && r.err !== 'action') return r;            // v235 : demande légère ; serveur d'avant : « etat »
+      const e = await appel({action:'etat'}); return !e || e.err ? e : {faits:Object.keys(e.pronos || {}).filter(id => e.pronos[id][me.pseudo])}; };
+    const [p, e] = await Promise.all([lireProchains(), mesPronos()]);
     if (!e || e.err) return;
+    const faits = new Set([...(e.faits || []), ...Object.keys(file)].map(String));
     const ouverts = (p.events || []).filter(m => ids.has(String(m.l)) && m.t > now && m.t < now + 7 * 864e5);
-    PRONOS_N = ouverts.filter(m => !((e.pronos || {})[m.id] || {})[me.pseudo]).length;
+    PRONOS_N = ouverts.filter(m => !faits.has(String(m.id))).length;
     Noyau.stockage.session.ecrire('pronos:pastille', {cle, at:now, n:PRONOS_N}); pastilles();
   }catch{}
 }
@@ -1393,11 +1398,7 @@ function invIdxVar(c, k){
   const R = invRefs(), s = invSer(q), d = R[k];
   if (!s.length || s[0][0] > d) return null; const v0 = invAt2(s, d); return v0 ? q.px / v0 - 1 : null;
 }
-function invOpen(){
-  const p = new Intl.DateTimeFormat('en-GB', {timeZone:'Europe/Paris', weekday:'short', hour:'2-digit', minute:'2-digit', hour12:false}).formatToParts(new Date());
-  const g = t => (p.find(x => x.type === t) || {}).value, m = +g('hour') * 60 + +g('minute');
-  return !['Sat', 'Sun'].includes(g('weekday')) && m >= 540 && m < 1050;
-}
+const invOpen = () => Noyau.bourseOuverte();                         // v235 : jours de fermeture compris
 function renderInv(){
   const el = $('#inv'); if (!el) return;
   const R = invCalc(), reg = LS.get('invest:reglages', {}), discret = reg.verrou === true && !!LS.get('invest:pin', null), res = LS.get('invest:resume', {});

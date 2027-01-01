@@ -1,4 +1,4 @@
-// mon-ecran-version: b079a033
+// mon-ecran-version: 6f6fd2ea
 /* Page Trading : partie « placements » (v223 ; jusqu'à la v222 : invest.html). Calculs, fenêtres, verrou et synchro ; l'affichage est dans trading.js.
    ========== Réglages lus aussi par la tâche GitHub « Marchés » (outils/marches-data.mjs) ==========
    INDICES : le tableau « Marchés » (accueil:true → affiché aussi dans le widget de l'accueil).
@@ -243,11 +243,7 @@ function versSheet(add){
     <div class="row-btns"><button class="btn" type="button" data-act="close">Fermer</button></div>`);
 }
 
-const marketOpen = () => {
-  const p = new Intl.DateTimeFormat('en-GB', {timeZone:'Europe/Paris', weekday:'short', hour:'2-digit', minute:'2-digit', hour12:false}).formatToParts(new Date());
-  const g = t => (p.find(x => x.type === t) || {}).value, m = +g('hour') * 60 + +g('minute');
-  return !['Sat', 'Sun'].includes(g('weekday')) && m >= 540 && m < 1050;
-};
+const marketOpen = () => Noyau.bourseOuverte();                      // v235 : noyau.js, jours de fermeture compris
 
 function marchesHTML(){
   const rows = INDICES.map(ix => { const c = M && M.cours && (M.cours[ix.id] || quoteOf(ix.code)); if (!c) return `<div class="idx-row"><b>${esc(ix.nom)}</b><span class="r flat">—</span><span class="r flat">—</span><span></span></div>`;

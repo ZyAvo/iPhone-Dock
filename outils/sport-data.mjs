@@ -1,4 +1,4 @@
-// mon-ecran-version: d46d97bf
+// mon-ecran-version: c67d4e69
 // Prépare les données de la page Sport (lancé par la tâche GitHub « Sport », v51 ; avant : « Programme TV sport »).
 // Lit la liste des compétitions et les fonctions de lecture dans sport.html et match.js,
 // interroge ESPN côté serveur, numérote les journées et écrit :
@@ -483,5 +483,7 @@ write(`${OUT}/prochains.json`, {v:1, updated:index.updated, events:upcoming.filt
       events:(f.events || []).filter(m => m.home && m.t >= NOW - 46 * DAY && m.t <= NOW + 8 * DAY).map(({details, link, detail, roundSrc, ...m}) => m)};
   }
   write(`${OUT}/pronos.json`, pr);
+  // v235 : coups d'envoi seuls (environ 25 Ko), lus par le serveur des Pronos à la place des fichiers de saison (3 Mo)
+  write(`${OUT}/horaires.json`, {v:1, updated:index.updated, h:Object.fromEntries(Object.values(pr.leagues).flatMap(L => L.events.map(m => [m.id, m.t])))});
 }
 console.log(`Terminé : ${calls} appels, ${fails} échecs, ${upcoming.length} matchs dans jours.json`);

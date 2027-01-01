@@ -1,4 +1,4 @@
-// mon-ecran-version: ebfe47e5
+// mon-ecran-version: a14fc96b
 /* Mon Écran — noyau commun à toutes les pages, et base des futures applis dédiées (iPhone, Android, PC).
    Rien ici ne dépend d'une astuce de Safari : ce qui est propre à « l'iPhone en mode web » est rangé dans Noyau.iphoneWeb,
    et une appli dédiée pourra fournir window.MonEcranNatif (ouvrir un lien, garder la clé…) que le noyau utilisera en priorité.
@@ -627,7 +627,21 @@ const payant = (() => {
   };
 })();
 
-window.Noyau = {version:1, json, config, stockage, appareil, lien, iphoneWeb, depot, synchro, catalogue, modifs, accueil, applis, icones, MSG, depart, departs:DEPARTS, pronos, payant,
+/* ---------- Bourse (v235) : Euronext, 9 h – 17 h 30 heure de Paris, fermée le week-end, le 1er janvier, le Vendredi saint, le lundi de Pâques,
+   le 1er mai, les 25 et 26 décembre ; séance écourtée (14 h 05) les 24 et 31 décembre ---------- */
+function paques(a){                                                      // dimanche de Pâques (calendrier grégorien) : [mois, jour]
+  const c = Math.floor(a / 100), n = a % 19, k = Math.floor((c - 17) / 25);
+  let i = (c - Math.floor(c / 4) - Math.floor((c - k) / 3) + 19 * n + 15) % 30; i -= Math.floor(i / 28) * (1 - Math.floor(i / 28) * Math.floor(29 / (i + 1)) * Math.floor((21 - n) / 11));
+  const j = (a + Math.floor(a / 4) + i + 2 - c + Math.floor(c / 4)) % 7, l = i - j, m = 3 + Math.floor((l + 40) / 44); return [m, l + 28 - 31 * Math.floor(m / 4)];
+}
+function bourseOuverte(t = Date.now()){
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {timeZone:'Europe/Paris', weekday:'short', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23'}).formatToParts(new Date(t)).map(x => [x.type, x.value]));
+  const md = p.month + '-' + p.day, min = +p.hour * 60 + +p.minute, [pm, pj] = paques(+p.year), ecart = Math.round((Date.UTC(+p.year, +p.month - 1, +p.day) - Date.UTC(+p.year, pm - 1, pj)) / 864e5);
+  if (['Sat', 'Sun'].includes(p.weekday) || ['01-01', '05-01', '12-25', '12-26'].includes(md) || ecart === -2 || ecart === 1) return false;
+  return min >= 540 && min < (md === '12-24' || md === '12-31' ? 845 : 1050);
+}
+
+window.Noyau = {version:1, json, bourseOuverte, config, stockage, appareil, lien, iphoneWeb, depot, synchro, catalogue, modifs, accueil, applis, icones, MSG, depart, departs:DEPARTS, pronos, payant,
   message:code => MSG[String(code).replace(/^erreur:/, '')] || (window.Synchro && Synchro.MSG[String(code).replace(/^erreur:/, '')]) || String(code)};
 window.CFG = config;
 })();
