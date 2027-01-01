@@ -1,10 +1,10 @@
-// mon-ecran-version: b02e7766
+// mon-ecran-version: 0f381e1e
 /* Page Trading (v223) : l'affichage. Placements (trading-placements.js) et robots, cours Bitvavo (trading-robots.js) y sont réunis ; maquette du 29/12/2026, version 2.
    Idée directrice : partout, un trait marque l'argent versé ; au-dessus tu gagnes, en dessous tu perds. L'argent ajouté ne compte jamais comme un gain.
-   Vues (adresse « #… ») : ensemble, placements, robots, cours ; et fonds-<ligne>, ajout-<ligne>, parts, vente, impots ; robots (v236, trading-robots-ui.js) : robot-<1|2|m|3|4>, comparer, duel, journal, temoin, avis, compte, eleve (robot 3 en direct). */
+   Vues (adresse « #… ») : ensemble, placements, robots, cours ; et fonds-<ligne>, ajout-<ligne>, parts, vente, impots ; robots (v236, trading-robots-ui.js) : robot-<1|2|m|3|4>, comparer, duel, journal, temoin, avis, compte, eleve (robot 3 en direct) ; arreter, console (v239, trading-commande.js). */
 const APP = (() => { try{ return sessionStorage.getItem('trading') === 'app'; }catch{ return false; } })();   // appli Trading à part : pas de retour vers KiosK
 const ONGLETS = {ensemble:['Ensemble', '<path d="M3 15h18M3 15l5-6 4 3 6-8"/>'], placements:['Placements', '<path d="M5 20v-5M12 20V9M19 20V4"/>'], robots:['Robots', '<rect x="4.5" y="8" width="15" height="11" rx="3"/><path d="M12 8V4.5M9.5 13v.01M14.5 13v.01"/>'], cours:['Cours', '<path d="M7 4v4M7 15v5M4.5 8h5v7h-5zM17 3v3M17 14v7M14.5 6h5v8h-5z"/>']};
-const PARENT = {fonds:'placements', ajout:'placements', parts:'placements', vente:'placements', robot:'robots', comparer:'robots', duel:'robots', journal:'robots', temoin:'robots', avis:'robots', compte:'robots', eleve:'robots', impots:'ensemble'};
+const PARENT = {fonds:'placements', ajout:'placements', parts:'placements', vente:'placements', robot:'robots', comparer:'robots', duel:'robots', journal:'robots', temoin:'robots', avis:'robots', compte:'robots', eleve:'robots', arreter:'robots', console:'robots', impots:'ensemble'};
 const PERIODES = [[1, '1 j', 'Aujourd’hui', 'ce jour'], [30, '1 mois', 'Sur un mois', 'sur 1 mois'], [91, '3 mois', 'Sur trois mois', 'sur 3 mois'], [182, '6 mois', 'Sur six mois', 'sur 6 mois'], [366, '1 an', 'Sur un an', 'sur 1 an'], [0, 'Tout', 'Depuis le début', '']];   // v224 : 1 jour et Tout
 let VUE = 'ensemble', ARG = null, PRE = {}, TOURNE = 0, CH = null, IDX = '', TOUTOPS = false;
 let PERV = LS.get('trading:per', 366), GRP = LS.get('trading:groupe', 'tous'), REP = LS.get('trading:repart', 'region'), JRN = LS.get('trading:journal', 'tout');
@@ -266,8 +266,8 @@ function stamp(){
 }
 
 /* ---------- affichage et navigation ---------- */
-const FAIRE = {ensemble:ensembleHTML, placements:placementsHTML, fonds:fondsHTML, ajout:ajoutHTML, parts:partsHTML, vente:() => retour('Si je vends', 'placements') + `<div class="wrap">${venteHTML()}</div>`, robots:RobotsUI.tableau, robot:() => RobotsUI.fiche(ARG), comparer:RobotsUI.comparer, duel:RobotsUI.duel, journal:RobotsUI.journal, avis:RobotsUI.avis, compte:RobotsUI.compte, eleve:() => retour('Robot 3 en direct', 'robot', 3) + `<div class="wrap cols">${Robots.eleveHTML()}</div>`, temoin:() => retour('Le joueur parfait', 'comparer') + `<div class="wrap">${Robots.temHTML()}</div>`, cours:coursHTML, impots:() => Impots.html()};
-const saisieEnCours = () => ['ajout', 'parts'].includes(VUE) && !!$('#out form');
+const FAIRE = {ensemble:ensembleHTML, placements:placementsHTML, fonds:fondsHTML, ajout:ajoutHTML, parts:partsHTML, vente:() => retour('Si je vends', 'placements') + `<div class="wrap">${venteHTML()}</div>`, robots:RobotsUI.tableau, robot:() => RobotsUI.fiche(ARG), comparer:RobotsUI.comparer, duel:RobotsUI.duel, journal:RobotsUI.journal, avis:RobotsUI.avis, compte:RobotsUI.compte, arreter:Commande.arreter, console:Commande.console, eleve:() => retour('Robot 3 en direct', 'robot', 3) + `<div class="wrap cols">${Robots.eleveHTML()}</div>`, temoin:() => retour('Le joueur parfait', 'comparer') + `<div class="wrap">${Robots.temHTML()}</div>`, cours:coursHTML, impots:() => Impots.html()};
+const saisieEnCours = () => ['ajout', 'parts'].includes(VUE) && !!$('#out form') || ['arreter', 'console'].includes(VUE) && Commande.saisie;
 function tourne(n){ TOURNE = Math.max(0, TOURNE + n); const b = $('#refreshBtn'); if (b) b.classList.toggle('spin', TOURNE > 0); }
 /* v229 : met la page à jour sur place : textes et attributs changés seulement. Garde le focus, les détails ouverts et le défilement quand les montants bougent toutes les 3 secondes */
 function ajuster(a, b){
@@ -293,7 +293,7 @@ function nav(act){
 }
 const adresse = () => '#' + VUE + (ARG == null ? '' : '-' + ARG);
 function aller(v, arg = null, o = {}){
-  const meme = v === VUE && arg === ARG && !o.force, avant = VUE; if (v === 'robot' && !meme) RobotsUI.neuf(); if (v !== 'ajout') PRE = {}; VUE = v; ARG = arg; TOUTOPS = false; closeSheet();
+  const meme = v === VUE && arg === ARG && !o.force, avant = VUE; if (['robot', 'arreter'].includes(v) && !meme) RobotsUI.neuf(); if (v !== 'ajout') PRE = {}; VUE = v; ARG = arg; TOUTOPS = false; closeSheet();
   if (!meme){ const r = !(v in ONGLETS) && avant !== v && !(avant in PARENT && v in PARENT && avant !== 'fonds'); history[r ? 'pushState' : 'replaceState'](null, '', adresse()); }
   try{ if (v in ONGLETS) localStorage.setItem('trading:vue', v); }catch{} rendre(true); ouvrirVue();
 }

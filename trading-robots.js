@@ -1,4 +1,4 @@
-// mon-ecran-version: 58e2aafd
+// mon-ecran-version: aa188172
 /* Page Trading : partie « robots » et cours Bitvavo (v223 ; jusqu'à la v222 : robots.html). Lecture et calculs ; l'affichage général est dans trading.js.
    Robots de trading (v216) : suivi en lecture seule. Le serveur des robots (programme « suivi ») dépose un résumé sur ntfy.sh, à une adresse
    secrète. Ce code n'est PAS dans le dépôt : il se colle une fois et reste sur l'appareil (clé « robots:code »).
@@ -54,6 +54,13 @@ async function chargerImpots(force){
       if (l.every((x, i) => x && x[1] === a[1] && +x[2] === i + 1)){ const j = JSON.parse(await degzip(l.map(x => x[4]).join(''))); if (j && j.v === 1){ IMP = j; LS.set('robots:impots', j); if (vueActuelle() === 'impots') render(); } } }
   }catch{} impEn = false;
 }
+/* v239 : après un arrêt ou une pause depuis l'appli, le serveur dit tout de suite où en sont les robots ; son résumé, lui, peut dater de 5 minutes. Le plus récent des deux gagne */
+let TELE = LS.get('robots:tele-etats', null);
+function corriger(){
+  const a = D.direct; if (!a || !TELE) return;
+  for (const [b, x] of Object.entries(TELE)){ const r = a['r' + b]; if (!r || x.t <= (a.t || 0)) continue; if ('stop' in x) r.stop = x.stop; if (x.st) r.st = x.st; if (b === '3' && D.eleve && D.eleve.e) D.eleve.e.a = x.st === 'pause' ? 1 : 0; }
+}
+function etats(et, t){ TELE = {...(TELE || {}), ...Object.fromEntries(Object.entries(et).map(([b, x]) => [b, {...x, t}]))}; LS.set('robots:tele-etats', TELE); corriger(); LS.set('robots:donnees', D); }
 /* ajoute ce qui est nouveau à ce que l'appareil a déjà, sans doublon */
 function fondre(anciens, nouveaux, cle, max){
   const m = new Map(); for (const x of [...(anciens || []), ...(nouveaux || [])]) if (x) m.set(cle(x), x);
@@ -65,7 +72,7 @@ async function load(){
   const l = await Promise.allSettled(['', '-o', '-d', '-g', '-t', '-r'].map(lire)), [a, o, d, g, t, r3] = l.map(x => x.status === 'fulfilled' ? x.value : null);
   const rate = l.filter(x => x.status === 'rejected');
   PANNE = !rate.length ? '' : rate.some(x => /iOS/.test(x.reason)) ? 'Cet appareil est trop ancien pour lire l’historique (il faut iOS 16.4 ou plus récent).' : rate.length === l.length ? 'Le résumé n’a pas pu être lu. Voici les dernières données reçues sur cet appareil.' : 'Une partie des données n’a pas pu être lue.';
-  const avant = D.direct; if (a) D.direct = a;
+  const avant = D.direct; if (a){ D.direct = a; corriger(); }
   if (t) D.tem = t;
   const su3 = caisse3(avant, D.eleve); if (r3 && r3.L && (!D.eleve || r3.t > D.eleve.t)) D.eleve = r3;
   if (o && Array.isArray(o.m)) D.opsM = o.m;
@@ -550,6 +557,6 @@ function attente2(){
   const l = CR.d.BTCa && CR.d.BTCa.l; if (!l) return null; const c = l.filter(x => x[0] + J1 <= Date.now()).map(x => x[4]), n = c.length;
   return n > 224 ? VOTES2.map(h => [h, c[n - 1] > c[n - 1 - h], (c[n - 1] / c[n - 1 - h] - 1) * 100]) : null;
 }
-return {chargerImpots, get impots(){ return IMP; }, val, tenues, resume, trace, grapheRobot, sur24, ordres, sortie3, quand, cours, duree, NOMS, cryptosHTML, verifHTML, eleveHTML, essai:{situation, noter, classer, heures}, DEPART, VERSE, SERIES, load, chargerCours, chargerDetail, chargerAn, get panne(){ return PANNE; }, lierHTML, duelHTML, opsHTML, decHTML, iaHTML, temHTML, courbe, detailCours, mesures, cryptos, suivie, usdc, petite, prix, gros, sp, se, eur, cl, net, nb, PERS, jour, jm, attente1, attente2, depart, dateC, AN,
+return {etats, chargerImpots, get impots(){ return IMP; }, val, tenues, resume, trace, grapheRobot, sur24, ordres, sortie3, quand, cours, duree, NOMS, cryptosHTML, verifHTML, eleveHTML, essai:{situation, noter, classer, heures}, DEPART, VERSE, SERIES, load, chargerCours, chargerDetail, chargerAn, get panne(){ return PANNE; }, lierHTML, duelHTML, opsHTML, decHTML, iaHTML, temHTML, courbe, detailCours, mesures, cryptos, suivie, usdc, petite, prix, gros, sp, se, eur, cl, net, nb, PERS, jour, jm, attente1, attente2, depart, dateC, AN,
   get relie(){ return !!CODE; }, get d(){ return D; }, get per(){ return PERC; }, set per(v){ PERC = v; LS.set('robots:perc', v); if (AN()) chargerAn(); if (OUV) chargerDetail(OUV); }, get ouv(){ return OUV; }, set ouv(v){ OUV = v; }, get tri(){ return TRI; }, get t(){ return CR.t; }, get chargeA(){ return chargeA; }, get erreur(){ return CRE; }, get an(){ return anEnCours; }};
 })();
