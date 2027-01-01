@@ -1,0 +1,78 @@
+# Ménage des sauvegardes en ligne (QM27, DM27, synchronisation), chaque nuit. À déposer à la main dans .github/workflows.
+# Chaque envoi d'une partie laisse une version de plus dans la branche « synchro ». Ce ménage garde 10 versions au plus par fichier, celle en cours comprise :
+# les 4 dernières, puis la dernière de chacun des jours de jeu précédents. Les versions gardées vont dans synchro/anciennes/<fichier>/<date>.json ; le reste de l'historique est effacé.
+# Le contenu reste chiffré : la tâche ne lit que la date, en clair dans chaque fichier. Si un appareil enregistre au même moment, elle ne remplace rien et recommence.
+name: Ménage des sauvegardes
+
+on:
+  schedule:
+    - cron: '41 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nettoyage-synchro
+  cancel-in-progress: false
+
+jobs:
+  menage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ADRESSE: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
+    steps:
+      - name: Garder les 10 dernières versions utiles
+        run: |
+          cat > "$RUNNER_TEMP/menage.py" <<'PY'
+          import json, os, re, subprocess, sys
+          from datetime import datetime, timezone
+          from zoneinfo import ZoneInfo
+          MAX, DERNIERES, BR = 10, 4, 'refs/heads/synchro'
+          TMP = os.path.join(os.environ['RUNNER_TEMP'], 'synchro.git'); ENV = {**os.environ, 'GIT_INDEX_FILE':os.path.join(os.environ['RUNNER_TEMP'], 'index-menage')}
+          for q in ('AUTHOR', 'COMMITTER'): ENV.update({f'GIT_{q}_NAME':'mon-ecran', f'GIT_{q}_EMAIL':'mon-ecran@users.noreply.github.com'})
+          def git(*a, **k):
+              r = subprocess.run(['git', *(['-C', TMP] if a[0] != 'clone' else []), *a], capture_output=True, env=ENV, input=k.get('entree'))
+              if r.returncode and not k.get('tolere'): sys.exit(f"STOP : git {a[0]} a échoué, rien n'est changé. {r.stderr.decode()[-300:].replace(os.environ['ADRESSE'], '…')}")
+              return None if r.returncode else r.stdout.decode().strip()
+          def dire(t):
+              print(t)
+              if f := os.environ.get('GITHUB_STEP_SUMMARY'): open(f, 'a', encoding='utf-8').write(t + '\n\n')
+          def date(blob, secours):                      # heure d'envoi, écrite en clair dans le fichier
+              try: return datetime.fromisoformat(json.loads(git('cat-file', 'blob', blob))['maj'].replace('Z', '+00:00')).timestamp()
+              except (KeyError, ValueError, AttributeError, TypeError): return float(secours)
+          def arbre(c): return {l.split('\t')[1]: l.split()[2] for l in git('ls-tree', '-r', c, 'synchro/').splitlines()}
+          def garder(V):                                # V : [(date, blob)] du plus récent au plus ancien
+              G = V[:DERNIERES]; jour = lambda t: datetime.fromtimestamp(t, ZoneInfo('Europe/Paris')).date(); vus = {jour(t) for t, _ in G}
+              for t, b in V[DERNIERES:]:
+                  if len(G) < MAX and jour(t) not in vus: G.append((t, b)); vus.add(jour(t))
+              return G
+          def passage():
+              tete = git('rev-parse', BR); A = arbre(tete); neuf, bilan = {}, []
+              vifs = [p for p in A if re.fullmatch(r'synchro/[\w-]+\.json', p)]
+              if not any('qm27' in p or 'mon-ecran' in p for p in vifs): sys.exit("STOP : aucune sauvegarde trouvée, rien n'est changé.")
+              for p in vifs:
+                  nom, V = p[8:-5], {}
+                  for l in git('log', '--format=%ct %H', BR, '--', p).splitlines():
+                      t, h = l.split(); b = git('rev-parse', '--verify', '-q', f'{h}:{p}', tolere=True)
+                      if b and b not in V: V[b] = date(b, t)
+                  for q, b in A.items():
+                      if q.startswith(f'synchro/anciennes/{nom}/'): V.setdefault(b, date(b, 0))
+                  vif = A[p]; V[vif] = float('inf') if vif not in V else V[vif]
+                  L = [(V[vif], vif)] + sorted(((t, b) for b, t in V.items() if b != vif), reverse=True); G = garder(L); neuf[p] = vif
+                  for t, b in G[1:]: neuf[f"synchro/anciennes/{nom}/{datetime.fromtimestamp(t, timezone.utc):%Y-%m-%d_%H%M%S}.json"] = b
+                  bilan.append(f'- {nom} : {len(L)} versions → {len(G)} gardées')
+              if neuf == A and not git('rev-list', '--max-count=1', '--skip=1', BR): return dire('Rien à nettoyer.') or True
+              git('read-tree', '--empty'); git('update-index', '--add', '--index-info', entree=''.join(f'100644 {b}\t{p}\n' for p, b in sorted(neuf.items())).encode())
+              c = git('commit-tree', git('write-tree'), '-m', 'Ménage des sauvegardes'); B = arbre(c)
+              if B != neuf or any(B.get(p) != A[p] for p in vifs): sys.exit("STOP : contrôle raté, rien n'est changé.")
+              if git('push', '-q', f'--force-with-lease={BR}:{tete}', 'origin', f'{c}:{BR}', tolere=True) is None: return False
+              dire('### Sauvegardes nettoyées\n' + '\n'.join(bilan)); return True
+          git('clone', '-q', '--bare', '--single-branch', '--branch', 'synchro', os.environ['ADRESSE'], TMP)
+          for essai in range(3):
+              if passage(): break
+              git('fetch', '-q', 'origin', f'+{BR}:{BR}')
+          else: sys.exit("STOP : un appareil enregistrait, ou l'envoi a été refusé. Rien n'est changé, prochain essai la nuit prochaine.")
+          PY
+          python3 "$RUNNER_TEMP/menage.py"
