@@ -1,4 +1,4 @@
-// mon-ecran-version: 81c98968
+// mon-ecran-version: 58d13f78
 /* Page Trading, section Robots (v236, maquette « Robots simplifiés » validée le 01/01/2027) : un tableau de bord, une fiche par robot, puis « Comparer » qui range le reste.
    Les nombres viennent de Robots.resume() (trading-calcul.js), le même calcul que le widget de KiosK. « Agir » envoie la demande par la télécommande si elle est reliée et si la demande est permise (v239, trading-commande.js), sinon donne la commande à coller sur le serveur.
    Commandes : /opt/robots/robots.py (robots-commandes, robotm 1.1). Si elles changent là-bas, changer ACTIONS. */
@@ -46,10 +46,13 @@ function tableau(){
   const part = T.repos == null || T.mise + T.repos <= 0 ? null : T.mise / (T.mise + T.repos) * 100;
   return `<div class="tr-hero"><div class="in">${tete}<div><span class="rb-t">Argent misé en ce moment</span><div class="tr-mt"><span class="grand">${R.eur(T.mise)}</span>${T.gain == null ? '' : `<b class="rb-g ${T.gain < -.004 ? 'per' : T.gain > .004 ? 'gag' : ''}">${R.se(T.gain)}</b>`}</div></div>
     ${part == null ? '' : `<div><div class="rb-b" aria-hidden="true"><i style="width:${part.toFixed(1)}%"></i><i></i></div><div class="rb-l"><span>Misé</span><span>${R.eur(T.repos)} au repos</span></div></div>`}<p class="rb-ph">${phrase(T)}</p></div></div>
-    <div class="wrap rb">${panne()}<div class="rb-cs">${T.L.map(carte).join('')}</div><div class="rb-2"><button type="button" class="btn" data-aller="arreter">Arrêter</button><button type="button" class="btn" data-aller="console">Console</button></div><button type="button" class="lk rb-co" data-aller="comparer">Comparer les robots${fl(IU.suite)}</button></div>`;
+    <div class="wrap rb">${panne()}${Commande.relie ? gestes() : ''}<div class="rb-cs">${T.L.map(carte).join('')}</div>${Commande.relie ? '' : gestes()}<button type="button" class="lk rb-co" data-aller="comparer">Comparer les robots${fl(IU.suite)}</button></div>`;
 }
+/* v241 : les quatre gestes, en haut dès que la télécommande est reliée */
+const GE = {acheter:['Acheter', '<path d="M12 5v14M5 12h14"/>'], vendre:['Vendre', '<path d="M12 19V5M6 11l6-6 6 6"/>'], arreter:['Arrêter', '<path d="M9 5v14M15 5v14"/>'], console:['Console', '<path d="M5 7l5 5-5 5M12 17h7"/>']};
+const gestes = () => `<div class="rb-ge">${Object.entries(GE).map(([v, [t, d]]) => `<button type="button" class="btn${v === 'acheter' && Commande.relie ? ' main' : ''}" data-aller="${v}">${fl(d)}${t}</button>`).join('')}</div>`;
 const panne = () => { const l = R.panne; return l ? `<div class="al" role="status">${ic('<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.01"/>')}<span>${esc(l)}</span></div>` : ''; };
-const pied = () => `<p class="pied">${Commande.relie ? 'Cette page peut arrêter et mettre en pause tes robots. Elle ne peut rien acheter ni vendre.' : 'Lecture seule : cette page ne peut rien acheter ni vendre.'} <button type="button" data-oublier>Retirer le code de suivi</button></p>`;
+const pied = () => `<p class="pied">${Commande.relie ? 'Acheter, vendre et remettre en route demandent ton code personnel, vérifié par le serveur.' : 'Lecture seule : cette page ne peut rien acheter ni vendre.'} <button type="button" data-oublier>Retirer le code de suivi</button></p>`;
 
 /* ---------- fiche d'un robot ---------- */
 const DIT = {4:'Calcule la chance de gagner de chaque signal de robot 1, et ne suit que les bons. Argent fictif.', 1:'Achète quand une crypto dépasse son plus haut récent. Argent réel.', 2:'Suit la tendance longue du Bitcoin. Argent réel.', 3:'Imite les meilleurs coups du passé. Argent fictif.', m:'Tu choisis l’achat, il s’occupe de la vente. Argent réel.'};
@@ -57,18 +60,23 @@ function actions(x){
   const c = 'robot' + x.b, a = x.st === 'actif' || x.st === 'muet', L = [], mis = x.mises.length, reprise = ['Le remettre en route', `${c} reprendre`, 'Il peut de nouveau acheter et vendre. Il te demandera d’écrire REPRENDRE.'];
   if (x.b === 3) return [a ? ['Mettre en pause', 'robot3 arreter', 'Arrête son jeu fictif. Aucun argent réel n’est concerné.'] : ['Le remettre en route', 'robot3 demarrer', 'Relance son jeu fictif.'], ['Voir son état', 'robot3 etat', 'Affiche sa caisse et ses derniers ordres.'], ['Voir ce qu’il a appris', 'robot3 lecon', 'Affiche sa leçon et son contrôle sur 180 jours.']];
   if (x.b === 4) return [a ? ['Mettre en pause', 'robot4 arreter', 'Arrête son jeu fictif. Aucun argent réel n’est concerné.'] : ['Le remettre en route', 'robot4 demarrer', 'Relance son jeu fictif.'], ['Voir son état', 'robot4 etat', 'Affiche ses quatre caisses fictives.'], ['Voir ses derniers signaux', 'robot4 signaux', 'Pour chacun : la chance annoncée, et s’il l’a suivi.'], ['Voir son bilan', 'robot4 bilan', 'Signaux suivis contre signaux laissés. Rien ne se conclut avant un an.']];
-  if (!a) L.push(reprise);
-  if (x.b === 'm' && a) L.push(['Acheter une crypto', 'robotm achat btc', 'Change btc en eth, sol, xrp ou ada. Il te demande de confirmer avant d’acheter.']);
+  if (Commande.relie){      // v241 : ces gestes ont leur écran
+    if (!a) L.push(['Remettre en route', `${c} reprendre`, '', 'reprendre', x.b]);
+    if (x.b === 'm' && a) L.push(['Acheter une crypto', 'robotm achat', x.usdc >= 6.03 ? `${R.nb(Math.min(x.usdc * .995, 22.5), 2)} USDC prêts` : 'Caisse presque vide', 'acheter']);
+    if (mis) L.push([mis === 1 ? `Vendre : ${esc(x.mises[0].nom)}` : 'Vendre', `${c} vendre`, x.b === 'm' ? 'Il reste en route' : x.b === 2 ? 'Puis il reste à l’arrêt' : '', 'vendre', x.b]);
+  }
+  else if (!a) L.push(reprise);
+  if (!Commande.relie && x.b === 'm' && a) L.push(['Acheter une crypto', 'robotm achat btc', 'Change btc en eth, sol, xrp ou ada. Il te demande de confirmer avant d’acheter.']);
   if (x.b === 1 && a) L.push(['Mettre en pause', 'robot1 pause', 'Il n’achète plus, mais il surveille toujours ses ventes.']);
-  if (x.b === 1 && a && mis > 1) for (const y of x.mises) L.push([`Vendre seulement ${esc(y.nom)}`, `robot1 vendre ${esc(y.s)}`, `Il garde le reste et continue. Il te demandera d’écrire VENDRE ${esc(y.s)}.`]);
-  if (mis) L.push(x.b === 'm' ? ['Vendre', 'robotm vendre', 'Il te demande quoi vendre, puis reste en route.'] : ['Tout vendre', `${c} vendre`, 'Vend au prix du moment, puis reste à l’arrêt. Il te demandera d’écrire VENDRE.']);
+  if (!Commande.relie && x.b === 1 && a && mis > 1) for (const y of x.mises) L.push([`Vendre seulement ${esc(y.nom)}`, `robot1 vendre ${esc(y.s)}`, `Il garde le reste et continue. Il te demandera d’écrire VENDRE ${esc(y.s)}.`]);
+  if (mis && !Commande.relie) L.push(x.b === 'm' ? ['Vendre', 'robotm vendre', 'Il te demande quoi vendre, puis reste en route.'] : ['Tout vendre', `${c} vendre`, 'Vend au prix du moment, puis reste à l’arrêt. Il te demandera d’écrire VENDRE.']);
   if (x.b === 'm' && a) L.push(['Remplir sa caisse', 'robotm caisse', 'Lui donne les USDC du compte qui ne sont à aucun robot. Il te demandera d’écrire CAISSE.']);
   if (x.st !== 'arret') L.push(['L’arrêter d’urgence', `${c} stop`, `Plus aucun ordre, ni achat ni vente.${mis ? ' Il garde ce qu’il détient, sans surveiller la baisse.' : ''}`]);
   L.push(['Voir son état', `${c} etat`, 'Affiche sa caisse et ce qu’il détient.']); return L;
 }
 function agir(x){
-  return `<div class="card rb-ag"><h2>Agir</h2>${Commande.derniere(x.b)}<div>${actions(x).map(([t, c, d], i) => { const tele = Commande.relie && Commande.permis(c), agit = tele && Commande.agit(c), o = ACT === i;
-    return `<div class="a"><button type="button" data-agir="${i}" aria-expanded="${o}">${t}<span>${o ? 'Fermer' : tele ? agit ? 'Choisir' : 'Demander' : 'Commande'}</span></button>${!o ? '' : tele ? `<div class="d">${agit ? `<p class="tq">${d}${/ (stop|pause)$/.test(c) ? ' Pour le remettre en route, il faudra Termius.' : ''}</p>` : ''}${agit ? '' : Commande.suite(c, true)}${Commande.enCours(c) ? '' : `<button type="button" class="btn ${/stop$/.test(c) ? 'stop' : 'main'}" data-tele="${c}">${agit || 'Demander au serveur'}</button>`}</div>` : `<div class="d"><div class="z"><code>${c}</code><button type="button" data-copier="${c}">Copier</button></div><p class="tq">À coller sur le serveur. ${d}</p></div>`}</div>`; }).join('')}</div></div>`;
+  return `<div class="card rb-ag"><h2>Agir</h2>${Commande.derniere(x.b)}<div>${actions(x).map(([t, c, d, v, arg], i) => { if (v) return `<div class="a"><button type="button" data-aller="${v}"${arg == null ? '' : ` data-arg="${arg}"`}><b class="go2">${t}${d ? `<small>${d}</small>` : ''}</b>${fl(IU.suite, 'go')}</button></div>`; const tele = Commande.relie && Commande.permis(c), agit = tele && Commande.agit(c), o = ACT === i;
+    return `<div class="a"><button type="button" data-agir="${i}" aria-expanded="${o}">${t}<span>${o ? 'Fermer' : tele ? agit ? 'Choisir' : 'Demander' : 'Commande'}</span></button>${!o ? '' : tele ? `<div class="d">${agit ? `<p class="tq">${d}${/ (stop|pause)$/.test(c) ? ' Pour le remettre en route, il faudra ton code personnel.' : ''}</p>` : ''}${agit ? '' : Commande.suite(c, true)}${Commande.enCours(c) ? '' : `<button type="button" class="btn ${/stop$/.test(c) ? 'stop' : 'main'}" data-tele="${c}">${agit || 'Demander au serveur'}</button>`}</div>` : `<div class="d"><div class="z"><code>${c}</code><button type="button" data-copier="${c}">Copier</button></div><p class="tq">À coller sur le serveur. ${d}</p></div>`}</div>`; }).join('')}</div></div>`;
 }
 function mise(x, y){
   const s3 = x.b === 3 ? R.sortie3() : null, z = s3 ? {...y, stop:s3.stop} : y, m = z.stop && y.px ? (1 - z.stop / y.px) * 100 : null, votes = x.b === 2 ? R.attente2() : null;
