@@ -1,4 +1,4 @@
-// mon-ecran-version: 3ec70ff5
+// mon-ecran-version: 28ccf0c5
 /* Page Trading : partie « robots » et cours Bitvavo (v223 ; jusqu'à la v222 : robots.html). Lecture et calculs ; l'affichage général est dans trading.js.
    Robots de trading (v216) : suivi en lecture seule. Le serveur des robots (programme « suivi ») dépose un résumé sur ntfy.sh, à une adresse
    secrète. Ce code n'est PAS dans le dépôt : il se colle une fois et reste sur l'appareil (clé « robots:code »).
@@ -77,7 +77,7 @@ async function load(){
 }
 
 /* ---------- courbe du duel ---------- */
-const SERIES = [{i:1, n:'Robot 1', c:'var(--c1)'}, {i:3, n:'Robot 2', c:'var(--c2)'}, {i:5, n:'Bitcoin gardé', c:'var(--c3)', d:true}];
+const SERIES = [{i:1, n:TradingCalcul.nomRobot(1), c:'var(--c1)'}, {i:3, n:TradingCalcul.nomRobot(2), c:'var(--c2)'}, {i:5, n:'Bitcoin gardé', c:'var(--c3)', d:true}];
 let PTS = [], LARG = 340;
 function courbe(J){
   const W = LARG = innerWidth > 700 ? 780 : 340, H = innerWidth > 700 ? 280 : 190, g = 4, dr = 40, h = 10, b = 24, vals = J.flatMap(x => SERIES.map(s => x[s.i])).filter(v => v != null);
@@ -266,7 +266,7 @@ async function chargerTenues(){
   if (tnEnCours) return; tnEnCours = true; try{ await lireTenues(); } finally{ tnEnCours = false; }
 }
 async function lireTenues(){
-  const l = [...new Set([...[1, 2, 3, 'm'].flatMap(b => detient(b === 3 && caisse3(D.direct, D.eleve) || caisse(D.direct, b))), ...Object.keys(cpt().x || {})])]; if (!l.length) return; const now = Date.now();
+  const l = [...new Set([...[1, 2, 3, 'm'].flatMap(b => detient(b === 3 && caisse3(D.direct, D.eleve) || caisse(D.direct, b))), ...Object.keys(cpt().x || {}), ...(((D.direct || {}).r4 || {}).p || []).map(x => x[0])])]; if (!l.length) return; const now = Date.now();
   const r = await Promise.allSettled(l.map(async s => { const x = await lire24(s), m = CR.m[s] = CR.m[s] || {}; m.k = x; m.t = now; }));
   if (r.some(x => x.status === 'rejected' && /429|105/.test(x.reason.message))) crPause = Date.now() + 5 * 60e3;
   dessinerCours(EN_DIRECT);
@@ -294,7 +294,7 @@ async function comparer(avant, a, su3){
 function verifHTML(){
   const a = D.direct; if (!a) return ''; if (!a.vif) return ''; const L = D.verif || [], calmes = L.filter(x => !x.o), moy = calmes.length ? calmes.reduce((s, x) => s + Math.abs(x.s - x.c), 0) / calmes.length : null, vifs = [1, 2, 3].filter(b => val(b).vif), ont = [1, 2, 3].some(b => detient(caisse(a, b)).length);
   return `<div class="card"><h2>Calcul de la page, face au serveur</h2>
-    <p class="tq">${vifs.length ? `En direct avec les prix de Bitvavo : robot${vifs.length > 1 ? 's' : ''} ${vifs.join(', ').replace(/, (\d)$/, ' et $1')}.` : ont ? 'Prix de Bitvavo en attente : valeurs du serveur.' : 'Les robots n’ont que des euros en ce moment : rien à recalculer.'} Dernier message du serveur ${esc(quand(a.t))}.</p>
+    <p class="tq">${vifs.length ? `En direct avec les prix de Bitvavo : ${vifs.map(C.nomRobot).join(', ').replace(/, ([^,]+)$/, ' et $1')}.` : ont ? 'Prix de Bitvavo en attente : valeurs du serveur.' : 'Les robots n’ont que des euros en ce moment : rien à recalculer.'} Dernier message du serveur ${esc(quand(a.t))}.</p>
     ${L.length ? `${moy == null ? '' : `<p class="tq">Écart moyen : <b>${eur(moy)}</b> sur ${pl(calmes.length, 'comparaison')}${L.length > calmes.length ? ', sans celles où un ordre est passé' : ''}.</p>`}
     <div class="liste">${L.slice(-6).reverse().map(x => `<div class="lig"><div class="x"><b>Robot ${x.b}</b><small>${esc(quand(x.t))} : page ${eur(x.c)}, serveur ${eur(x.s)}${x.o ? '<br>Un ordre est passé entre deux messages' : ''}</small></div><div class="d"><b>${se(x.s - x.c)}</b></div></div>`).join('')}</div>` : '<p class="tq">Pas encore de comparaison. Elle se fait à chaque message du serveur, pour un robot qui détient une crypto.</p>'}</div>`;
 }
@@ -334,7 +334,7 @@ function reunir(l, p, k){
   return o;
 }
 /* ordres réels des robots 1, 2 et M sur cette crypto, et leurs seuils de vente */
-const NOMR = b => 'Robot ' + (b === 'm' ? 'M' : b);
+const NOMR = C.nomRobot;
 const ordresDe = s => [...(D.ops || []).filter(x => !x.essai), ...(D.opsM || []).map(x => ({...x, b:'m'}))].filter(x => x.p === s && x.x > 0);
 const seuilsDe = s => { const a = D.direct || {}; return [[1, a.r1], ['m', a.rm]].flatMap(([b, r]) => ((r && r.pos) || []).filter(x => x.p === s && x.stop > 0).map(x => ({b, v:x.stop}))); };
 function coursGraph(s, l0, p){
@@ -500,7 +500,7 @@ function trace(s, depuis){
 const sur24 = s => { const k = (CR.m[s] || {}).k; return k && k.open > 0 ? (k.last / k.open - 1) * 100 : null; };
 /* derniers ordres d'un robot, du plus récent au plus ancien : {t, p:crypto, a:achat, e:euros, g:gain, txt} */
 function ordres(b){
-  const l = b === 3 ? ((D.eleve || {}).o || []).map(([t, p, a, e, x, g, q]) => ({t, p, a:a === 'a', e, x, g, txt:RAISON(q)})) : (b === 'm' ? D.opsM || [] : (D.ops || []).filter(x => x.b === b)).map(x => ({t:x.t, p:x.p, a:x.s === 'a', e:x.e, x:x.x, g:x.g, essai:x.essai, txt:maj(x.txt || '')}));
+  const l = b === 4 ? (((D.direct || {}).r4 || {}).o || []).map(([t, p, a, e, g]) => ({t, p, a:a === 'a', e, g, txt:''})) : b === 3 ? ((D.eleve || {}).o || []).map(([t, p, a, e, x, g, q]) => ({t, p, a:a === 'a', e, x, g, txt:RAISON(q)})) : (b === 'm' ? D.opsM || [] : (D.ops || []).filter(x => x.b === b)).map(x => ({t:x.t, p:x.p, a:x.s === 'a', e:x.e, x:x.x, g:x.g, essai:x.essai, txt:maj(x.txt || '')}));
   return l.sort((x, y) => y.t - x.t);
 }
 /* robot 3 : le prix et l'heure qui le feront vendre */

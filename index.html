@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="mon-ecran-version" content="1c66f083">
+<meta name="mon-ecran-version" content="eaf96332">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mon Écran</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -487,7 +487,7 @@ html:not(.desk).haut-seul:not(.dispo-carre) .w-news .headline{-webkit-line-clamp
 :root[data-palette="gris"]{--sport-accent:#4a2e2e}
 </style>
 <script src="synchro.js?v=fe06cc63"></script>
-<script src="trading-calcul.js?v=c304ac7d"></script>
+<script src="trading-calcul.js?v=26de3679"></script>
 </head>
 <body>
 
@@ -1326,7 +1326,7 @@ function invSpark(v){
   return `<svg class="inv-spark" viewBox="0 0 104 42" aria-hidden="true"><polyline points="${P.join(' ')}" stroke-linejoin="round" stroke-linecap="round"/><circle cx="100" cy="${P[P.length - 1].split(',')[1]}" r="3" fill="currentColor" stroke="none"/></svg>`;
 }
 function invRobots(R, hide){
-  const pb = R.L.filter(x => x.reel && x.st !== 'actif'); if (pb.length) return `<p class="inv-rob pb">${Date.now() / 1000 - R.t > 75 * 60 ? `Robots : plus de nouvelles depuis ${TradingCalcul.duree(Date.now() / 1000 - R.t)}` : pb.map(x => `${x.nom} : ${TradingCalcul.STATUTS[x.st].toLowerCase()}`).join(', ')}</p>`;
+  const pb = R.L.filter(x => x.reel && x.st !== 'actif'); if (pb.length) return `<p class="inv-rob pb">${Date.now() / 1000 - R.t > 75 * 60 ? `Robots : plus de nouvelles depuis ${TradingCalcul.duree(Date.now() / 1000 - R.t)}` : 'Robots : ' + pb.map(x => `${x.nom} ${TradingCalcul.STATUTS[x.st].toLowerCase()}`).join(', ')}</p>`;
   return `<p class="inv-rob">Robots : ${hide ? '' : `<b>${R.mise.toLocaleString('fr-FR', {minimumFractionDigits:2, maximumFractionDigits:2})}\u00a0€ misés</b>, `}${R.actifs} sur ${R.L.length} actifs</p>`;
 }
 function renderInv(){
