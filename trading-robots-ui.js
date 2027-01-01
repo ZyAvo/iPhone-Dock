@@ -1,4 +1,4 @@
-// mon-ecran-version: fcfe7a3f
+// mon-ecran-version: 410d25bb
 /* Page Trading, section Robots (v236, maquette « Robots simplifiés » validée le 01/01/2027) : un tableau de bord, une fiche par robot, puis « Comparer » qui range le reste.
    Les nombres viennent de Robots.resume() (trading-calcul.js), le même calcul que le widget de KiosK. La page ne fait que lire : « Agir » donne la commande à coller sur le serveur.
    Commandes : /opt/robots/robots.py (robots-commandes, robotm 1.1). Si elles changent là-bas, changer ACTIONS. */
@@ -69,26 +69,12 @@ function actions(x){
 function agir(x){
   return `<div class="card rb-ag"><h2>Agir</h2><div>${actions(x).map(([t, c, d], i) => `<div class="a"><button type="button" data-agir="${i}" aria-expanded="${ACT === i}">${t}<span>${ACT === i ? 'Fermer' : 'Commande'}</span></button>${ACT === i ? `<div class="d"><div class="z"><code>${c}</code><button type="button" data-copier="${c}">Copier</button></div><p class="tq">À coller sur le serveur. ${d}</p></div>` : ''}</div>`).join('')}</div></div>`;
 }
-/* la courbe depuis l'achat, avec le seuil de vente */
-function graphique(y){
-  const l = R.trace(y.s, y.le ? y.le * 1000 : 0); if (l.length < 4) return `<p class="tq">${R.erreur ? esc(R.erreur) : 'Lecture de la courbe…'}</p>`;
-  const W = 310, h = 132, st = y.stop, V = l.map(x => x[1]), lo0 = Math.min(...V), hi = Math.max(...V), lo = st ? Math.min(lo0, st) : lo0, e = hi - lo || hi * .01, a = lo - e * .06, z = hi + e * .08, t0 = l[0][0], t1 = l[l.length - 1][0], X = t => 5 + (t - t0) / (t1 - t0 || 1) * (W - 11), Y = v => 6 + (h - 12) * (1 - (v - a) / (z - a));
-  const fin = l[l.length - 1], ia = y.le ? l.findIndex(x => x[0] >= y.le * 1000) : -1, i0 = ia < 0 ? -1 : ia; let o = '';
-  if (st){ const ys = Y(st), loin = (d, f) => Math.min(...l.filter(x => X(x[0]) >= d && X(x[0]) <= f).map(x => ys - Y(x[1])), 1e9), gau = loin(0, 90) >= loin(W - 90, W);
-    o += `<line x1="0" x2="${W}" y1="${ys.toFixed(1)}" y2="${ys.toFixed(1)}" class="s"/><text x="${gau ? 0 : W}" y="${(Math.max(loin(0, 90), loin(W - 90, W)) > 22 || ys > h - 16 ? ys - 7 : ys + 16).toFixed(1)}" text-anchor="${gau ? 'start' : 'end'}" class="r">Il vend ici</text>`; }
-  o += `<polyline points="${l.map(x => X(x[0]).toFixed(1) + ',' + Y(x[1]).toFixed(1)).join(' ')}" class="c"/>`;
-  if (i0 >= 0){                                                                                             // « Achat » : à l'endroit où il gêne le moins la courbe et le trait de vente
-    const px = X(l[i0][0]), py = Y(l[i0][1]), fin1 = l.flatMap((q, i) => i ? [0, .25, .5, .75].map(f => [X(l[i - 1][0]) + (X(q[0]) - X(l[i - 1][0])) * f, Y(l[i - 1][1]) + (Y(q[1]) - Y(l[i - 1][1])) * f]) : []), pos = [[0, 21], [0, -12], [-32, 16], [32, 16], [-32, -8], [32, -8], [0, -24], [0, 30]].map(([dx, dy], k) => { const x = Math.min(W - 22, Math.max(22, px + dx)), y = py + dy, gene = fin1.filter(q => Math.abs(q[0] - x) < 23 && q[1] > y - 14 && q[1] < y + 4).length; return {x, y, n:gene * 3 + (st && y > Y(st) - 24 ? 9 : 0) + (y > h || y < 10 ? 20 : 0) + k * .1}; }).sort((p, q) => p.n - q.n)[0];
-    o += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="5" class="a"/><text x="${pos.x.toFixed(1)}" y="${pos.y.toFixed(1)}" text-anchor="middle">Achat</text>`; }
-  o += `<circle cx="${X(fin[0]).toFixed(1)}" cy="${Y(fin[1]).toFixed(1)}" r="5" class="z"/>`;
-  return `<svg class="rb-gr" viewBox="0 0 ${W} ${h}" role="img" aria-label="${esc(y.nom)} : ${R.prix(fin[1])}.${st ? ` Seuil de vente : ${R.prix(st)}.` : ''}">${o}</svg>`;
-}
 function mise(x, y){
   const s3 = x.b === 3 ? R.sortie3() : null, z = s3 ? {...y, stop:s3.stop} : y, m = z.stop && y.px ? (1 - z.stop / y.px) * 100 : null, votes = x.b === 2 ? R.attente2() : null;
   const heure = s3 && new Date(s3.fin).toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'}), passe = m != null && m <= 0;
   const vente = x.st === 'arret' ? 'À l’arrêt, il ne vendra pas tout seul.' : passe ? 'Le cours est passé sous son seuil : il devrait vendre.' : m != null ? `Il vendra si le cours redescend de <b>${R.nb(m, 1)} %</b>${s3 ? `, ou à ${heure} au plus tard` : ''}. Ce seuil monte avec le cours.` : x.b === 4 ? 'Il regarde toutes les 4 heures, et vend comme robot 1.' : x.b === 2 ? `Il décide une fois par nuit.${votes ? ` En ce moment : ${votes.filter(v => v[1]).length} oui sur 4.` : ''}` : '';
   return `<div class="rb-c fi"><div class="h"><div><h2>Misé sur ${esc(y.nom)}</h2><small>${y.cout == null ? `Vaut ${R.eur(y.v)}` : `${R.eur(y.cout)} devenus ${y.v == null ? '–' : R.eur(y.v)}`}</small></div><div class="d">${y.g == null ? '' : `<b class="grand ${R.cl(y.g)}">${R.se(y.g)}</b>`}</div></div>
-    ${tendance(y.s)}${graphique(z)}${vente ? `<p>${vente}</p>` : ''}${y.le ? `<p class="tq">Achat ${esc(R.quand(y.le))}${typeof y.sec === 'number' ? `. Vente de secours posée chez Bitvavo à ${R.prix(y.sec)}` : x.reel && x.b !== 2 && !y.sec ? '. <b>Pas de vente de secours chez Bitvavo</b>' : ''}.</p>` : ''}</div>`;
+    ${tendance(y.s)}${R.grapheRobot(x.b, z)}${vente ? `<p>${vente}</p>` : ''}${y.le ? `<p class="tq">Achat ${esc(R.quand(y.le))}${typeof y.sec === 'number' ? `. Vente de secours posée chez Bitvavo à ${R.prix(y.sec)}` : x.reel && x.b !== 2 && !y.sec ? '. <b>Pas de vente de secours chez Bitvavo</b>' : ''}.</p>` : ''}</div>`;
 }
 function votesHTML(){
   const w = R.attente2(); if (!w) return ''; const n = w.filter(x => x[1]).length;
