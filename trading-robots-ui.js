@@ -1,0 +1,141 @@
+// mon-ecran-version: b9b066fc
+/* Page Trading, section Robots (v236, maquette « Robots simplifiés » validée le 01/01/2027) : un tableau de bord, une fiche par robot, puis « Comparer » qui range le reste.
+   Les nombres viennent de Robots.resume() (trading-calcul.js), le même calcul que le widget de KiosK. La page ne fait que lire : « Agir » donne la commande à coller sur le serveur.
+   Commandes : /opt/robots/robots.py (robots-commandes, robotm 1.1). Si elles changent là-bas, changer ACTIONS. */
+const RobotsUI = (() => {
+const R = Robots, IU = {haut:'<path d="M5 19L19 5M9 5h10v10"/>', bas:'<path d="M5 5l14 14M9 19h10V9"/>', suite:'<path d="M9 5l7 7-7 7"/>'};
+const fl = (d, k = '') => `<svg class="rb-ic ${k}" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const pastille = st => `<span class="rb-st ${st}"><i></i>${TradingCalcul.STATUTS[st]}</span>`;
+const tendance = s => { const v = R.sur24(s); return v == null ? '' : `<span class="rb-te ${v < 0 ? 'down' : 'up'}">${fl(v < 0 ? IU.bas : IU.haut)}${v < 0 ? 'En baisse' : 'En hausse'}, ${R.sp(v)} en 24 h</span>`; };
+const mots = ['Aucun', 'Un', 'Deux', 'Trois', 'Quatre', 'Cinq'], nomR = b => 'Robot ' + (b === 'm' ? 'M' : b);
+const lien = (v, t, s) => `<button type="button" class="tr-f" data-aller="${v}"><span><b>${t}</b><small>${s}</small></span>${fl(IU.suite, 'go')}</button>`;
+const paie = x => x.cout ?? x.v, de = n => (/^[AEIOUÉH]/.test(n) ? 'd’' : 'de ') + esc(n);
+let ACT = -1, TOUS = false, PERC2 = 'vrai';
+
+/* petite courbe des 24 dernières heures */
+function mini(s){
+  const l = R.trace(s, 0).map(x => x[1]); if (l.length < 4) return ''; const a = Math.min(...l), e = Math.max(...l) - a || 1, P = l.map((v, i) => [2 + i / (l.length - 1) * 78, 31 - (v - a) / e * 28]), z = P[P.length - 1], k = (R.sur24(s) ?? 0) < 0 ? 'down' : 'up';
+  return `<svg class="rb-mi ${k}" viewBox="0 0 84 34" aria-hidden="true"><polyline points="${P.map(p => p.map(v => v.toFixed(1)).join()).join(' ')}"/><circle cx="${z[0]}" cy="${z[1].toFixed(1)}" r="3"/></svg>`;
+}
+/* ce qu'il attend pour acheter, en une phrase */
+function attend(x){
+  if (x.st === 'arret') return ''; if (x.b === 'm') return x.usdc >= 6 ? `${R.nb(x.usdc, 2)} USDC prêts pour ton prochain achat.` : 'Sa caisse est vide : pour la remplir, voir « Agir ».';
+  if (x.b === 1){ const w = R.attente1(); return !w || !w.nom ? 'Il attend qu’une crypto dépasse son plus haut récent.' : w.signal ? `Signal d’achat sur ${esc(w.nom)}.` : w.manque > 0 ? `Le plus proche d’un achat : ${esc(w.nom)}, s’il monte encore de ${R.nb(w.manque, 1)} %.` : `${esc(w.nom)} est au-dessus de son seuil, à confirmer.`; }
+  if (x.b === 2){ const w = R.attente2(), n = w && w.filter(y => y[1]).length; return !w ? 'Il attend que le Bitcoin remonte.' : `${n ? `${n} oui sur 4` : 'Aucun oui sur 4'} pour le Bitcoin. ${n >= 2 ? 'Il devrait acheter à sa prochaine décision, cette nuit.' : 'Il lui en faut 2 pour acheter.'}`; }
+  const h = new Date(Math.floor(Date.now() / 36e5 + 1) * 36e5).getHours(); return `Prochaine décision à ${h} h.`;
+}
+function phrase(T){
+  const pb = T.L.filter(x => x.st !== 'actif'), n = T.L.length, L = T.L.filter(x => x.mises.length), f = L.some(x => !x.reel), vieux = Date.now() / 1000 - T.t;
+  if (vieux > 75 * 60) return `Plus de nouvelles du serveur depuis ${R.duree(vieux)}. Ce qu’ils détiennent a pu changer.`;
+  if (pb.length) return pb.map(x => `${x.nom} ${{muet:'ne répond plus', pause:'est en pause', arret:'est arrêté'}[x.st]}.`).join(' ');
+  const ont = !L.length ? 'Aucun n’a d’argent misé en ce moment.' : L.length === 1 ? `Seul ${L[0].nom.toLowerCase().replace(' m', ' M')} a misé${f ? ', en argent fictif' : ''}.` : `${mots[L.length] || L.length} ont de l’argent misé${f ? ', dont un fictif' : ''}.`;
+  return `${n > 1 ? `Tes ${n} robots tournent.` : 'Ton robot tourne.'} ${ont}`;
+}
+function carte(x){
+  const bas = x.mises.map(y => `<span class="rb-mise"><span><span class="l"><b>${R.eur(paie(y))}</b> sur <b>${esc(y.nom)}</b></span>${tendance(y.s)}</span>${mini(y.s)}</span>`).join('') || `<span class="rb-rien"><b>Rien de misé.</b> ${x.st === 'actif' ? attend(x) : ''}</span>`;
+  return `<button type="button" class="rb-c" data-aller="robot" data-arg="${x.b}"><span class="h"><span><b class="n">${x.nom}</b>${pastille(x.st)}</span><b class="grand">${x.v == null ? '–' : R.eur(x.v)}</b></span>
+    <span class="h2"><span>${x.genre}</span>${x.g == null ? '' : `<b class="${R.cl(x.g)}">${R.se(x.g)}</b>`}</span>${x.mot ? `<span class="rb-rien">${esc(x.mot)}</span>` : ''}${bas}<span class="rb-go">Gérer ${x.nom}${fl(IU.suite)}</span></button>`;
+}
+
+/* ---------- tableau de bord ---------- */
+function tableau(){
+  if (!R.relie) return entete('Robots') + `<div class="wrap">${R.lierHTML()}</div>`;
+  const T = R.resume(), b = `<button class="ib${TOURNE > 0 ? ' spin' : ''}" id="refreshBtn" type="button" aria-label="Actualiser">${ic('<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>')}</button>`, tete = `<div class="tr-tete">${versKiosk}<h1 class="p">Robots</h1>${b}</div>`;
+  if (!T) return `<div class="tr-hero"><div class="in">${tete}<p class="tr-ph">${R.chargeA && !TOURNE ? 'Le serveur n’a encore rien envoyé.' : 'Lecture du résumé…'}</p></div></div><div class="wrap">${panne()}${pied()}</div>`;
+  const part = T.repos == null || T.mise + T.repos <= 0 ? null : T.mise / (T.mise + T.repos) * 100;
+  return `<div class="tr-hero"><div class="in">${tete}<div><span class="rb-t">Argent misé en ce moment</span><div class="tr-mt"><span class="grand">${R.eur(T.mise)}</span>${T.gain == null ? '' : `<b class="rb-g ${T.gain < -.004 ? 'per' : T.gain > .004 ? 'gag' : ''}">${R.se(T.gain)}</b>`}</div></div>
+    ${part == null ? '' : `<div><div class="rb-b" aria-hidden="true"><i style="width:${part.toFixed(1)}%"></i><i></i></div><div class="rb-l"><span>Misé</span><span>${R.eur(T.repos)} au repos</span></div></div>`}<p class="rb-ph">${phrase(T)}</p></div></div>
+    <div class="wrap rb">${panne()}<div class="rb-cs">${T.L.map(carte).join('')}</div><button type="button" class="lk rb-co" data-aller="comparer">Comparer les robots${fl(IU.suite)}</button></div>`;
+}
+const panne = () => { const l = R.panne; return l ? `<div class="al" role="status">${ic('<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.01"/>')}<span>${esc(l)}</span></div>` : ''; };
+const pied = () => '<p class="pied">Lecture seule : cette page ne peut rien acheter ni vendre. <button type="button" data-oublier>Retirer le code</button></p>';
+
+/* ---------- fiche d'un robot ---------- */
+const DIT = {1:'Achète quand une crypto dépasse son plus haut récent. Argent réel.', 2:'Suit la tendance longue du Bitcoin. Argent réel.', 3:'Imite les meilleurs coups du passé. Argent fictif.', m:'Tu choisis l’achat, il s’occupe de la vente. Argent réel.'};
+function actions(x){
+  const c = 'robot' + x.b, a = x.st === 'actif' || x.st === 'muet', L = [], mis = x.mises.length, reprise = ['Le remettre en route', `${c} reprendre`, 'Il peut de nouveau acheter et vendre. Il te demandera d’écrire REPRENDRE.'];
+  if (x.b === 3) return [a ? ['Mettre en pause', 'robot3 arreter', 'Arrête son jeu fictif. Aucun argent réel n’est concerné.'] : ['Le remettre en route', 'robot3 demarrer', 'Relance son jeu fictif.'], ['Voir son état', 'robot3 etat', 'Affiche sa caisse et ses derniers ordres.'], ['Voir ce qu’il a appris', 'robot3 lecon', 'Affiche sa leçon et son contrôle sur 180 jours.']];
+  if (!a) L.push(reprise);
+  if (x.b === 'm' && a) L.push(['Acheter une crypto', 'robotm achat btc', 'Change btc en eth, sol, xrp ou ada. Il te demande de confirmer avant d’acheter.']);
+  if (x.b === 1 && a) L.push(['Mettre en pause', 'robot1 pause', 'Il n’achète plus, mais il surveille toujours ses ventes.']);
+  if (x.b === 1 && a && mis > 1) for (const y of x.mises) L.push([`Vendre seulement ${esc(y.nom)}`, `robot1 vendre ${esc(y.s)}`, `Il garde le reste et continue. Il te demandera d’écrire VENDRE ${esc(y.s)}.`]);
+  if (mis) L.push(x.b === 'm' ? ['Vendre', 'robotm vendre', 'Il te demande quoi vendre, puis reste en route.'] : ['Tout vendre', `${c} vendre`, 'Vend au prix du moment, puis reste à l’arrêt. Il te demandera d’écrire VENDRE.']);
+  if (x.b === 'm' && a) L.push(['Remplir sa caisse', 'robotm caisse', 'Lui donne les USDC du compte qui ne sont à aucun robot. Il te demandera d’écrire CAISSE.']);
+  if (x.st !== 'arret') L.push(['Tout arrêter d’urgence', `${c} stop`, `Plus aucun ordre, ni achat ni vente.${mis ? ' Il garde ce qu’il détient, sans surveiller la baisse.' : ''}`]);
+  L.push(['Voir son état', `${c} etat`, 'Affiche sa caisse et ce qu’il détient.']); return L;
+}
+function agir(x){
+  return `<div class="card rb-ag"><h2>Agir</h2><div>${actions(x).map(([t, c, d], i) => `<div class="a"><button type="button" data-agir="${i}" aria-expanded="${ACT === i}">${t}<span>${ACT === i ? 'Fermer' : 'Commande'}</span></button>${ACT === i ? `<div class="d"><div class="z"><code>${c}</code><button type="button" data-copier="${c}">Copier</button></div><p class="tq">À coller sur le serveur. ${d}</p></div>` : ''}</div>`).join('')}</div></div>`;
+}
+/* la courbe depuis l'achat, avec le seuil de vente */
+function graphique(y){
+  const l = R.trace(y.s, y.le ? y.le * 1000 : 0); if (l.length < 4) return `<p class="tq">${R.erreur ? esc(R.erreur) : 'Lecture de la courbe…'}</p>`;
+  const W = 310, h = 132, st = y.stop, V = l.map(x => x[1]), lo0 = Math.min(...V), hi = Math.max(...V), lo = st ? Math.min(lo0, st) : lo0, e = hi - lo || hi * .01, a = lo - e * .06, z = hi + e * .08, t0 = l[0][0], t1 = l[l.length - 1][0], X = t => 5 + (t - t0) / (t1 - t0 || 1) * (W - 11), Y = v => 6 + (h - 12) * (1 - (v - a) / (z - a));
+  const fin = l[l.length - 1], ia = y.le ? l.findIndex(x => x[0] >= y.le * 1000) : -1, i0 = ia < 0 ? -1 : ia; let o = '';
+  if (st){ const ys = Y(st), loin = (d, f) => Math.min(...l.filter(x => X(x[0]) >= d && X(x[0]) <= f).map(x => ys - Y(x[1])), 1e9), gau = loin(0, 90) >= loin(W - 90, W);
+    o += `<line x1="0" x2="${W}" y1="${ys.toFixed(1)}" y2="${ys.toFixed(1)}" class="s"/><text x="${gau ? 0 : W}" y="${(Math.max(loin(0, 90), loin(W - 90, W)) > 22 || ys > h - 16 ? ys - 7 : ys + 16).toFixed(1)}" text-anchor="${gau ? 'start' : 'end'}" class="r">Il vend ici</text>`; }
+  o += `<polyline points="${l.map(x => X(x[0]).toFixed(1) + ',' + Y(x[1]).toFixed(1)).join(' ')}" class="c"/>`;
+  if (i0 >= 0){                                                                                             // « Achat » : à l'endroit où il gêne le moins la courbe et le trait de vente
+    const px = X(l[i0][0]), py = Y(l[i0][1]), fin1 = l.flatMap((q, i) => i ? [0, .25, .5, .75].map(f => [X(l[i - 1][0]) + (X(q[0]) - X(l[i - 1][0])) * f, Y(l[i - 1][1]) + (Y(q[1]) - Y(l[i - 1][1])) * f]) : []), pos = [[0, 21], [0, -12], [-32, 16], [32, 16], [-32, -8], [32, -8], [0, -24], [0, 30]].map(([dx, dy], k) => { const x = Math.min(W - 22, Math.max(22, px + dx)), y = py + dy, gene = fin1.filter(q => Math.abs(q[0] - x) < 23 && q[1] > y - 14 && q[1] < y + 4).length; return {x, y, n:gene * 3 + (st && y > Y(st) - 24 ? 9 : 0) + (y > h || y < 10 ? 20 : 0) + k * .1}; }).sort((p, q) => p.n - q.n)[0];
+    o += `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="5" class="a"/><text x="${pos.x.toFixed(1)}" y="${pos.y.toFixed(1)}" text-anchor="middle">Achat</text>`; }
+  o += `<circle cx="${X(fin[0]).toFixed(1)}" cy="${Y(fin[1]).toFixed(1)}" r="5" class="z"/>`;
+  return `<svg class="rb-gr" viewBox="0 0 ${W} ${h}" role="img" aria-label="${esc(y.nom)} : ${R.prix(fin[1])}.${st ? ` Seuil de vente : ${R.prix(st)}.` : ''}">${o}</svg>`;
+}
+function mise(x, y){
+  const s3 = x.b === 3 ? R.sortie3() : null, z = s3 ? {...y, stop:s3.stop} : y, m = z.stop && y.px ? (1 - z.stop / y.px) * 100 : null, votes = x.b === 2 ? R.attente2() : null;
+  const heure = s3 && new Date(s3.fin).toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'}), passe = m != null && m <= 0;
+  const vente = x.st === 'arret' ? 'À l’arrêt, il ne vendra pas tout seul.' : passe ? 'Le cours est passé sous son seuil : il devrait vendre.' : m != null ? `Il vendra si le cours redescend de <b>${R.nb(m, 1)} %</b>${s3 ? `, ou à ${heure} au plus tard` : ''}. Ce seuil monte avec le cours.` : x.b === 2 ? `Il décide une fois par nuit.${votes ? ` En ce moment : ${votes.filter(v => v[1]).length} oui sur 4.` : ''}` : '';
+  return `<div class="rb-c fi"><div class="h"><div><h2>Misé sur ${esc(y.nom)}</h2><small>${y.cout == null ? `Vaut ${R.eur(y.v)}` : `${R.eur(y.cout)} devenus ${y.v == null ? '–' : R.eur(y.v)}`}</small></div><div class="d">${y.g == null ? '' : `<b class="grand ${R.cl(y.g)}">${R.se(y.g)}</b>`}</div></div>
+    ${tendance(y.s)}${graphique(z)}${vente ? `<p>${vente}</p>` : ''}${y.le ? `<p class="tq">Achat ${esc(R.quand(y.le))}${typeof y.sec === 'number' ? `. Vente de secours posée chez Bitvavo à ${R.prix(y.sec)}` : x.reel && x.b !== 2 && !y.sec ? '. <b>Pas de vente de secours chez Bitvavo</b>' : ''}.</p>` : ''}</div>`;
+}
+function votesHTML(){
+  const w = R.attente2(); if (!w) return ''; const n = w.filter(x => x[1]).length;
+  return `<div class="rb-v" aria-hidden="true">${w.map((x, i) => `<i class="${i < n ? 'o' : ''}"></i>`).join('')}</div><div><b class="t">${n} oui sur 4 : le Bitcoin est-il…</b>${w.map(([j, oui, e]) => `<div class="tr-f"><span>Plus haut qu’il y a ${j} jours</span><b class="${oui ? 'up' : 'flat'}">${oui ? 'Oui' : 'Non'}, ${R.sp(e)}</b></div>`).join('')}</div>`;
+}
+function fiche(b){
+  const T = R.relie && R.resume(), x = T && T.L.find(y => String(y.b) === String(b)), haut = `<div class="tr-tete rb-tt"><button class="rb-re" type="button" data-aller="robots">${ic('<path d="M15 5l-7 7 7 7"/>')}Robots</button>${x ? pastille(x.st) : ''}</div>`;
+  if (!x) return haut + `<div class="wrap"><p class="tq">${R.relie ? 'Ce robot n’a encore rien envoyé.' : 'Relie d’abord cet appareil aux robots.'}</p></div>`;
+  const O = R.ordres(x.b), n = TOUS ? 40 : 3, jO = t => { const d = new Date(t * 1000); return d.toLocaleDateString('fr-CA') === new Date().toLocaleDateString('fr-CA') ? 'Auj.' : R.jm(d); }, ch = (v, t, k = '') => `<div><b class="${k}">${v}</b><span>${t}</span></div>`;
+  const repos = x.b === 2 ? 'Ses euros sont au repos.' : x.b === 3 ? '' : 'Son argent est au repos.';
+  return haut + `<div class="wrap rbf"><div><h1>${x.nom}</h1><p class="de">${DIT[x.b]}</p></div>${x.mot ? `<div class="al" role="status">${ic('<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.01"/>')}<span>${esc(x.mot)}</span></div>` : ''}
+    ${x.mises.map(y => mise(x, y)).join('')}${!x.mises.length ? `<div class="rb-c fi"><div><h2>Rien de misé</h2><p>${repos} ${attend(x)}</p></div>${x.b === 2 ? votesHTML() : ''}</div>` : x.b === 2 ? `<div class="rb-c fi">${votesHTML()}</div>` : ''}
+    <div class="rb-s"><h2>Depuis le départ</h2><div class="stats">${ch(x.v == null ? '–' : R.eur(x.v), `pour ${R.nb(x.dep, x.dep % 1 ? 2 : 0)} € au départ`)}${ch(x.g == null ? '–' : R.se(x.g), 'gain ou perte', x.g == null ? '' : R.cl(x.g))}${x.nv == null ? '' : x.nv ? ch(`${x.ng} sur ${x.nv}`, x.ng > 1 ? 'ventes gagnantes' : 'vente gagnante') : ch('0', 'vente')}</div></div>
+    ${O.length ? `<div class="rb-s"><div class="tr-h"><h2>Derniers ordres</h2>${O.length > 3 ? `<button class="lk" type="button" data-ordres>${TOUS ? 'Réduire' : 'Tout voir'}</button>` : ''}</div><div>${O.slice(0, n).map(o => `<details class="rb-o"><summary><span>${esc(jO(o.t))}</span><span>${o.a ? 'Achat' : 'Vente'} ${de(R.NOMS[o.p] || o.p)}${o.essai ? ' (essai)' : ''}</span><b class="${o.a || o.g == null ? '' : R.cl(o.g)}">${o.a || o.g == null ? (o.e == null ? '' : R.eur(o.e)) : R.se(o.g)}</b></summary><p class="tq">${esc(maj1(R.quand(o.t)))}${o.x ? `, à ${R.prix(o.x)}` : ''}.${o.txt ? ` ${esc(o.txt.replace(/\.*$/, ''))}.` : ''}</p></details>`).join('')}</div></div>` : ''}
+    ${x.b === 3 && R.d.eleve ? `<div class="tr-l">${lien('eleve', 'Ce qu’il regarde en direct', 'Ses notes, sa leçon et tous ses ordres')}</div>` : ''}${agir(x)}</div>`;
+}
+const maj1 = s => s ? s[0].toUpperCase() + s.slice(1) : '';
+
+/* ---------- comparer, et tout ce qui est rangé dessous ---------- */
+function barres(L){
+  const hi = Math.max(0, ...L.map(x => x.p)), lo = Math.min(0, ...L.map(x => x.p)), e = hi - lo || 1, z = -lo / e * 100;
+  return `<div class="rb-ba">${[...L].sort((a, b) => b.p - a.p).map(x => `<div class="tr-d"><span><b class="s">${x.n}</b>${x.s ? `<small>${x.s}</small>` : ''}</span><span class="v"><b class="${R.cl(x.p)}">${R.sp(x.p)}</b> ${R.se(x.e)}</span><span class="tr-z" style="--z:${z.toFixed(2)}%"><i class="${x.p >= 0 ? 'g' : 'p'}" style="left:${(x.p >= 0 ? z : z - Math.abs(x.p) / e * 100).toFixed(2)}%;width:${(Math.abs(x.p) / e * 100).toFixed(2)}%"></i></span></div>`).join('')}</div>`;
+}
+const GARDE = 'si tu avais juste acheté du Bitcoin';
+function comparer(){
+  const T = R.resume(), a = R.d.direct || {}, t = R.d.tem && R.d.tem.mois, n = R.DEPART, vrai = T ? T.L.filter(x => x.g != null).map(x => ({n:x.nom, p:x.g / x.dep * 100, e:x.g, s:x.reel ? '' : 'argent fictif'})) : [];
+  if (a.btc && a.btc.val) vrai.push({n:'Bitcoin gardé', p:(a.btc.val - n) / n * 100, e:a.btc.val - n, s:GARDE});
+  const mois = t ? [['Robot 1', t.r1 && t.r1.g, ''], ['Robot 2', t.r2 && t.r2.g, ''], ['Bitcoin gardé', t.r2 && t.r2.btc, GARDE]].filter(x => x[1] != null).map(([k, v, s]) => ({n:k, p:v / n * 100, e:v, s})) : [], rejoue = PERC2 === 'mois' && mois.length, V = vrai.length && T ? (T.L.find(x => x.b === 1) || {}).nv : null;
+  return retour('Comparer', 'robots') + `<div class="wrap rbf">${mois.length ? seg([['vrai', 'Depuis le départ'], ['mois', '30 jours rejoués']], 'rbper', rejoue ? 'mois' : 'vrai', 'Période') : ''}
+    <p class="de">${rejoue ? 'Ce que leurs règles auraient donné sur les 30 derniers jours, pour 50 €.' : 'Ce que chaque robot a gagné ou perdu, pour de vrai, depuis son départ.'}</p>${(rejoue ? mois : vrai).length ? barres(rejoue ? mois : vrai) : '<p class="tq">Pas encore de résultat.</p>'}
+    ${!rejoue && V != null && V < 30 ? `<p class="tq">Trop tôt pour conclure : ${V} vente${V > 1 ? 's' : ''} de robot 1, il en faut au moins 30.</p>` : ''}
+    <div class="rb-s"><h2>Pour aller plus loin</h2><div>${lien('duel', 'Jour par jour', 'La courbe de robot 1, de robot 2 et du Bitcoin')}${lien('journal', 'Journal complet', 'Chaque ordre et chaque décision, avec sa raison')}${lien('temoin', 'Le joueur parfait', 'Ce que les règles ont laissé passer')}${lien('avis', 'Avis de Claude', 'Un avis par semaine, sans aucun ordre')}${lien('compte', 'Ton compte Bitvavo', 'Ce qu’il contient, et le contrôle des calculs')}</div></div></div>`;
+}
+const journal = () => { const j = ['ordres', 'dec'].includes(JRN) ? JRN : 'tout'; return retour('Journal', 'comparer') + `<div class="wrap">${seg([['tout', 'Tout'], ['ordres', 'Ordres'], ['dec', 'Décisions']], 'jrn', j, 'Filtrer le journal')}${j === 'ordres' ? R.opsHTML() : j === 'dec' ? R.decHTML() : journalHTML(40)}</div>`; };
+const duel = () => retour('Jour par jour', 'comparer') + `<div class="wrap">${R.duelHTML()}</div>`, avis = () => retour('Avis de Claude', 'comparer') + `<div class="wrap">${R.iaHTML()}</div>`;
+const compte = () => retour('Ton compte Bitvavo', 'comparer') + `<div class="wrap">${R.cryptosHTML() || '<p class="tq">Pas encore de solde reçu.</p>'}${R.verifHTML()}${pied()}</div>`;
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-agir],[data-copier],[data-ordres],[data-rbper]'); if (!t) return; const d = t.dataset;
+  if (d.copier){ (navigator.clipboard ? navigator.clipboard.writeText(d.copier) : Promise.reject()).then(() => { t.textContent = 'Copié'; }).catch(() => { const c = t.previousElementSibling, s = getSelection(), r = document.createRange(); r.selectNodeContents(c); s.removeAllRanges(); s.addRange(r); t.textContent = 'À copier'; }); return; }
+  if (d.agir) ACT = ACT === +d.agir ? -1 : +d.agir; else if ('ordres' in d) TOUS = !TOUS; else PERC2 = d.rbper; rendre();
+});
+/* une ligne pour Ensemble */
+const ligne = () => { const T = R.resume(); return !T ? '' : `${R.eur(T.mise)} misés, ${T.actifs} sur ${T.L.length} actifs`; };
+/* alertes pour Ensemble : argent réel seulement */
+function alertes(){
+  const T = R.resume(), l = R.panne ? [esc(R.panne)] : []; if (!T) return l; const v = Date.now() / 1000 - T.t;
+  if (v > 75 * 60) return [...l, `<b>Plus de nouvelles des robots depuis ${R.duree(v)}.</b> ${T.L.some(x => x.reel && x.mises.length) ? 'Les ventes de secours posées chez Bitvavo restent actives.' : 'Vérifie que le serveur est allumé.'}`];
+  return [...l, ...T.L.filter(x => x.reel && x.st !== 'actif').map(x => `<b>${x.nom} : ${TradingCalcul.STATUTS[x.st].toLowerCase()}.</b> ${esc(x.mot)}`)];
+}
+return {alertes, tableau, fiche, comparer, journal, duel, avis, compte, ligne, neuf(){ ACT = -1; TOUS = false; }};
+})();

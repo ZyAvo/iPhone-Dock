@@ -1,4 +1,4 @@
-// mon-ecran-version: 6f6fd2ea
+// mon-ecran-version: 36c4e370
 /* Page Trading : partie « placements » (v223 ; jusqu'à la v222 : invest.html). Calculs, fenêtres, verrou et synchro ; l'affichage est dans trading.js.
    ========== Réglages lus aussi par la tâche GitHub « Marchés » (outils/marches-data.mjs) ==========
    INDICES : le tableau « Marchés » (accueil:true → affiché aussi dans le widget de l'accueil).
@@ -91,7 +91,7 @@ const syncMaintenant = async () => { if (window.Synchro && Synchro.actif() && aw
 let syncFaite = false;                                    // v221 : les versements programmés attendent la première synchro, puis chaque relecture des cours
 const saveL = () => { LS.set('invest:lignes', LIGNES); syncPlusTard(); }, saveR = () => { LS.set('invest:reglages', REG); syncPlusTard(); };
 
-const num = v => { if (v == null || v === '') return null; const n = parseFloat(String(v).replace(/\s| |€/g, '').replace(',', '.')); return isFinite(n) ? n : null; };
+const {num, jourDe, opsDe, serie, at} = TradingCalcul, {quoteOf, FX, fxOf, valeur} = TradingCalcul.placements(() => M);   // v236 : calculs communs avec le widget de KiosK (trading-calcul.js)
 const fmt = (v, d = 0) => v == null || !isFinite(v) ? '—' : v.toLocaleString('fr-FR', {minimumFractionDigits:d, maximumFractionDigits:d});
 const masked = () => verrouActif() && !ouvert();          // fermé : montants masqués et rien n'est modifiable
 const bloque = () => masked();
@@ -103,23 +103,8 @@ const cls = x => x == null || !isFinite(x) || Math.abs(x) < 5e-5 ? 'flat' : x > 
 const perLabel = p => { const m = /^(\d{4})-(\d{2})$/.exec(p || ''); return m ? new Date(+m[1], +m[2] - 1, 1).toLocaleDateString('fr-FR', {month:'short', year:'numeric'}) : p ? new Date(p).toLocaleDateString('fr-FR', {day:'numeric', month:'short'}) : ''; };
 
 /* ========== Cours ========== */
-const quoteOf = code => {
-  if (!M || !M.cours || !code) return null;
-  const k = String(code).trim().toUpperCase();
-  return M.cours[code] || Object.values(M.cours).find(c => (c.s || '').toUpperCase() === k || (c.isin || '').toUpperCase() === k) || null;
-};
-const serie = c => c && c.t ? c.t.map((d, i) => [c.t0 + d, c.c[i]]) : [];
-function at(s, d){ let lo = 0, hi = s.length - 1, r = null; while (lo <= hi){ const m = (lo + hi) >> 1; if (s[m][0] <= d){ r = s[m][1]; lo = m + 1; } else hi = m - 1; } return r; }
-const FX = () => { const e = quoteOf('EURUSD=X'); return e ? {px:e.px, s:serie(e)} : null; };
-function fxOf(cur, d){                                   // facteur pour passer de la devise de cotation à l'euro
-  if (!cur || cur === 'EUR') return 1;
-  if (cur === 'USD'){ const f = FX(); if (!f) return null; const r = d == null ? f.px : (at(f.s, d) ?? f.px); return r ? 1 / r : null; }
-  return null;
-}
 /* v220 : opérations notées sur une ligne (ops) : {id, d:'AAAA-MM-JJ', q:parts (vente < 0), m:euros (retrait < 0), a:1 si elle a changé la ligne, c:effet sur le prix de revient}.
    La quantité et la valeur de la ligne restent celles d'aujourd'hui ; les opérations servent à retrouver celles d'une date passée. */
-const jourDe = d => Math.floor(Date.parse(d) / DAY);
-const opsDe = l => Array.isArray(l.ops) ? l.ops.filter(o => isFinite(jourDe(o.d)) && isFinite(o.m)) : [];
 const partsLe = (l, d) => Math.max(0, (num(l.qte) || 0) - opsDe(l).reduce((s, o) => s + (jourDe(o.d) > d ? o.q || 0 : 0), 0));
 const manuelLe = (l, d) => Math.max(0, (num(l.valeur) || 0) - opsDe(l).reduce((s, o) => s + (jourDe(o.d) > d ? o.m : 0), 0));
 const fluxDe = (L, d0) => L.flatMap(l => opsDe(l).map(o => ({d:jourDe(o.d), m:o.m}))).filter(x => x.d > d0);
@@ -127,15 +112,6 @@ const fluxDe = (L, d0) => L.flatMap(l => opsDe(l).map(o => ({d:jourDe(o.d), m:o.
 function gainPeriode(v0, v1, flux, d0, d1){
   const f = flux.reduce((s, x) => s + x.m, 0), e = v1 - v0 - f, base = v0 + flux.reduce((s, x) => s + x.m * Math.max(0, d1 - x.d) / Math.max(1, d1 - d0), 0);
   return {e, f, v:base > 1 ? e / base : null};
-}
-function valeur(l){
-  if (l.type === 'manuel') return {v:num(l.valeur), prev:num(l.valeur), manuel:true};          // un versement noté aujourd'hui ne compte pas comme une hausse
-  const c = quoteOf(l.code), q = num(l.qte);
-  if (!c || q == null) return {v:num(l.valeur), prev:num(l.valeur), absent:true};
-  const f = fxOf(c.cur);
-  if (f == null) return {v:null, prev:null, devise:c.cur, c};
-  const jc = Math.floor((c.at || Date.now()) / DAY), auj = opsDe(l).filter(o => jourDe(o.d) >= jc), qa = auj.reduce((s, o) => s + (o.q || 0), 0), ma = auj.reduce((s, o) => s + o.m, 0);
-  return {v:q * c.px * f, prev:(q - qa) * (c.prev ?? c.px) * f + ma, c, f};
 }
 const vide = l => l.type === 'cote' && num(l.qte) === 0;                     // v224 : fonds programmé, premier achat pas encore passé
 const cout = l => vide(l) ? 0 : l.compte === 'ct' ? (num(l.qte) != null && num(l.pru) != null ? num(l.qte) * num(l.pru) : null) : num(l.investi);

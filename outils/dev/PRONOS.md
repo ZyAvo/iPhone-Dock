@@ -34,6 +34,10 @@ Un invité non inscrit voit la carte Règles et le formulaire.
   (plus petite somme des écarts |dom − réel| + |ext − réel| ; ex æquo : 3 chacun ; seul à avoir le bon résultat : 3). Calculé dans la page (`points`), d'après les pronos du match.
 - Badge « 🎯 +3 · le plus proche » en rugby ; stats et trophée Sniper : « pronos à 3 points ».
 
+## Pseudos trop proches (v236, Code.gs v236)
+- Inscription refusée (`existe`) si un joueur du groupe ne diffère que par un accent, une majuscule, un espace ou un tiret. `toutRegler` montre tout de suite une correction faite à la main dans le classeur.
+- **Mise en place** : Apps Script : remplacer tout `Code.gs`, Enregistrer, Déployer › Gérer les déploiements › ✏️ › Version : Nouvelle version › Déployer. Contient la v235.
+
 ## Serveur rapide (v235, Code.gs v235)
 - Les pronos sont gardés sur le téléphone puis envoyés ensemble (`parierLot`) ; les matchs finis sont réglés toutes les 30 min par `relancerTaches` (fonction `entretien`).
 - **Mise en place** : 1. déposer le lot v235 ; 2. Apps Script : remplacer tout `Code.gs`, Enregistrer, Déployer › Gérer les déploiements › ✏️ › Version : Nouvelle version › Déployer (l'adresse ne change pas). Le déclencheur de `relancerTaches` déjà posé suffit.

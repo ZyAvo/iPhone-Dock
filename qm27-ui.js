@@ -1,4 +1,4 @@
-// mon-ecran-version: 5dbda2b2
+// mon-ecran-version: 4cc71547
 /* QM27 (v83, lot 2 : v84, lot 3 : v85) — écrans : démarrage et emplacements, accueil du club, effectif et fiche joueur, tactique, match en direct,
    calendrier, classements, sauvegardes, aide. Moteur : qm27.js (window.QM) ; données : qm27-donnees.js (window.QMD).
    Sauvegarde : IndexedDB (base « qm27 », une partie par emplacement), sinon localStorage ; résumé des emplacements dans localStorage. */
@@ -162,12 +162,15 @@ async function envoyerNuage(n, auto){
   if (!txt) throw new Error('vide');
   const L = emplacements(), e = L[n] || {}, h = empreinteTxt(txt);
   if (auto && e.sync && e.sync.h === h) return {ok:true, rien:true};
-  const dist = await Synchro.fichierInfo('qm27-p' + n);
-  if (plusRecenteEnLigne(e, dist)){
-    if (auto){ proposerRecuperation(n, dist); return {ok:false}; }
-    if (!confirm(`La partie en ligne (${dist.info.club || '?'}, ${new Date(dist.maj).toLocaleString('fr-FR')}, ${dist.par}) est plus récente. L'écraser avec celle-ci ?`)) return {ok:false};
-  }
-  const r = await Synchro.fichierEcrire('qm27-p' + n, txt, {club:e.nomClub || '', manager:e.manager || '', saison:e.saison || '', date:e.date || null, id:MON_ID});
+  if (auto && NUAGE.enVol === h) return {ok:true, rien:true};                 // v236 : quitter le jeu déclenche deux fois la sauvegarde
+  const garde = dist => {
+    if (!plusRecenteEnLigne(e, dist)) return true;
+    if (auto){ proposerRecuperation(n, dist); return false; }
+    return confirm(`La partie en ligne (${dist.info.club || '?'}, ${new Date(dist.maj).toLocaleString('fr-FR')}, ${dist.par}) est plus récente. L'écraser avec celle-ci ?`);
+  };
+  NUAGE.enVol = h; let r; try{ r = await Synchro.fichierEcrire('qm27-p' + n, txt, {club:e.nomClub || '', manager:e.manager || '', saison:e.saison || '', date:e.date || null, id:MON_ID}, garde); }finally{ NUAGE.enVol = ''; }
+  if (r.refus) return {ok:false};
+  NUAGE.envoye = Date.now();
   const L2 = emplacements(); if (L2[n]){ L2[n].sync = {maj:r.maj, ici:L2[n].maj || Date.now(), h}; LS.ecrire(K_EMP, L2); }
   if (NUAGE.conflit === n) NUAGE.conflit = null;
   NUAGE.errEnvoi = ''; if (NUAGE.infos) NUAGE.infos[n] = {info:{club:e.nomClub || '', saison:e.saison || '', date:e.date || null, id:MON_ID}, maj:r.maj, par:r.par};
@@ -184,12 +187,13 @@ async function recupererNuage(n){
   M = W; EMP = n; X = null; LS.ecrire(K_DERNIER, n); NUAGE.conflit = null; NUAGE.propose = null;
   toast(`Partie récupérée dans l'emplacement ${n}`);
 }
-/* envoi automatique : 10 s après la dernière sauvegarde (une rafale de réglages = un seul envoi), tout de suite quand on quitte le jeu ; un échec se voit (une fois par message) */
+/* envoi automatique : 10 s après la dernière sauvegarde, mais pas plus d'un envoi toutes les 5 minutes (v236 : chaque envoi laisse une version de plus dans le dépôt), et tout de suite quand on quitte le jeu ; un échec se voit (une fois par message) */
+const DELAI_ENVOI = 5 * 60e3;
 function envoiAuto(n, immediat){
   if (!n || !autoSync() || !window.Synchro || !Synchro.actif()) return;
   clearTimeout(tNuage);
   const go = () => envoyerNuage(n, true).catch(signalerEchec);
-  if (immediat) go(); else tNuage = setTimeout(go, 10000);
+  if (immediat) go(); else tNuage = setTimeout(go, Math.max(10e3, (NUAGE.envoye || 0) + DELAI_ENVOI - Date.now()));
 }
 function signalerEchec(e){
   const m = e && e.message === 'verrou' ? 'Partie non envoyée en ligne : synchronisation verrouillée (Plus › Sauvegardes, ton code)' : 'Partie non envoyée en ligne : ' + msgSync(e);

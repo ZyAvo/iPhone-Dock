@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="mon-ecran-version" content="3890c000">
+<meta name="mon-ecran-version" content="88bd0d94">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pronos</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -20,7 +20,7 @@ img{max-width:100%}
 <script src="config/config.js"></script>
 <script src="noyau.js?v=a14fc96b"></script>
 <script src="themes.js?v=094a2533"></script>
-<script src="synchro.js?v=848eea30"></script>
+<script src="synchro.js?v=fe06cc63"></script>
 <script>/* page désactivée dans Réglages › Pages et widgets : on s'arrête là (aucun chargement) */Noyau.accueil.garde('pronos');</script>
 <link rel="preload" href="polices/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="commun.css?v=0d005bbb">
@@ -1810,6 +1810,7 @@ document.addEventListener('submit', async e => {
   if (SIM && AMIS.includes(pseudo)) return msg('Pseudo déjà pris dans ce groupe.');
   try{ const r = await BASE.inscrire(pseudo, pin, groupe, avTexte(CHOIX));
     if (!r.ok){ if (r.err === 'pris' && !SIM){ PRE.g = groupe; PRE.p = pseudo; $('#iMsg').innerHTML = 'Ce pseudo existe déjà dans le groupe. <button type="button" class="btn" data-reco="1">C\'est moi : me reconnecter</button>'; return; }
+      if (r.err === 'existe'){ PRE.g = groupe; PRE.p = r.pseudo; $('#iMsg').innerHTML = `Ce joueur existe déjà : « ${esc(r.pseudo)} ». Choisis un pseudo plus différent. <button type="button" class="btn" data-reco="1">C'est moi : me reconnecter</button>`; return; }   // v236
       return msg(r.err === 'pris' ? 'Ce pseudo existe déjà dans le groupe : mauvais code ?' : 'Inscription refusée.'); }
     oublierLien(); actualiser(); }catch{ msg('Serveur des pronos injoignable.'); }
 });

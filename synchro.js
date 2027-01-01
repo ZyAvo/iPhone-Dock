@@ -1,4 +1,4 @@
-// mon-ecran-version: 848eea30
+// mon-ecran-version: fe06cc63
 /* Mon Écran — synchronisation chiffrée entre tes appareils (iPhone, PC…).
    - Un fichier chiffré (synchro/mon-ecran.json, branche « synchro » de ton dépôt GitHub) contient tes placements,
      versements, réglages d'investissement et le Coffre. Sans la phrase secrète, c'est un bloc illisible.
@@ -262,11 +262,13 @@ window.Synchro = {
     let texte; try{ texte = await dechiffrerTexte(s.cle, d.fichier); }catch{ throw new Error('phrase'); }
     return {texte, info:d.fichier.info || {}, maj:d.fichier.maj, par:d.fichier.par};
   },
-  async fichierEcrire(nom, texte, info){
+  /* garde(d) : reçoit ce qui est en ligne (ou null), avant d'écrire ; false = on n'écrit pas (v236 : évite une lecture à part, l'envoi en quittant le jeu va plus vite) */
+  async fichierEcrire(nom, texte, info, garde){
     const s = await sessionCle(); if (!s) throw new Error('verrou');
     const chemin = cheminFichier(nom);
     for (let essai = 0; essai < 3; essai++){
       const d = await lireDistant(s.jeton, chemin);
+      if (garde && !garde(d ? {info:d.fichier.info || {}, maj:d.fichier.maj, par:d.fichier.par} : null)) return {ok:false, refus:true};
       const f = {v:1, ...(await chiffrerTexte(s.cle, texte)), info:info || {}, maj:new Date().toISOString(), par:appareil()};
       try{ await ecrireDistant(s.jeton, f, d ? d.sha : null, chemin); return {ok:true, maj:f.maj, par:f.par}; }
       catch(e){ if (e.message === 'conflit') continue; throw e; }

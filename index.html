@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="mon-ecran-version" content="3d400638">
+<meta name="mon-ecran-version" content="1c66f083">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mon Écran</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -295,48 +295,23 @@ html.desk .w-sport{display:none!important}
 html:not(.desk) .app-btn.live-app:not(.live-tel){display:none}
 .w-inv{margin-top:14px;border-radius:28px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;position:relative}
 .w-inv > a.inv-link::after{content:"";position:absolute;inset:0;border-radius:inherit;z-index:1}
-.inv-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.inv-top .mk{min-width:0;font-size:.68rem;color:var(--ink-soft);display:flex;align-items:center;gap:5px;white-space:nowrap}
-.inv-top .mk i{display:block;flex:none;width:7px;height:7px;border-radius:50%;background:#8b8c89}
-.inv-top .mk:first-child{flex:none}
-.inv-top .mk i.on{background:#1e8a4c}
-.inv-body{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px;align-items:stretch}
-.inv-l{display:flex;flex-direction:column;gap:2px;min-width:0}
-.inv-tot{display:flex;align-items:center;gap:6px;font-weight:600;font-size:1.25rem;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+/* v236 : widget Trading allégé (maquette du 01/01/2027) : total, variation du jour, robots */
+.inv-top{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:.78rem;color:var(--ink-soft)}.inv-top b{font-weight:600}
+.inv-mid{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:4px}.inv-mid>div{flex:none}.inv-mid>span{min-width:0}
+.inv-tot{display:flex;align-items:center;gap:6px;font-weight:600;font-size:1.75rem;line-height:1.1;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
 .inv-tot.masq{letter-spacing:.06em}
-.inv-eye{position:relative;z-index:2;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:var(--accent);flex:none}
+.inv-eye{position:relative;z-index:2;width:44px;height:44px;margin:-8px 0;border-radius:50%;display:grid;place-items:center;color:var(--accent);flex:none}
 .inv-eye.ouvert{color:#1e7a46}
-.inv-eye svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.inv-day{font-size:.82rem;font-weight:600;font-variant-numeric:tabular-nums}
-.inv-spark{width:100%;height:30px;display:block;margin-top:auto}
-.inv-vp{overflow:hidden;margin-top:auto;touch-action:pan-y}
-.inv-track{display:flex;transition:transform .32s cubic-bezier(.2,.8,.2,1)}
-.inv-slide{flex:0 0 100%;min-width:0;display:flex;flex-direction:column;gap:2px}
-.inv-day small{font-weight:500;color:var(--ink-soft);font-size:.74rem}
-.inv-day{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:5px;line-height:1.3}
-.inv-day > span{white-space:nowrap}
-.inv-axe{display:flex;justify-content:space-between;font-size:.62rem;color:var(--ink-soft);font-variant-numeric:tabular-nums;margin-top:1px}
-.inv-dots{display:flex;gap:2px;justify-content:center;position:relative;z-index:2;margin-top:2px}
-.inv-dots button{width:22px;height:14px;display:grid;place-items:center}
-.inv-dots button::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--ink-soft);opacity:.5;transition:width .2s}
-.inv-dots button[aria-selected="true"]::before{width:14px;border-radius:3px;background:var(--accent);opacity:1}
-@media (prefers-reduced-motion: reduce){ .inv-track{transition:none} }
-.inv-r{display:flex;flex-direction:column;justify-content:center;gap:4px;padding-left:12px;border-left:1px solid var(--line);font-size:.78rem;font-variant-numeric:tabular-nums}
-.inv-r div{display:flex;justify-content:space-between;gap:6px}
-.inv-r span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-html.desk .inv-r{padding-left:10px;font-size:.74rem}html.desk .inv-r b,html.desk .inv-r em,html.desk .inv-r div > :last-child{white-space:nowrap;flex:none}
+.inv-eye svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.inv-day{display:flex;align-items:center;gap:6px;margin-top:3px;font-size:.88rem;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.inv-day svg{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.inv-spark{display:block;width:104px;max-width:100%;height:42px;fill:none;stroke:currentColor;stroke-width:2.2;overflow:visible}
+.inv-rob{margin:9px 0 0;padding-top:8px;border-top:1px solid var(--line);font-size:.86rem;line-height:1.35}.inv-rob b{font-weight:600}.inv-rob.pb{color:#8a5200;font-weight:600}
+:root[data-theme="dark"] .inv-rob.pb{color:#f0b04a}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .inv-rob.pb{color:#f0b04a} }
 .inv-up{color:#1e7a46}.inv-down{color:#b4442c}.inv-flat{color:var(--ink-soft)}
 :root[data-theme="dark"] .inv-up{color:#5fd08e} :root[data-theme="dark"] .inv-down{color:#ff8a70}
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .inv-up{color:#5fd08e} :root:not([data-theme="light"]) .inv-down{color:#ff8a70} }
-.inv-alert{min-width:0;font-size:.68rem;font-weight:600;padding:3px 9px;border-radius:999px;background:rgba(224,138,18,.16);color:#8a5200;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-:root[data-theme="dark"] .inv-alert{color:#f0b04a}
-@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .inv-alert{color:#f0b04a} }
-.pin-scrim{position:fixed;inset:0;z-index:70;display:grid;place-items:center;background:rgba(8,18,31,.35)}
-.pin-mini{width:min(300px,86vw);padding:18px;border-radius:24px;display:flex;flex-direction:column;gap:10px;position:relative}
-.pin-mini h3{margin:0;font-size:1.05rem}
-.pin-mini input{min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 12px;font:inherit;font-size:20px;letter-spacing:.3em;text-align:center;color:var(--ink)}
-.pin-row{display:flex;gap:8px;justify-content:flex-end;align-items:center}
-.pin-row .sp-go{width:auto;margin:0;padding:10px 20px}
 .inv-empty{font-size:.84rem;color:var(--ink-soft);align-self:center}
 .w-spot{margin-top:14px;border-radius:28px;padding:10px 10px 10px 10px;display:flex;align-items:center;gap:12px;min-height:78px}
 .sp-open{flex:1;min-width:0;display:flex;align-items:center;gap:12px;border-radius:16px}
@@ -511,7 +486,8 @@ html:not(.desk).haut-seul:not(.dispo-carre) .w-news .headline{-webkit-line-clamp
 /* Thèmes de couleurs et fond dégradé : themes.js (v42) */
 :root[data-palette="gris"]{--sport-accent:#4a2e2e}
 </style>
-<script src="synchro.js?v=848eea30"></script>
+<script src="synchro.js?v=fe06cc63"></script>
+<script src="trading-calcul.js?v=c304ac7d"></script>
 </head>
 <body>
 
@@ -1339,90 +1315,46 @@ async function loadEtat(){
 }
 loadEtat(); setInterval(() => { if (!document.hidden) loadEtat(); }, 15 * 60e3);
 
-/* ---------- Widget Investissements : lignes saisies sur la page Investissements (sur cet iPhone), cours préparés par la tâche « Marchés » ---------- */
-const INV_IDX = (l => l ? l.map(c => [c, ((CFG('marches.indices', []).find(i => i.code === c) || {}).nom || c).replace(' / ', '/')])   // classeur : « Widget accueil » de l'onglet Marchés
-  : [['^FCHI', 'CAC 40'], ['^GSPC', 'S&P 500'], ['EUNL.DE', 'MSCI World'], ['EURUSD=X', 'EUR/USD']])(CFG('accueil.indices_widget', null));
-let invM = null, invAt = 0, invShow = false, invShowT = null;
-const invNum = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return isFinite(n) ? n : null; };
-const invPct = (x, d = 2) => x == null || !isFinite(x) ? '—' : (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x * 100).toLocaleString('fr-FR', {minimumFractionDigits:d, maximumFractionDigits:d}) + ' %';
-const invCls = x => x == null || !isFinite(x) || Math.abs(x) < 5e-5 ? 'inv-flat' : x > 0 ? 'inv-up' : 'inv-down';
-function invQuote(code){ if (!invM || !invM.cours || !code) return null; const k = String(code).toUpperCase();
-  return invM.cours[code] || Object.values(invM.cours).find(c => (c.s || '').toUpperCase() === k || (c.isin || '').toUpperCase() === k) || null; }
-const invSer = c => c && c.t ? c.t.map((d, i) => [c.t0 + d, c.c[i]]) : [];
-function invAt2(s, d){ let lo = 0, hi = s.length - 1, r = null; while (lo <= hi){ const m = (lo + hi) >> 1; if (s[m][0] <= d){ r = s[m][1]; lo = m + 1; } else hi = m - 1; } return r; }
-function invFx(cur, d){ if (!cur || cur === 'EUR') return 1; if (cur !== 'USD') return null; const e = invQuote('EURUSD=X'); if (!e) return null; const r = d == null ? e.px : (invAt2(invSer(e), d) ?? e.px); return r ? 1 / r : null; }
-/* Périodes du widget (on glisse de l'une à l'autre) : jour, depuis le 1er du mois, depuis le 1er janvier */
-/* Échelles du widget (on glisse de l'une à l'autre) : la journée en cours (cours toutes les 5 min), le mois en cours, l'année en cours */
-const INV_PER = [['jour', "aujourd'hui"], ['mois', new Date().toLocaleDateString('fr-FR', {month:'long'})], ['an', String(new Date().getFullYear())]];
-let invPer = Math.min(2, Math.max(0, +LS.get('invest:widget-per', 0) || 0));
-/* v220 : ajouts et retraits notés sur les lignes (ops, voir trading-placements.js) : les parts d'une date passée, et le gain sans l'argent ajouté */
-const invOps = l => (Array.isArray(l.ops) ? l.ops : []).map(o => ({d:Math.floor(Date.parse(o.d) / 864e5), q:+o.q || 0, m:+o.m})).filter(o => isFinite(o.d) && isFinite(o.m));
-const invApres = (ops, d, k) => ops.reduce((s, o) => s + (o.d > d ? o[k] : 0), 0);
-function invRefs(){
-  const d = new Date(), today = Math.floor(Date.now() / 864e5);
-  return {today, mois:Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), 1) / 864e5) - 1, an:Math.floor(Date.UTC(d.getFullYear(), 0, 1) / 864e5) - 1};
-}
-function invCalc(){
-  const perim = LS.get('invest:perimetre', 'tout') === 'ct' ? 'ct' : 'tout';
-  const L = LS.get('invest:lignes', []).filter(l => perim === 'tout' || l.compte === perim); if (!L.length) return null;
-  let tot = 0, prev = 0, fixe = 0; const cotes = [], man = [];
-  L.forEach(l => {
-    const c = l.type === 'manuel' ? null : invQuote(l.code), q = invNum(l.qte), f = c ? invFx(c.cur) : null;
-    if (!c || q == null || f == null){ const v = invNum(l.valeur) || 0; tot += v; prev += v; if (l.type === 'manuel') man.push({v, ops:invOps(l)}); else fixe += v; return; }
-    const ops = invOps(l), jc = (c.t && c.t.length ? c.t0 + c.t[c.t.length - 1] : Math.floor(Date.now() / 864e5)) - 1, qa = invApres(ops, jc, 'q'), ma = invApres(ops, jc, 'm');
-    tot += q * c.px * f; prev += (q - qa) * (c.prev ?? c.px) * f + ma; cotes.push({q, ops, qa, ma, cur:c.cur, s:invSer(c), j:c.j && c.j.c && c.j.c.length > 1 ? c.j : null, px:c.px, pp:c.prev ?? c.px, f});
-  });
-  const valAt = d => fixe + man.reduce((s, x) => s + Math.max(0, x.v - invApres(x.ops, d, 'm')), 0) + cotes.reduce((s, x) => s + Math.max(0, x.q - invApres(x.ops, d, 'q')) * (invAt2(x.s, d) ?? 0) * (invFx(x.cur, d) ?? 0), 0);
-  const R = invRefs(), refOk = d => cotes.length && cotes.every(x => x.s.length && x.s[0][0] <= d);
-  const flux = d0 => [...man, ...cotes].flatMap(x => x.ops).filter(o => o.d > d0);
-  const sparkFrom = d0 => { const fl = flux(d0 - 1); const days = new Set(); cotes.forEach(x => x.s.forEach(([d]) => { if (d >= d0) days.add(d); })); return [...days].sort((a, b) => a - b).map(d => valAt(d) - fl.reduce((s, o) => s + (o.d <= d ? o.m : 0), 0)); };          // courbe sans l'argent ajouté : elle finit sur le gain affiché
-  // journée : clôture de la veille, puis la séance toutes les 5 min (fonds sans cours en séance : valeur du jour)
-  const avecJ = cotes.filter(x => x.j), jd = avecJ.length ? Math.max(...avecJ.map(x => x.j.d)) : null;
-  const sj = avecJ.filter(x => x.j.d === jd);
-  const times = [...new Set(sj.flatMap(x => x.j.t.map(m => x.j.t0 + m * 60)))].sort((a, b) => a - b);
-  const prixA = (x, ts) => { if (!sj.includes(x)) return x.px; let r = x.pp; for (let i = 0; i < x.j.t.length && x.j.t0 + x.j.t[i] * 60 <= ts; i++) r = x.j.c[i]; return r; };
-  const sparkJour = times.length > 1 ? [prev, ...times.map(ts => tot - cotes.reduce((s, x) => s + x.q * x.px * x.f, 0) + cotes.reduce((s, x) => s + x.q * prixA(x, ts) * x.f, 0))] : [prev, tot];
-  const axeJour = times.length > 1 ? [new Date(times[0] * 1000), new Date(times[times.length - 1] * 1000)].map(d => d.toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'})) : null;
-  const per = {jour:{v:prev > 0 ? tot / prev - 1 : null, e:tot - prev, spark:sparkJour, axe:axeJour,
-    ancien:jd != null && jd < R.today}};
-  [['mois', R.mois], ['an', R.an]].forEach(([k, d]) => { const v0 = refOk(d) ? valAt(d) : null;
-    const fl = flux(d), f = fl.reduce((s, o) => s + o.m, 0), n = Math.max(1, R.today - d), base = v0 + fl.reduce((s, o) => s + o.m * Math.max(0, R.today - o.d) / n, 0);
-    per[k] = {v:v0 != null && base > 1 ? (tot - v0 - f) / base : null, e:v0 != null ? tot - v0 - f : null, spark:[...(v0 != null ? [v0] : []), ...sparkFrom(d + 1)],
-      axe:[new Date((d + 1) * 864e5).toLocaleDateString('fr-FR', {day:'numeric', month:'short'}).replace('.', ''), "auj."]}; });
-  return {tot, day:per.jour.v, per, perim};
-}
-function invIdxVar(c, k){
-  const q = invQuote(c); if (!q) return null;
-  if (k === 'jour') return q.prev ? q.px / q.prev - 1 : null;
-  const ref = k === 'mois' ? q.m0 : q.y0; if (ref) return q.px / ref - 1;          // préparé par la tâche « Marchés »
-  const R = invRefs(), s = invSer(q), d = R[k];
-  if (!s.length || s[0][0] > d) return null; const v0 = invAt2(s, d); return v0 ? q.px / v0 - 1 : null;
-}
+/* ---------- Widget Trading (v236) : tes lignes et le résumé des robots gardés sur cet appareil, mêmes calculs que la page Trading (trading-calcul.js).
+   Variation du jour : placements seulement. Cours préparés par la tâche « Marchés » (donnees/marches/widget.json). ---------- */
+let invM = null, invAt = 0;
+const invPlac = TradingCalcul.placements(() => invM);
+const INV_HAUT = '<path d="M5 19L19 5M9 5h10v10"/>', INV_BAS = '<path d="M5 5l14 14M9 19h10V9"/>';
 const invOpen = () => Noyau.bourseOuverte();                         // v235 : jours de fermeture compris
+function invSpark(v){
+  if (v.length < 4) return ''; const lo = Math.min(...v), e = Math.max(...v) - lo || 1, P = v.map((x, i) => `${(2 + i / (v.length - 1) * 98).toFixed(1)},${(39 - (x - lo) / e * 36).toFixed(1)}`);
+  return `<svg class="inv-spark" viewBox="0 0 104 42" aria-hidden="true"><polyline points="${P.join(' ')}" stroke-linejoin="round" stroke-linecap="round"/><circle cx="100" cy="${P[P.length - 1].split(',')[1]}" r="3" fill="currentColor" stroke="none"/></svg>`;
+}
+function invRobots(R, hide){
+  const pb = R.L.filter(x => x.reel && x.st !== 'actif'); if (pb.length) return `<p class="inv-rob pb">${Date.now() / 1000 - R.t > 75 * 60 ? `Robots : plus de nouvelles depuis ${TradingCalcul.duree(Date.now() / 1000 - R.t)}` : pb.map(x => `${x.nom} : ${TradingCalcul.STATUTS[x.st].toLowerCase()}`).join(', ')}</p>`;
+  return `<p class="inv-rob">Robots : ${hide ? '' : `<b>${R.mise.toLocaleString('fr-FR', {minimumFractionDigits:2, maximumFractionDigits:2})}\u00a0€ misés</b>, `}${R.actifs} sur ${R.L.length} actifs</p>`;
+}
 function renderInv(){
   const el = $('#inv'); if (!el) return;
-  const R = invCalc(), reg = LS.get('invest:reglages', {}), discret = reg.verrou === true && !!LS.get('invest:pin', null), res = LS.get('invest:resume', {});
-  const ouv = (() => { try{ return sessionStorage.getItem('invest:ouvert') === '1'; }catch{ return false; } })();
-  const hide = discret && !ouv, auto = autoOn('marches');
-  const sparkOf = v => { if (!v || v.length < 2) return '<span class="inv-spark"></span>'; const lo = Math.min(...v), hi = Math.max(...v), sp = hi - lo || 1;
-    const d = v.map((x, i) => (i ? 'L' : 'M') + (i / (v.length - 1) * 160).toFixed(1) + ' ' + (27 - (x - lo) / sp * 24).toFixed(1)).join(' ');
-    return `<svg class="inv-spark" viewBox="0 0 160 30" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`; };
-  const eS = e => e == null || !isFinite(e) || hide ? '' : ` · ${e > 0.5 ? '+' : e < -0.5 ? '−' : ''}${Math.round(Math.abs(e)).toLocaleString('fr-FR')} €`;
-  const K = INV_PER[invPer][0];
-  const slides = R ? `<div class="inv-track" style="transform:translateX(${-invPer * 100}%)">${INV_PER.map(([k, lab]) => { const P = R.per[k];
-    const l2 = k === 'jour' && P.ancien ? 'dernière séance' : lab;
-    return `<div class="inv-slide" aria-hidden="${k !== K}"><span class="inv-day ${invCls(P.v)}"><span>${invPct(P.v)}${eS(P.e)}</span><small>${l2}</small></span>${sparkOf(P.spark)}${P.axe ? `<span class="inv-axe"><span>${P.axe[0]}</span><span>${P.axe[1]}</span></span>` : ''}</div>`; }).join('')}</div>` : '';
-  const dots = R ? `<div class="inv-dots" role="tablist" aria-label="Période">${INV_PER.map(([k, lab], i) => `<button type="button" role="tab" data-invper="${i}" aria-selected="${i === invPer}" aria-label="${lab}"></button>`).join('')}</div>` : '';
-  const idx = INV_IDX.map(([c, n]) => { const q = invQuote(c), x = invIdxVar(c, K);
-    return `<div><span>${n}</span><b class="${c === 'EURUSD=X' ? 'inv-flat' : invCls(x)}">${c === 'EURUSD=X' ? (q ? q.px.toLocaleString('fr-FR', {minimumFractionDigits:4, maximumFractionDigits:4}) : '—') : invPct(x, 1)}</b></div>`; }).join('');
-  el.innerHTML = `${PG('invest') ? `<a class="inv-link" href="trading.html" aria-label="Ouvrir Trading${R ? ` — ${invPct(R.per[K].v)} ${INV_PER[invPer][1]}` : ''}"></a>` : ''}
-    <div class="inv-top"><span class="mk" title="${invOpen() ? 'Bourse ouverte' : 'Bourse fermée'}"><i class="${invOpen() ? 'on' : ''}"></i><span class="w-label">${R && R.perim === 'ct' ? 'Compte-titres' : 'Placements'}${auto ? '' : ' · ⚠ auto coupé'}</span></span>
-      ${res.alerte ? `<span class="inv-alert">⚠ ${esc(res.alerte)}${res.n > 1 ? ` (+${res.n - 1})` : ''}</span>` : `<span class="mk">${invOpen() ? 'Bourse ouverte' : 'Bourse fermée'}</span>`}</div>
-    <div class="inv-body"><div class="inv-l">${R ? `<span class="inv-tot${hide ? ' masq' : ''}">${hide ? '•••• €' : Math.round(R.tot).toLocaleString('fr-FR') + ' €'}${discret ? `<button type="button" class="inv-eye${ouv ? ' ouvert' : ''}" id="invEye" aria-label="${hide ? 'Déverrouiller avec le code' : 'Verrouiller'}"><svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/>${hide ? '<path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>' : '<path d="M8 10.5V8a4 4 0 0 1 7.6-1.7"/>'}<path d="M12 14.5v2.5"/></svg></button>` : ''}</span>
-      <div class="inv-vp">${slides}</div>${dots}` : `<span class="inv-empty">Ajoute tes placements${PG('invest') ? ' ›' : ''}</span>`}</div>
-      <div class="inv-r">${idx}</div></div>`;
+  const L = LS.get('invest:lignes', []), J = L.length ? TradingCalcul.jour(L, invPlac) : null, R = LS.get('robots:code', '') ? TradingCalcul.robots(LS.get('robots:donnees', {})) : null, tot = J || R ? (J ? J.total : 0) + (R && R.tout || 0) : null;
+  const reg = LS.get('invest:reglages', {}), discret = reg.verrou === true && !!LS.get('invest:pin', null), ouv = (() => { try{ return sessionStorage.getItem('invest:ouvert') === '1'; }catch{ return false; } })(), hide = discret && !ouv;
+  const e = J && J.pc != null ? J.e : null, k = e == null || Math.abs(e) < .5 ? 'inv-flat' : e > 0 ? 'inv-up' : 'inv-down', quand = !J || J.seance == null || J.ancien ? 'dernière séance' : 'aujourd’hui', pc = J && J.pc != null ? `${J.pc > 0 ? '+' : J.pc < 0 ? '−' : ''}${Math.abs(J.pc * 100).toLocaleString('fr-FR', {minimumFractionDigits:1, maximumFractionDigits:1})}\u00a0%` : '';
+  const jour = e == null ? '' : `<span class="inv-day ${k}">${k === 'inv-flat' ? '' : `<svg viewBox="0 0 24 24" aria-hidden="true">${e > 0 ? INV_HAUT : INV_BAS}</svg>`}${hide ? pc : `${k === 'inv-flat' ? '' : e > 0 ? '+' : '−'}${Math.round(Math.abs(e)).toLocaleString('fr-FR')}\u00a0€`} ${quand}</span>`;
+  el.innerHTML = `${PG('invest') ? '<a class="inv-link" href="trading.html" aria-label="Ouvrir Trading"></a>' : ''}
+    <div class="inv-top"><b>Trading</b><span>${autoOn('marches') ? invOpen() ? 'Bourse ouverte' : 'Bourse fermée' : 'Actualisation coupée'}</span></div>
+    ${tot == null ? `<span class="inv-empty">Ajoute tes placements${PG('invest') ? ' ›' : ''}</span>` : `<div class="inv-mid"><div><span class="inv-tot${hide ? ' masq' : ''}">${hide ? '•••• €' : Math.round(tot).toLocaleString('fr-FR') + '\u00a0€'}${discret ? `<button type="button" class="inv-eye${ouv ? ' ouvert' : ''}" id="invEye" aria-label="${hide ? 'Déverrouiller avec le code' : 'Verrouiller'}"><svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/>${hide ? '<path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>' : '<path d="M8 10.5V8a4 4 0 0 1 7.6-1.7"/>'}<path d="M12 14.5v2.5"/></svg></button>` : ''}</span>${jour}</div><span class="${k}">${J ? invSpark(J.courbe) : ''}</span></div>${R ? invRobots(R, hide) : ''}`}`;
 }
+/* résumé des robots : lu comme le fait Trading, seulement si cet appareil a déjà le code de suivi */
+async function loadRobots(){
+  const c = LS.get('robots:code', ''); if (!/^kr-[a-z0-9]{20,40}$/.test(c)) return;
+  try{
+    const r = await fetch(`https://ntfy.sh/${c}/json?poll=1&since=latest`, {cache:'no-store'}); if (!r.ok) return; let a = null;
+    for (const l of (await r.text()).split('\n')){ try{ const m = JSON.parse(l); if (m.event === 'message') a = JSON.parse(m.message); }catch{} }
+    const D = LS.get('robots:donnees', {}); if (a && a.v === 1 && (!D.direct || a.t > D.direct.t)){ D.direct = a; LS.set('robots:donnees', D); renderInv(); }
+  }catch{}
+}
+/* dans l'appli KiosK de l'iPhone, un appui ouvre l'appli Trading ; si elle n'est pas installée, la page */
+document.addEventListener('click', e => {
+  const a = e.target.closest('a.inv-link'), ua = navigator.userAgent; if (!a || !/iPhone|iPad/.test(ua) || /Safari\//.test(ua) || navigator.standalone) return;
+  e.preventDefault(); Noyau.lien.ouvrir({app:'io.github.kiosk.trading://ouvrir/trading.html', web:'trading.html'});
+});
 async function loadInv(){
+  loadRobots();
   invM = invM || LS.get('invest:widget', null) || LS.get('invest:marches', null); renderInv();
   // synchronisation entre appareils (si ton code a déjà été donné pendant cette session)
   try{ if (window.Synchro && Synchro.actif() && await Synchro.pret())
@@ -1434,29 +1366,6 @@ async function loadInv(){
   }catch{}
   invAt = Date.now(); renderInv();
 }
-/* Glisser à gauche / à droite dans le widget : jour → mois → année */
-function invSetPer(i){ invPer = Math.min(2, Math.max(0, i)); LS.set('invest:widget-per', invPer); renderInv(); }
-(() => {
-  let x0 = null, y0 = 0, dx = 0, swiped = false, horiz = null;
-  const el = () => $('#inv');
-  document.addEventListener('touchstart', e => { const w = el(); if (!w || !w.contains(e.target) || !w.querySelector('.inv-track')) return;
-    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; horiz = null; swiped = false; }, {passive:true});
-  document.addEventListener('touchmove', e => { if (x0 == null) return;
-    const mx = e.touches[0].clientX - x0, my = e.touches[0].clientY - y0;
-    if (horiz == null && Math.abs(mx) + Math.abs(my) > 8) horiz = Math.abs(mx) > Math.abs(my);
-    if (!horiz) return;
-    e.preventDefault(); dx = mx;
-    const t = el().querySelector('.inv-track'), vp = el().querySelector('.inv-vp');
-    const edge = (invPer === 0 && dx > 0) || (invPer === 2 && dx < 0) ? .3 : 1;      // résistance au bord
-    if (t && vp){ t.style.transition = 'none'; t.style.transform = `translateX(calc(${-invPer * 100}% + ${dx * edge}px))`; } }, {passive:false});
-  document.addEventListener('touchend', () => { if (x0 == null) return; x0 = null;
-    if (!horiz) return; swiped = true; setTimeout(() => { swiped = false; }, 400);
-    const t = el().querySelector('.inv-track'); if (t){ t.style.transition = ''; }
-    if (Math.abs(dx) > 40) invSetPer(invPer + (dx < 0 ? 1 : -1)); else if (t) t.style.transform = `translateX(${-invPer * 100}%)`; });
-  document.addEventListener('click', e => { const w = el(); if (!w || !w.contains(e.target)) return;
-    if (swiped){ e.preventDefault(); e.stopPropagation(); return; }
-    const b = e.target.closest('[data-invper]'); if (b){ e.preventDefault(); invSetPer(+b.dataset.invper); } }, true);
-})();
 document.addEventListener('click', e => {
   if (!e.target.closest('#invEye')) return;
   e.preventDefault();

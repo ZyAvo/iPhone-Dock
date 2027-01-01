@@ -1,4 +1,4 @@
-/* KiosK — serveur des pronos entre amis (Google Apps Script, v235).
+/* KiosK — serveur des pronos entre amis (Google Apps Script, v236).
    Garde les joueurs et les pronos dans le Google Sheets auquel ce script est attaché (onglets « Joueurs » et « Pronos », créés tout seuls).
    Refuse un prono après le coup d'envoi (horaires lus sur le site publié, pas envoyés par le téléphone) et ne montre
    les pronos des autres qu'une fois le match commencé. Jusqu'à la v153, les points et le classement étaient calculés par la page seulement.
@@ -116,6 +116,8 @@ function joueursLus(frais){
   const l = a.map((r, i) => ({g:T(r[0]), p:T(r[1]), e:T(r[2]), av:T(r[4]), ph:T(b[i][0])}));
   try{ c.put('joueurs', JSON.stringify(l), 600); }catch(x){} return l;
 }
+/* v236 : même pseudo à un accent, une majuscule ou un espace près */
+const sansAccent = t => String(t).normalize('NFD').replace(/[\u0300-\u036f\s.'’_-]/g, '').toLowerCase();
 const joueursChange = () => MEM().remove('joueurs');
 /* joueur reconnu (groupe + pseudo + code) ; null sinon ; frais : numéro de ligne sûr (avant d'écrire dans l'onglet Joueurs) */
 function joueur(q, frais){
@@ -351,7 +353,8 @@ function recentsDe(g){
 /* onglet « Tableau » (lecture seule, réécrit à chaque clôture) : par groupe et par jeu, joueurs en colonnes, mois en lignes, total en bas */
 function tableau(){
   const ss = SpreadsheetApp.getActive(), f = ss.getSheetByName('Tableau') || ss.insertSheet('Tableau'), blocs = {}, out = [], titres = [];
-  HISTORIQUE().getDataRange().getValues().slice(1).forEach(r => { const k = T(r[1]) + '|' + T(r[3]); (blocs[k] || (blocs[k] = [])).push(r); });
+  HISTORIQUE().getDataRange().getValues().slice(1).filter(r => T(r[1]) && T(r[2])).forEach(r => { const k = T(r[1]) + '|' + T(r[3]);   // v236 : ligne vidée à la main ignorée
+    (blocs[k] || (blocs[k] = [])).push(r); });
   Object.keys(blocs).sort().forEach(k => {
     const [g, jeu] = k.split('|'), rs = blocs[k], noms = [...new Set(rs.map(r => T(r[2])))].sort((x, y) => x.localeCompare(y)), mois = [...new Set(rs.map(r => T(r[0])))].sort();
     titres.push(out.length + 1); out.push([g + (jeu === 'plus' ? ' — Pronos en plus' : ' — Pronos'), ...noms]);
@@ -370,6 +373,7 @@ function tableau(){
 /* depuis l'éditeur (menu des fonctions › toutRegler › Exécuter) : règle et clôture tout de suite, pour tous les groupes */
 function toutRegler(){
   const groupes = [...new Set(JOUEURS().getDataRange().getValues().slice(1).map(r => T(r[0])).filter(Boolean))];
+  MEM().removeAll(['joueurs'].concat(groupes.map(g => 'rec:' + g)));   // v236 : une ligne corrigée à la main dans le classeur se voit tout de suite dans l'appli
   groupes.forEach(g => { reglerPronos(g); cloturer(g); });
   tableau();
   Logger.log(groupes.length + ' groupe(s) réglé(s) ; voir les onglets Pronos (colonnes H à L), Historique et Tableau');
@@ -440,6 +444,7 @@ const ACTIONS = {
       const f = JOUEURS(), l = f.getDataRange().getValues().slice(1);
       const i = l.findIndex(r => T(r[0]) === g && T(r[1]).toLowerCase() === p.toLowerCase()), x = l[i], av = AV(q.avatar);
       if (x){ if (T(x[2]) !== empreinte(g, p, pin)) return {err:'pris'}; if (av) f.getRange(i + 2, 5).setValue(av); return {ok:true}; }
+      const s = l.find(r => T(r[0]) === g && sansAccent(T(r[1])) === sansAccent(p)); if (s) return {err:'existe', pseudo:T(s[1])};   // v236 : « Béber » quand « Beber » joue déjà
       ajouter(f, [g, p, empreinte(g, p, pin), new Date(), av]);
       return {ok:true};
     }finally{ SpreadsheetApp.flush(); joueursChange(); verrou.releaseLock(); }   // v192 : écrire avant de rendre le verrou

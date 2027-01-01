@@ -1,10 +1,10 @@
-// mon-ecran-version: 60260b7e
+// mon-ecran-version: 487e881a
 /* Page Trading (v223) : l'affichage. Placements (trading-placements.js) et robots, cours Bitvavo (trading-robots.js) y sont réunis ; maquette du 29/12/2026, version 2.
    Idée directrice : partout, un trait marque l'argent versé ; au-dessus tu gagnes, en dessous tu perds. L'argent ajouté ne compte jamais comme un gain.
-   Vues (adresse « #… ») : ensemble, placements, robots, cours ; et fonds-<ligne>, ajout-<ligne>, parts, vente, temoin, eleve (robot 3). */
+   Vues (adresse « #… ») : ensemble, placements, robots, cours ; et fonds-<ligne>, ajout-<ligne>, parts, vente, impots ; robots (v236, trading-robots-ui.js) : robot-<1|2|3|m>, comparer, duel, journal, temoin, avis, compte, eleve (robot 3 en direct). */
 const APP = (() => { try{ return sessionStorage.getItem('trading') === 'app'; }catch{ return false; } })();   // appli Trading à part : pas de retour vers KiosK
 const ONGLETS = {ensemble:['Ensemble', '<path d="M3 15h18M3 15l5-6 4 3 6-8"/>'], placements:['Placements', '<path d="M5 20v-5M12 20V9M19 20V4"/>'], robots:['Robots', '<rect x="4.5" y="8" width="15" height="11" rx="3"/><path d="M12 8V4.5M9.5 13v.01M14.5 13v.01"/>'], cours:['Cours', '<path d="M7 4v4M7 15v5M4.5 8h5v7h-5zM17 3v3M17 14v7M14.5 6h5v8h-5z"/>']};
-const PARENT = {fonds:'placements', ajout:'placements', parts:'placements', vente:'placements', temoin:'robots', eleve:'robots', impots:'ensemble'};
+const PARENT = {fonds:'placements', ajout:'placements', parts:'placements', vente:'placements', robot:'robots', comparer:'robots', duel:'robots', journal:'robots', temoin:'robots', avis:'robots', compte:'robots', eleve:'robots', impots:'ensemble'};
 const PERIODES = [[1, '1 j', 'Aujourd’hui', 'ce jour'], [30, '1 mois', 'Sur un mois', 'sur 1 mois'], [91, '3 mois', 'Sur trois mois', 'sur 3 mois'], [182, '6 mois', 'Sur six mois', 'sur 6 mois'], [366, '1 an', 'Sur un an', 'sur 1 an'], [0, 'Tout', 'Depuis le début', '']];   // v224 : 1 jour et Tout
 let VUE = 'ensemble', ARG = null, PRE = {}, TOURNE = 0, CH = null, IDX = '', TOUTOPS = false;
 let PERV = LS.get('trading:per', 366), GRP = LS.get('trading:groupe', 'tous'), REP = LS.get('trading:repart', 'region'), JRN = LS.get('trading:journal', 'tout');
@@ -58,7 +58,7 @@ function outils(){
 }
 const versKiosk = APP ? '' : `<a class="ib" href="index.html" aria-label="Retour à KiosK">${ic('<path d="M15 5l-7 7 7 7"/>')}</a>`;
 const entete = t => `<div class="tr-tete">${versKiosk}<h1>${t}</h1>${outils()}</div>`;
-const retour = (t, v) => `<div class="tr-tete"><button class="ib" type="button" data-aller="${v}" aria-label="Retour">${ic('<path d="M15 5l-7 7 7 7"/>')}</button><h1 class="p">${t}</h1></div>`;
+const retour = (t, v, arg) => `<div class="tr-tete"><button class="ib" type="button" data-aller="${v}"${arg == null ? '' : ` data-arg="${arg}"`} aria-label="Retour">${ic('<path d="M15 5l-7 7 7 7"/>')}</button><h1 class="p">${t}</h1></div>`;
 function bandeau(H, tete, tot){
   CH = H; const z = H ? H.pts[H.pts.length - 1] : tot && {...tot, ve:tot.p}, g = z ? z.v - z.p : 0, su = H && !H.tout ? ' ' + PERIODES.find(x => x[0] === PERV)[3] : '';
   const leg = (c, n, id, v, k = '') => `<div><span class="tr-leg">${c ? `<i style="background:${c}"></i>` : ''}${n}</span><b class="grand ${k}" id="${id}">${v}</b></div>`;
@@ -95,10 +95,9 @@ const rang = (attr, n, sub, v, g, k, p, ech, plus = '') => `<${attr ? 'button ty
 const info = (q, x) => `<div class="tr-i"><b>${q}</b><span>${x}</span></div>`;
 const fait = (a, b, k = '') => `<div class="tr-f"><span>${a}</span><b class="${k}">${b}</b></div>`;
 const echelle = L => { const m = Math.max(...L.filter(x => x != null).map(Math.abs), 0); return [30, 50, 100, 200, 500].find(x => x >= m) || m; };
-const alerteRobots = () => Robots.relie ? Robots.alertes().map(t => `<div class="al" role="status">${ic('<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.01"/>')}<span>${t}</span></div>`).join('') : '';
+const alerteRobots = () => Robots.relie ? RobotsUI.alertes().map(t => `<div class="al" role="status">${ic('<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.01"/>')}<span>${t}</span></div>`).join('') : '';
 const videPlacements = () => `<div class="card"><h2>Ajoute tes placements</h2><p class="tq">Compte-titres, assurance-vie, épargne salariale. Les montants restent sur tes appareils.</p>
   <button class="btn main wide" type="button" data-act="add">Ajouter une ligne</button><button class="btn wide" type="button" data-act="transfer">Coller un code de transfert</button>${window.Synchro && Synchro.actif() ? '' : '<a class="btn wide" href="etat.html">Les retrouver par la synchronisation</a>'}</div>`;
-const mene = () => { const d = (Robots.d.direct || {}).duel; if (!d) return 'Le duel n’a pas encore commencé'; const e = d.g1 - d.g2; return Math.abs(e) < .005 ? 'Égalité' : `Robot ${e > 0 ? 1 : 2} mène de ${Robots.eur(Math.abs(e))}`; };
 const plans = () => LIGNES.map((l, i) => ({l, i, p:l.plan})).filter(x => x.p && x.p.m > 0 && RYTHMES[x.p.r]);
 const court = l => (l.nom || l.code || 'Ligne').replace(/\s*(USD|EUR)?\s*\((Acc|Dist)\)\s*$/i, '');
 
@@ -112,7 +111,7 @@ function ensembleHTML(){
   const te = rob && Robots.tenues(), cry = !te ? '' : te.L.length ? `Dont ${Robots.eur(te.total)} en crypto${te.L.some(x => x.s === 'USDC') ? ' et USDC' : ''}${te.vif ? ', en direct' : ''}` : 'Aucune crypto en ce moment, que des euros';   // v229
   return bandeau(H, tete, {v:v + (rob ? rob.v : 0), p:p + (rob ? rob.mise : 0)}) + `<div class="wrap">${alerteRobots()}
     ${LIGNES.length ? rang('data-aller="placements"', 'Placements', `${LIGNES.length} ligne${LIGNES.length > 1 ? 's' : ''}${pl.length ? `, ${eur(pl.reduce((s, x) => s + parMois(x.p), 0))} par mois` : ''}`, e2(v), es(gP), sens(gP), pcP, ech) : videPlacements()}
-    ${Robots.relie ? rang('data-aller="robots"', 'Robots', rob ? mene() : 'Chargement…', rob ? Robots.eur(rob.v) : '–', rob ? Robots.se(gR) : '', rob ? sens(gR) : 'flat', pcR ?? 0, ech, cry) : ''}
+    ${Robots.relie ? rang('data-aller="robots"', 'Robots', rob ? RobotsUI.ligne() : 'Chargement…', rob ? Robots.eur(rob.v) : '–', rob ? Robots.se(gR) : '', rob ? sens(gR) : 'flat', pcR ?? 0, ech, cry) : ''}
     <div class="tr-l">${du.length ? info(jj(dem).replace(/ \d{4}$/, ''), `${masked() ? 'Un versement' : fmt(du.reduce((s, x) => s + x.p.m, 0), du.some(x => x.p.m % 1) ? 2 : 0) + ' €'} ${du.length > 1 ? `partent sur ${du.length} fonds` : `part sur ${esc(court(du[0].l))}`}.`) : ''}
       ${ag ? info(new Date(ag.d).toLocaleDateString('fr-FR', {day:'numeric', month:'short'}), esc(ag.t) + '.') : ''}${av.map(r => `<div class="tr-i un"><span>${r.t}</span></div>`).join('')}</div>
     ${LIGNES.length && !pl.length ? '<button class="btn wide" type="button" data-act="plan">Programmer mes versements réguliers</button>' : ''}<button class="btn wide" type="button" data-aller="impots">Mes impôts</button></div>`;
@@ -220,30 +219,10 @@ function saveParts(f){
   }); if (n) saveL(); toastMsg(n ? 'Corrections enregistrées' : 'Rien à corriger'); aller('placements');
 }
 
-/* ---------- Robots ---------- */
-function robotsHTML(){
-  if (!Robots.relie) return entete('Robots') + `<div class="wrap">${Robots.lierHTML()}</div>`;
-  const D = Robots.d, a = D.direct || {}, r1 = a.r1, r2 = a.r2, n = Robots.DEPART, w1 = Robots.attente1(), w2 = Robots.attente2(), oui = w2 && w2.filter(x => x[1]).length, V = (D.ops || []).filter(x => x.s === 'v' && !x.essai && x.b === 1).length, J = D.jours || [];
-  const pr = v => v == null ? 0 : (v / n - 1) * 100, v1 = Robots.val(1).v, v2 = Robots.val(2).v, ech = echelle([pr(v1), pr(v2)]), R = (nom, sub, v, plus) => rang('', nom, sub, v == null ? '–' : Robots.eur(v), v == null ? '' : Robots.se(v - n), sens((v ?? n) - n), pr(v), ech, plus);
-  const t1 = w1 ? `${w1.pos.length ? `Détient ${w1.pos.map(p => esc(Robots.NOMS[p] || p)).join(' et ')}. ` : ''}${w1.nom ? w1.signal ? `Signal d’achat sur ${esc(w1.nom)}.` : w1.manque > 0 ? `Le plus proche d’un achat : ${esc(w1.nom)}, s’il monte encore de ${fmt(w1.manque, 1)} %.` : `${esc(w1.nom)} est au-dessus de son seuil, à confirmer.` : ''}` : r1 && r1.mo ? esc(r1.mo) : '';
-  const t2 = w2 ? `${oui ? `${oui} oui sur 4.` : 'Aucun oui sur 4.'} Il lui en faut 2 pour acheter.` : '';
-  const T = D.tem && D.tem.mois, L = T ? [['Joueur parfait', T.r1 && T.r1.p], ['Robot 1', T.r1 && T.r1.g], ['Robot 2', T.r2 && T.r2.g], ['Bitcoin gardé', T.r2 && T.r2.btc]].filter(x => x[1] != null).sort((x, y) => y[1] - x[1]) : [];
-  /* v226 : robot3 joue 10 € virtuels depuis peu : hors du duel, dernière ligne, en %. Sa barre est ramenée à 50 € pour garder l'échelle des autres */
-  const r3 = L.length && a.r3 && a.r3.dep > 0 ? a.r3 : null, p3 = r3 && (Robots.val(3).v / r3.dep - 1) * 100;
-  if (r3) L.push(['Robot 3', p3 * n / 100, Robots.sp(p3), `${Robots.nb(r3.dep, 0)} € fictifs, depuis le ${esc(Robots.jm(new Date(r3.t0 * 1000)))}${{fini:' · arrêté, caisse épuisée', pause:' · arrêté', muet:' · sans nouvelles depuis plus de 2 h'}[r3.st] || ''}`]);
-  const hi = Math.max(0, ...L.map(x => x[1])), lo = Math.min(0, ...L.map(x => x[1])), et = hi - lo || 1, z = -lo / et * 100;
-  const duel = Robots.duelHTML(), suite = duel.slice(duel.indexOf('</section>') + 10);
-  return entete('Robots') + `<div class="wrap cols"><div>${alerteRobots()}<p class="tr-res">${mene()}. Chacun est parti avec ${n} €.</p>
-    ${Robots.cryptosHTML()}${Robots.mainHTML()}${R('Robot 1', Robots.usdc() ? 'Cassures sur 5 cryptos, en USDC' : 'Cassures sur 10 cryptos', v1, t1)}${R('Robot 2', 'Tendance lente du Bitcoin', v2, t2)}
-    <p class="tq">${V < 30 ? `Trop tôt pour conclure : ${V} vente${V > 1 ? 's' : ''} de robot 1, il en faut au moins 30.` : `${V} ventes de robot 1 : on peut commencer à comparer.`}</p>
-    ${L.length ? `<div class="card"><h2>Sur 30 jours, face au joueur parfait</h2>${L.map(([nom, v, txt, sous]) => `<div class="tr-d"><span>${nom}${sous ? `<small>${sous}</small>` : ''}</span><b class="${sens(v)}">${txt || Robots.se(v)}</b><span class="tr-z" style="--z:${z.toFixed(2)}%"><i class="${v >= 0 ? 'g' : 'p'}" style="left:${(v >= 0 ? z : z - Math.abs(v) / et * 100).toFixed(2)}%;width:${(Math.abs(v) / et * 100).toFixed(2)}%"></i></span></div>`).join('')}
-      <p class="tq">${r3 ? 'Robots 1 et 2 : ce que leurs' : 'Ce que leurs'} règles auraient fait sur les 30 derniers jours. Le joueur parfait connaît l’avenir.${r3 ? ' Robot 3 : son vrai parcours, en argent virtuel.' : ''}</p><button class="lk" type="button" data-aller="temoin">Voir pourquoi</button>${r3 ? '<button class="lk" type="button" data-aller="eleve">Suivre robot 3 en direct</button>' : ''}</div>` : ''}${Robots.verifHTML()}${suite}</div>
-    <div><div class="card"><h2>Journal</h2>${seg([['tout', 'Tout'], ['ordres', 'Ordres'], ['dec', 'Décisions'], ['ia', 'IA']], 'jrn', JRN, 'Filtrer le journal')}</div>${JRN === 'ordres' ? Robots.opsHTML() : JRN === 'dec' ? Robots.decHTML() : JRN === 'ia' ? Robots.iaHTML() : journalHTML()}
-    <p class="pied">Lecture seule : cette page ne peut rien acheter ni vendre. <button type="button" data-oublier>Retirer le code</button></p></div></div>`;
-}
-function journalHTML(){
+/* ---------- Robots : trading-robots-ui.js ; ici, le journal ---------- */
+function journalHTML(max = 8){
   const D = Robots.d, q = t => { const d = new Date(t * 1000), j = d.toLocaleDateString('fr-CA'); return j === new Date().toLocaleDateString('fr-CA') ? 'Auj. ' + d.getHours() + ' h' : Robots.jm(d); }, m = s => s ? s[0].toUpperCase() + s.slice(1) : '';
-  const l = [...(D.ops || []).map(x => ({t:x.t, a:`Robot ${x.b} ${x.s === 'a' ? 'achète' : 'vend'} ${x.p}${x.essai ? ' (essai)' : ''}`, b:`${x.s === 'v' ? Robots.se(x.g || 0) : Robots.eur(x.e || 0)}. ${m(x.txt)}.`})), ...(D.notables || []).filter(x => !['achat', 'vente', 'sortie', 'secours'].includes(x.k)).map(x => ({t:x.t, a:`Robot ${x.b || 1}, ${x.p}`, b:m(x.txt) + '.'})), ...(D.ia || []).map(x => ({t:x.t, a:'Avis de Claude', b:m(x.avis) + '.'}))].sort((x, y) => y.t - x.t).slice(0, 8);
+  const l = [...(D.ops || []).map(x => ({t:x.t, a:`Robot ${x.b} ${x.s === 'a' ? 'achète' : 'vend'} ${x.p}${x.essai ? ' (essai)' : ''}`, b:`${x.s === 'v' ? Robots.se(x.g || 0) : Robots.eur(x.e || 0)}. ${m(x.txt)}.`})), ...(D.notables || []).filter(x => !['achat', 'vente', 'sortie', 'secours'].includes(x.k)).map(x => ({t:x.t, a:`Robot ${x.b || 1}, ${x.p}`, b:m(x.txt) + '.'})), ...(D.ia || []).map(x => ({t:x.t, a:'Avis de Claude', b:m(x.avis) + '.'}))].sort((x, y) => y.t - x.t).slice(0, max);
   return l.length ? `<div class="tr-l">${l.map(x => `<div class="tr-i"><b>${esc(q(x.t))}</b><span>${esc(x.a)}<small>${esc(x.b)}</small></span></div>`).join('')}</div>` : '<p class="tq">Rien pour l’instant. Les achats, les ventes et les avis arriveront ici.</p>';
 }
 
@@ -287,7 +266,7 @@ function stamp(){
 }
 
 /* ---------- affichage et navigation ---------- */
-const FAIRE = {ensemble:ensembleHTML, placements:placementsHTML, fonds:fondsHTML, ajout:ajoutHTML, parts:partsHTML, vente:() => retour('Si je vends', 'placements') + `<div class="wrap">${venteHTML()}</div>`, robots:robotsHTML, eleve:() => retour('Robot 3', 'robots') + `<div class="wrap cols">${Robots.eleveHTML()}</div>`, temoin:() => retour('Le joueur parfait', 'robots') + `<div class="wrap">${Robots.temHTML()}</div>`, cours:coursHTML, impots:() => Impots.html()};
+const FAIRE = {ensemble:ensembleHTML, placements:placementsHTML, fonds:fondsHTML, ajout:ajoutHTML, parts:partsHTML, vente:() => retour('Si je vends', 'placements') + `<div class="wrap">${venteHTML()}</div>`, robots:RobotsUI.tableau, robot:() => RobotsUI.fiche(ARG), comparer:RobotsUI.comparer, duel:RobotsUI.duel, journal:RobotsUI.journal, avis:RobotsUI.avis, compte:RobotsUI.compte, eleve:() => retour('Robot 3 en direct', 'robot', 3) + `<div class="wrap cols">${Robots.eleveHTML()}</div>`, temoin:() => retour('Le joueur parfait', 'comparer') + `<div class="wrap">${Robots.temHTML()}</div>`, cours:coursHTML, impots:() => Impots.html()};
 const saisieEnCours = () => ['ajout', 'parts'].includes(VUE) && !!$('#out form');
 function tourne(n){ TOURNE = Math.max(0, TOURNE + n); const b = $('#refreshBtn'); if (b) b.classList.toggle('spin', TOURNE > 0); }
 /* v229 : met la page à jour sur place : textes et attributs changés seulement. Garde le focus, les détails ouverts et le défilement quand les montants bougent toutes les 3 secondes */
@@ -298,7 +277,7 @@ function ajuster(a, b){
     for (const t of y.attributes) if (x.getAttribute(t.name) !== t.value) x.setAttribute(t.name, t.value); ajuster(x, y); });
 }
 function rendre(force){
-  A = analyse(); const w = A.rules.filter(r => r.lvl === 'warn'); LS.set('invest:resume', {alerte:w.length ? w[0].court : '', n:w.length}); stamp();
+  A = analyse(); stamp();
   if (!force && saisieEnCours() && !masked()) return;                                                       // une saisie en cours n'est jamais effacée par l'arrivée des cours
   if (VUE === 'fonds' && !LIGNES[ARG]){ VUE = 'placements'; ARG = null; }
   const y = scrollY; CH = null; const o = document.querySelector('.tr-o'), x = o ? o.scrollLeft : 0; const html = FAIRE[VUE]().replace(/ ([:;!?»%€])(?=[\s<.,)]|$)/g, '\u00a0$1').replace(/« /g, '«\u00a0'); if (force === 'vif'){ const t = document.createElement('template'); t.innerHTML = html; ajuster($('#out'), t.content); } else $('#out').innerHTML = html;
@@ -313,23 +292,23 @@ function nav(act){
 }
 const adresse = () => '#' + VUE + (ARG == null ? '' : '-' + ARG);
 function aller(v, arg = null, o = {}){
-  const meme = v === VUE && arg === ARG && !o.force, avant = VUE; if (v !== 'ajout') PRE = {}; VUE = v; ARG = arg; TOUTOPS = false; closeSheet();
+  const meme = v === VUE && arg === ARG && !o.force, avant = VUE; if (v === 'robot' && !meme) RobotsUI.neuf(); if (v !== 'ajout') PRE = {}; VUE = v; ARG = arg; TOUTOPS = false; closeSheet();
   if (!meme){ const r = !(v in ONGLETS) && avant !== v && !(avant in PARENT && v in PARENT && avant !== 'fonds'); history[r ? 'pushState' : 'replaceState'](null, '', adresse()); }
   try{ if (v in ONGLETS) localStorage.setItem('trading:vue', v); }catch{} rendre(true); ouvrirVue();
 }
 const allerFonds = i => aller('fonds', i);
-function ouvrirVue(){ if (VUE === 'impots') Robots.chargerImpots(true); if (['cours', 'robots'].includes(VUE)){ if (Date.now() - Robots.t > 30e3) Robots.chargerCours(); if (VUE === 'cours' && Robots.AN()) Robots.chargerAn(); } }
-function lireAdresse(){ const m = location.hash.match(/^#([a-z]+)(?:-(\d+))?$/), v = m && FAIRE[m[1]] ? m[1] : null; if (!v) return false; VUE = v; ARG = m[2] == null ? null : +m[2]; return true; }
+function ouvrirVue(){ if (VUE === 'impots') Robots.chargerImpots(true); if (['cours', 'robots', 'robot'].includes(VUE)){ if (Date.now() - Robots.t > 30e3) Robots.chargerCours(); if (VUE === 'cours' && Robots.AN()) Robots.chargerAn(); } }
+function lireAdresse(){ const m = location.hash.match(/^#([a-z]+)(?:-(\d+|m))?$/), v = m && FAIRE[m[1]] ? m[1] : null; if (!v) return false; VUE = v; ARG = m[2] == null ? null : m[2] === 'm' ? 'm' : +m[2]; return true; }
 addEventListener('popstate', () => { closeSheet(); PRE = {}; if (!lireAdresse()){ VUE = 'ensemble'; ARG = null; } rendre(true); ouvrirVue(); });
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-aller],[data-fonds],[data-perv],[data-rep],[data-jrn],[data-grp],[data-idx],[data-reg],[data-menu],[data-toutops],[data-nouveau],#refreshBtn,#eyeBtn'); if (!t) return; const d = t.dataset;
-  if (d.aller) return aller(d.aller); if (d.fonds != null) return VUE === 'fonds' ? (ARG = +d.fonds, TOUTOPS = false, history.replaceState(null, '', adresse()), rendre()) : aller('fonds', +d.fonds);
+  if (d.aller) return aller(d.aller, d.arg == null ? null : d.arg === 'm' ? 'm' : +d.arg); if (d.fonds != null) return VUE === 'fonds' ? (ARG = +d.fonds, TOUTOPS = false, history.replaceState(null, '', adresse()), rendre()) : aller('fonds', +d.fonds);
   if (d.perv){ PERV = +d.perv; LS.set('trading:per', PERV); return rendre(); } if (d.rep){ REP = d.rep; LS.set('trading:repart', REP); return rendre(); }
   if (d.jrn){ JRN = d.jrn; LS.set('trading:journal', JRN); return rendre(); } if (d.grp){ GRP = d.grp; LS.set('trading:groupe', GRP); IDX = ''; Robots.ouv = ''; return rendre(); }
   if (d.idx){ IDX = IDX === d.idx ? '' : d.idx; return rendre(); } if (d.reg != null && t.matches('button')){ const f = $('#opForm'), lv = f ? f.ligne.value : '', n = lv.startsWith('n:'), i = n ? null : f ? +lv : ARG; PRE = {reg:!!d.reg, m:f && f.montant.value || undefined, ...(n ? {neuf:lv.slice(2)} : {})}; ARG = i; return rendre(true); }
   if ('menu' in d) return menuSheet(); if ('toutops' in d){ TOUTOPS = true; return rendre(); }
   if (d.nouveau) return siOuvert(() => { lineSheet(null); const f = $('#lineForm'), x = SUIVI.find(y => y.isin === d.nouveau); f.code.value = d.nouveau; if (x){ f.nom.value = x.nom; f.cat.value = /gold|\bor\b/i.test(x.nom) ? 'or' : /europe|stoxx/i.test(x.nom) ? 'europe' : 'monde'; } });
-  if (t.id === 'refreshBtn'){ loadPlacements(); if (Robots.relie) Robots.load(); if (['cours', 'robots'].includes(VUE)) Robots.chargerCours(); return; }
+  if (t.id === 'refreshBtn'){ loadPlacements(); if (Robots.relie) Robots.load(); if (['cours', 'robots', 'robot'].includes(VUE)) Robots.chargerCours(); return; }
   if (t.id === 'eyeBtn'){ if (ouvert()){ setOuvert(false); rendre(); toastMsg('Verrouillé'); } else askUnlock(); }
 });
 
