@@ -1,4 +1,4 @@
-// mon-ecran-version: 92fb2309
+// mon-ecran-version: 8385c008
 /* Page Trading (v223) : l'affichage. Placements (trading-placements.js) et robots, cours Bitvavo (trading-robots.js) y sont réunis ; maquette du 29/12/2026, version 2.
    Idée directrice : partout, un trait marque l'argent versé ; au-dessus tu gagnes, en dessous tu perds. L'argent ajouté ne compte jamais comme un gain.
    Vues (adresse « #… ») : ensemble, placements, robots, cours ; et fonds-<ligne>, ajout-<ligne>, parts, vente, impots ; robots (v236, trading-robots-ui.js) : robot-<1|2|m|3|4>, comparer, duel, journal, temoin, avis, compte, eleve (robot 3 en direct) ; arreter, console (v239, trading-commande.js). */
@@ -157,6 +157,7 @@ function fondsHTML(){
     <div class="tr-l">${ev != null ? fait(`Le fonds seul, ${P[2].toLowerCase()}`, pct(ev), cls(ev)) : ''}${dj != null ? fait('Aujourd’hui', `${pct(dj, 2)}${masked() ? '' : ` (${es(r.v - r.prev)})`}`, cls(dj)) : ''}
       ${r.manuel ? fait('Versé', l.investi != null ? e2(num(l.investi)) : '–') : `${fait('Tes parts', masked() ? '••' : nbP(num(l.qte)))}${l.compte === 'ct' ? fait('Prix d’achat moyen', num(l.pru) != null ? `${fmt(num(l.pru), num(l.pru) < 10 ? 3 : 2)} €` : '–') : fait('Versé', l.investi != null ? e2(num(l.investi)) : '–')}${c ? fait(`Dernier cours, ${new Date(c.at).toLocaleDateString('fr-FR', {day:'numeric', month:'short'})} à ${new Date(c.at).toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'})}`, `${fmt(c.px, c.px < 10 ? 3 : 2)} ${c.cur === 'USD' ? '$' : '€'}`) : ''}`}
       ${l.plan && RYTHMES[l.plan.r] ? `<button type="button" class="tr-f" data-act="plan" data-l="${ARG}"><span>Régulier, ${quandPlan(l.plan)}</span><b>${eur(l.plan.m, l.plan.m % 1 ? 2 : 0)}</b></button>` : ''}</div>
+    ${coursDuFonds(l, c)}
     <div class="card"><div class="tr-h"><h2>Argent ajouté</h2><button class="lk" type="button" data-act="op" data-l="${ARG}">Ajouter</button></div>
       ${ops.length ? `<div class="tr-l">${ops.slice(0, n).map(o => `<div class="tr-op"><span>${jj(jourDe(o.d)).replace(new RegExp(' ' + YEAR + '$'), '')}</span><span>${l.type === 'manuel' ? '' : `${o.q < 0 ? '−' : ''}${nbP(Math.abs(o.q))} part${Math.abs(o.q) >= 2 ? 's' : ''}, `}${String(o.id).startsWith('p-') ? 'régulier' : o.a ? 'à la main' : 'déjà compté'}</span><b class="${o.m < 0 ? 'down' : ''}">${masked() ? '••' : `${o.m < 0 ? '−' : ''}${fmt(Math.abs(o.m), o.m % 1 ? 2 : 0)}`} €</b><button type="button" class="vdel" data-opdel="${esc(o.id)}" data-l="${ARG}" aria-label="Annuler cette opération">✕</button></div>`).join('')}</div>${ops.length > n ? `<button class="lk" type="button" data-toutops>Voir les ${ops.length} opérations</button>` : ''}` : '<p class="tq">Rien de noté pour l’instant.</p>'}</div>
     <div class="tr-2"><button class="btn" type="button" data-act="parts">Corriger mes parts</button><button class="btn" type="button" data-edit="${ARG}">Modifier la ligne</button></div></div>`;
@@ -246,10 +247,25 @@ function coursHTML(){
     ${w2 ? `<div class="card"><h2>Bitcoin, vu par robot 2</h2><div class="tr-v">${w2.map(([n, o]) => `<div class="${o ? 'o' : ''}"><b>${o ? 'Oui' : 'Non'}</b><span>${n} jours</span></div>`).join('')}</div><p class="tq">Oui, si le cours dépasse celui d’il y a 28, 56, 112 ou 224 jours. Il faut 2 oui pour acheter.</p></div>` : ''}
     ${GRP === 'reperes' ? '' : '<a class="lk" href="reglages.html?retour=invest#marches">Choisir les marchés et fonds suivis</a>'}<p class="pied">Bourse : cours différés d’environ 15 à 30 min. Cryptos : Bitvavo.</p></div>`;
 }
+/* v242 : bougies des fonds suivis (donnees/marches/bougies.json, environ 150 Ko), lues au premier graphique ouvert puis toutes les 10 minutes */
+let BG = null, bgA = 0, bgEnCours = false, bgErr = false;
+function bougiesDuFonds(c){
+  if (!c || c.cur !== 'EUR') return null;
+  if (!bgEnCours && Date.now() - bgA > 10 * 60e3){ bgEnCours = true; bgA = Date.now();
+    setTimeout(async () => { try{ const r = await fetch('donnees/marches/bougies.json', {cache:'no-cache'}); if (!r.ok) throw new Error(r.status); BG = (await r.json()).f || {}; bgErr = false; }catch{ bgErr = true; } bgEnCours = false; Robots.redessiner(['cours', 'fonds']); }, 0); }
+  return BG && BG[c.s] || null;
+}
+/* achats et ventes notés sur une ligne, pour les ronds du graphique : à midi, le jour dit */
+const marquesDe = l => opsDe(l).filter(o => o.q && o.m).map(o => ({t:jourDe(o.d) * 86400 + 43200, a:o.q > 0, x:Math.abs(o.m / o.q)}));
+function coursDuFonds(l, c){
+  if (!c || c.cur !== 'EUR') return ''; const B = bougiesDuFonds(c), k = 'f-' + c.s, p = Robots.periodeDe(k) || 'm';
+  return `<div class="card"><h2>Cours du fonds</h2>${B ? Robots.grapheFonds(c.s, court(l), B, p, x => `data-perf="${esc(k)}:${x}"`, marquesDe(l)) : `<p class="tq">${bgErr || BG ? 'Le graphique arrive au prochain passage de la tâche « Marchés ».' : 'Lecture de la courbe…'}</p>`}</div>`;
+}
 function detailIndice(x){
   const c = x.c, isin = x.x.isin ? `<div class="tr-l">${fait('Code ISIN', esc(x.x.isin))}</div><button class="btn" type="button" data-nouveau="${esc(x.x.isin)}">J’en ai, l’ajouter à mes placements</button>` : ''; if (!c) return `<div class="det"><p class="tq">Le cours arrive au prochain passage de la tâche « Marchés », quelques minutes après le dépôt.</p>${isin}</div>`;
   const p = Robots.per, s = serie(c), d = s.length ? s[s.length - 1][0] : 0, l = s.filter(y => y[0] >= d - Math.max(7, JP[p])), dec = c.px < 10 ? 3 : c.px < 1000 ? 2 : 0, a = Math.min(...l.map(y => y[1])), b = Math.max(...l.map(y => y[1])), e = b - a || 1, y0 = c.y0 ? (c.px / c.y0 - 1) * 100 : null;
-  return `<div class="det">${l.length > 2 ? `<svg class="tr-g1 ${x.e > 0 ? 'up' : 'down'}" viewBox="0 0 1000 120" preserveAspectRatio="none" role="img" aria-label="${esc(x.n)}, ${DIT[p]}"><polyline points="${l.map(y => `${((y[0] - l[0][0]) / (d - l[0][0] || 1) * 1000).toFixed(1)},${(112 - (y[1] - a) / e * 104).toFixed(1)}`).join(' ')}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><div class="tr-ax"><span>${jj(l[0][0])}</span><span>${jj(d)}</span></div>` : ''}
+  const B = x.g === 'fonds' ? bougiesDuFonds(c) : null;                                                      // v242 : fonds suivi, même graphique que les cryptos ; indices : courbe simple
+  return `<div class="det">${B ? Robots.grapheFonds(c.s, x.n, B, p, k => `data-perc="${k}"`) : l.length > 2 ? `<svg class="tr-g1 ${x.e > 0 ? 'up' : 'down'}" viewBox="0 0 1000 120" preserveAspectRatio="none" role="img" aria-label="${esc(x.n)}, ${DIT[p]}"><polyline points="${l.map(y => `${((y[0] - l[0][0]) / (d - l[0][0] || 1) * 1000).toFixed(1)},${(112 - (y[1] - a) / e * 104).toFixed(1)}`).join(' ')}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><div class="tr-ax"><span>${jj(l[0][0])}</span><span>${jj(d)}</span></div>` : ''}
     <div class="tr-l">${fait('Depuis le 1er janvier', y0 == null ? '–' : Robots.sp(y0), sens(y0 || 0))}${fait('Plus haut sur un an', fmt(c.hi, dec))}${fait('Plus bas sur un an', fmt(c.lo, dec))}</div>${isin}</div>`;
 }
 const reperesHTML = () => { const h = marchesHTML(); return h.slice(h.indexOf('<span class="k"')); };
@@ -309,7 +325,7 @@ document.addEventListener('click', e => {
   if (d.idx){ IDX = IDX === d.idx ? '' : d.idx; return rendre(); } if (d.reg != null && t.matches('button')){ const f = $('#opForm'), lv = f ? f.ligne.value : '', n = lv.startsWith('n:'), i = n ? null : f ? +lv : ARG; PRE = {reg:!!d.reg, m:f && f.montant.value || undefined, ...(n ? {neuf:lv.slice(2)} : {})}; ARG = i; return rendre(true); }
   if ('menu' in d) return menuSheet(); if ('toutops' in d){ TOUTOPS = true; return rendre(); }
   if (d.nouveau) return siOuvert(() => { lineSheet(null); const f = $('#lineForm'), x = SUIVI.find(y => y.isin === d.nouveau); f.code.value = d.nouveau; if (x){ f.nom.value = x.nom; f.cat.value = /gold|\bor\b/i.test(x.nom) ? 'or' : /europe|stoxx/i.test(x.nom) ? 'europe' : 'monde'; } });
-  if (t.id === 'refreshBtn'){ loadPlacements(); if (Robots.relie) Robots.load(); if (['cours', 'robots', 'robot'].includes(VUE)) Robots.chargerCours(); return; }
+  if (t.id === 'refreshBtn'){ bgA = 0; loadPlacements(); if (Robots.relie) Robots.load(); if (['cours', 'robots', 'robot'].includes(VUE)) Robots.chargerCours(); return; }
   if (t.id === 'eyeBtn'){ if (ouvert()){ setOuvert(false); rendre(); toastMsg('Verrouillé'); } else askUnlock(); }
 });
 

@@ -1,4 +1,4 @@
-// mon-ecran-version: d5b26f79
+// mon-ecran-version: 1249d9af
 /* Page Trading : partie « robots » et cours Bitvavo (v223 ; jusqu'à la v222 : robots.html). Lecture et calculs ; l'affichage général est dans trading.js.
    Robots de trading (v216) : suivi en lecture seule. Le serveur des robots (programme « suivi ») dépose un résumé sur ntfy.sh, à une adresse
    secrète. Ce code n'est PAS dans le dépôt : il se colle une fois et reste sur l'appareil (clé « robots:code »).
@@ -343,8 +343,8 @@ const dateC = (t, p) => { const d = new Date(t); return p === 'a' || p === 'x' ?
 /* v234 : bougies. Trop de points pour un téléphone : on en réunit plusieurs, alignés sur l'heure ou le jour (semaine : à partir du lundi). [nombre sur téléphone, sur grand écran, durée d'une bougie écrite] */
 const REUNIR = {j:[2, 1, ['30 minutes', '15 minutes']], s:[4, 1, ['4 heures', '1 heure']], m:[6, 1, ['1 jour', '4 heures']], x:[7, 1, ['1 semaine', '1 jour']], a:[7, 7, ['1 semaine', '1 semaine']]};
 let GRAPH = LS.get('robots:graph', 'courbe') === 'bougies' ? 'bougies' : 'courbe';
-function reunir(l, p, k){
-  if (k === 1) return l.map(x => [...x.slice(0, 5), x[5], x[4] * x[5]]); const o = [], pas = PERS[p][3], dec = pas === J1 && k === 7 ? 3 * J1 : 0; let c = null;
+function reunir(l, p, k, pas = PERS[p][3]){
+  if (k === 1) return l.map(x => [...x.slice(0, 5), x[5], x[4] * x[5]]); const o = [], dec = pas === J1 && k === 7 ? 3 * J1 : 0; let c = null;
   for (const x of l){ const n = Math.floor((x[0] + dec) / (k * pas)); if (!c || c.n !== n){ c = [x[0], x[1], x[2], x[3], x[4], 0, 0]; c.n = n; o.push(c); } c[2] = Math.max(c[2], x[2]); c[3] = Math.min(c[3], x[3]); c[4] = x[4]; c[5] += x[5]; c[6] += x[4] * x[5]; }
   return o;
 }
@@ -353,14 +353,14 @@ const NOMR = C.nomRobot;
 const ordresDe = s => [...(D.ops || []).filter(x => !x.essai), ...(D.opsM || []).map(x => ({...x, b:'m'}))].filter(x => x.p === s && x.x > 0);
 const seuilsDe = s => { const a = D.direct || {}; return [[1, a.r1], ['m', a.rm]].flatMap(([b, r]) => ((r && r.pos) || []).filter(x => x.p === s && x.stop > 0).map(x => ({b, v:x.stop}))); };
 /* v238 : un seul graphique pour l'onglet Cours et les fiches des robots (maquette « Télécommande et graphiques » validée le 01/01/2027).
-   o = {id, b:robot (fiche) ou rien (Cours), marques:[{t, a:achat, x:prix, g:gain, q:nom écrit, b}], seuils:[{v, q}], tout:garder le seuil même loin}. Rond creux : achat ; rond plein : vente. */
+   o.f (v242, un fonds) = {nom, pas:durée d'un point, R:comme REUNIR, jour:bougies d'un jour ou plus}. o = {id, b:robot (fiche) ou rien (Cours), marques:[{t, a:achat, x:prix, g:gain, q:nom écrit, b}], seuils:[{v, q}], tout:garder le seuil même loin}. Rond creux : achat ; rond plein : vente. */
 const PERF = {}, TENT = {}, FICHE = ['j', 's', 'm', 'a'];
 const IG = {courbe:'<path d="M3 16l5-6 4 3 8-8"/>', bougies:'<path d="M7 4v4M7 15v5M4.5 8h5v7h-5zM17 3v3M17 14v7M14.5 6h5v8h-5z"/>'};
-const barreG = (L, p, attr) => `<div class="gb"><div class="tr-seg" role="group" aria-label="Période" style="--n:${L.length}">${L.map(k => `<button type="button" ${attr(k)} aria-pressed="${k === p}">${PERS[k][0]}</button>`).join('')}</div>
+const barreG = (L, p, attr, noms = PERS) => `<div class="gb"><div class="tr-seg" role="group" aria-label="Période" style="--n:${L.length}">${L.map(k => `<button type="button" ${attr(k)} aria-pressed="${k === p}">${noms[k][0]}</button>`).join('')}</div>
     <div class="tr-seg gi" role="group" aria-label="Type de graphique" style="--n:2">${[['courbe', 'Courbe'], ['bougies', 'Bougies']].map(([k, t]) => `<button type="button" data-graph="${k}" aria-label="${t}" aria-pressed="${k === GRAPH}"><svg viewBox="0 0 24 24" aria-hidden="true">${IG[k]}</svg></button>`).join('')}</div></div>`;
 const bougiesDe = (s, p) => { const r = p === 'm' ? {l:(CR.m[s] || {}).b} : CR.d[s + (p === 'x' ? 'a' : p)] || {}; return {l:r.l && r.l.slice(-PERS[p][2]), err:r.err}; };
 function graphe(s, l0, p, o){
-  const bg = GRAPH === 'bougies', R = REUNIR[p], large = innerWidth > 700, ix = large ? 1 : 0, l = bg ? reunir(l0, p, R[ix]) : l0.map(x => [...x]), duree = PERS[p][3] * (bg ? R[ix] : 1), k = (CR.m[s] || {}).k;
+  const bg = GRAPH === 'bougies', F = o.f, R = F ? F.R : REUNIR[p], pas0 = F ? F.pas : PERS[p][3], large = innerWidth > 700, ix = large ? 1 : 0, l = bg ? reunir(l0, p, R[ix], pas0) : l0.map(x => [...x]), duree = pas0 * (bg ? R[ix] : 1), k = F ? null : (CR.m[s] || {}).k;
   if (k && k.last > 0){ const z = l[l.length - 1]; z[4] = k.last; z[2] = Math.max(z[2], k.last); z[3] = Math.min(z[3], k.last); }
   const W = large ? 760 : 320, hp = large ? 220 : 150, hv = large ? 60 : 36, dr = large ? 64 : 56, h = 14, y0 = h + hp + 20, HT = y0 + hv + 22, n = l.length, pas = (W - dr) / n, X = i => (i + .5) * pas, f1 = v => v.toFixed(1);
   let mi = Math.min(...l.map(x => x[bg ? 3 : 4])), ma = Math.max(...l.map(x => x[bg ? 2 : 4])); const e0 = ma - mi || ma * .01, vus = o.seuils.filter(x => x.v < ma && (o.tout || mi - x.v < e0 * 3)), loin = o.seuils.filter(x => !vus.includes(x));   // seuil trop loin : écrit sous le graphique, il écraserait la courbe
@@ -380,15 +380,22 @@ function graphe(s, l0, p, o){
   let mots = ''; for (const x of vus){ const y = Y(x.v), q = x.txt || `${x.q} vend ici`, lt = q.length * 7.2 + 4, z = poser(q, [[W - dr, y - 7], [lt / 2, y - 7], [W - dr, y + 15], [lt / 2, y + 15]], true); t += `<line x1="0" x2="${W - dr}" y1="${f1(y)}" y2="${f1(y)}" stroke="var(--down)" stroke-width="1.8" stroke-dasharray="6 5"/>`; if (z) mots += `<text class="gm v" x="${f1(z.x)}" y="${f1(z.y)}">${esc(q)}</text>`; }
   /* au-delà de 3 ordres : seuls les achats encore en cours sont nommés (pas de vente du même robot depuis) ; les autres gardent leur rond, et la bulle dit tout */
   const garde = x => x.a && !o.marques.some(y => y.b === x.b && !y.a && y.t > x.t); PO.sort((x, y) => garde(y) - garde(x) || y.t - x.t); const peu = PO.length <= 3;
-  let sans = 0; for (const x of PO){ const q = [x.a ? 'Achat' : 'Vente', x.q].filter(Boolean).join(' '), d = q.length * 3.6 + 12, z = (peu || garde(x)) && poser(q, [[0, -12], [0, 21], [-d, 4], [d, 4], [-d, -9], [d, -9], [-d, 17], [d, 17], [0, -26], [0, 35]].map(([u, v]) => [x.cx + u, x.cy + v]));
+  let sans = 0; for (const x of PO){ const q = [x.a ? 'Achat' : 'Vente', x.q].filter(Boolean).join(' '), d = q.length * 3.6 + 12, z = (peu || !F && garde(x)) && poser(q, [[0, -12], [0, 21], [-d, 4], [d, 4], [-d, -9], [d, -9], [-d, 17], [d, 17], [0, -26], [0, 35]].map(([u, v]) => [x.cx + u, x.cy + v]));
     t += `<circle cx="${f1(x.cx)}" cy="${f1(x.cy)}" r="5" class="${x.a ? 'ga' : 'gv'}"/>`; if (z) mots += `<text class="gm" x="${f1(z.x)}" y="${f1(z.y)}">${esc(q)}</text>`; else sans++; }
-  t += mots + `<line x1="0" x2="${W - dr}" y1="${y0 + hv}" y2="${y0 + hv}" stroke="var(--line)"/><text x="${W - dr + 6}" y="${y0 + 8}">${gros(vm)}</text>`;
+  t += mots + `<line x1="0" x2="${W - dr}" y1="${y0 + hv}" y2="${y0 + hv}" stroke="var(--line)"/>${vm > 1 ? `<text x="${W - dr + 6}" y="${y0 + 8}">${gros(vm)}</text>` : ''}`;
   const lb = Math.max(.6, pas - (pas > 4 ? 1.5 : .4)); vol.forEach((v, i) => { const z = Math.max(.5, v / vm * hv); t += `<rect x="${(X(i) - lb / 2).toFixed(2)}" y="${f1(y0 + hv - z)}" width="${lb.toFixed(2)}" height="${f1(z)}" fill="var(--ink-soft)" opacity="${l[i][0] + duree > Date.now() ? '.25' : '.5'}"/>`; });
   for (const [i, a] of [[0, 'start'], [Math.round((n - 1) / 2), 'middle'], [n - 1, 'end']]){ const d = new Date(l[i][0]); t += `<text x="${a === 'start' ? 0 : a === 'end' ? W - dr : f1(X(i))}" y="${HT - 5}" text-anchor="${a}">${esc(p === 'j' ? d.toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'}) : p === 'a' ? d.toLocaleDateString('fr-FR', {month:'short', year:'2-digit'}) : jm(d))}</text>`; }
-  CPTS[o.id] = l.map((x, i) => ({x:X(i) / W, y:X(i), l:x, v:vol[i], p, bg, o:OR.filter(z => z.i === i)}));
+  CPTS[o.id] = l.map((x, i) => ({x:X(i) / W, y:X(i), l:x, v:vol[i], p:F && F.jour ? 'a' : p, bg, f:!!F, o:OR.filter(z => z.i === i)}));
   const dit = OR.map(x => `${x.a ? 'Achat' : 'Vente'}${x.q ? ' ' + x.q : ''} ${quand(x.t)}`).slice(0, 4).join(', ');
-  return `<div class="g" data-g="${esc(o.id)}"><svg viewBox="0 0 ${W} ${HT}" role="img" aria-label="${esc(NOMS[s] || s)} sur ${PERS[p][0]} : de ${prix(l[0][1])} à ${prix(l[n - 1][4])}.${dit ? ` ${esc(dit)}.` : ''}${vus.map(x => ` ${esc(x.q)} vend à ${prix(x.v)}.`).join('')} Dessous, les volumes échangés.">${t}<line class="gl" y1="${h}" y2="${y0 + hv}" stroke="var(--ink-soft)" visibility="hidden"/></svg><div class="bulle" hidden></div></div>
-    <p class="tq">${bg ? `Une bougie : ${R[2][ix]}.` : 'Cours en euros.'} Dessous, le volume échangé.${sans || PO.some(x => !x.a) ? ' Rond creux : achat. Rond plein : vente.' : ''}</p>${loin.map(x => `<p class="tq">${esc(x.q)} vendra sous ${prix(x.v)}, ${x.v < mi ? 'plus bas que ce graphique' : 'au-dessus du cours'}.</p>`).join('')}`;
+  return `<div class="g" data-g="${esc(o.id)}"><svg viewBox="0 0 ${W} ${HT}" role="img" aria-label="${esc(F ? F.nom : NOMS[s] || s)} sur ${F ? FONDS[p][0] : PERS[p][0]} : de ${prix(l[0][1])} à ${prix(l[n - 1][4])}.${dit ? ` ${esc(dit)}.` : ''}${vus.map(x => ` ${esc(x.q)} vend à ${prix(x.v)}.`).join('')} Dessous, les volumes échangés.">${t}<line class="gl" y1="${h}" y2="${y0 + hv}" stroke="var(--ink-soft)" visibility="hidden"/></svg><div class="bulle" hidden></div></div>
+    <p class="tq">${bg ? `Une bougie : ${R[2][ix]}.` : 'Cours en euros.'}${vm > 1 ? ' Dessous, le volume échangé.' : ''}${sans || PO.some(x => !x.a) ? ' Rond creux : achat. Rond plein : vente.' : ''}</p>${loin.map(x => `<p class="tq">${esc(x.q)} vendra sous ${prix(x.v)}, ${x.v < mi ? 'plus bas que ce graphique' : 'au-dessus du cours'}.</p>`).join('')}`;
+}
+/* v242 : le même graphique pour un fonds. B : ses bougies (donnees/marches/bougies.json) ; attr : bouton de période ; M : achats et ventes de Yoann, [{t, a, x}].
+   Période : [nom, jours gardés, pour la courbe [série, durée], pour les bougies [série, durée], réunion comme REUNIR]. La bourse ferme la nuit et le week-end : on compte en jours, pas en points. */
+const M5 = 5 * 60e3, FONDS = {j:['Jour', 1, ['j', M5], ['j', M5], [3, 1, ['15 minutes', '5 minutes']]], s:['7 j', 7, ['h', H], ['h', H], [1, 1, ['1 heure', '1 heure']]], m:['30 j', 30, ['h', H], ['d', J1], [1, 1, ['1 jour', '1 jour']]], x:['6 mois', 182, ['d', J1], ['d', J1], REUNIR.x], a:['1 an', 366, ['d', J1], ['d', J1], REUNIR.a]};
+function grapheFonds(cle, nom, B, p, attr, M = []){
+  const f = FONDS[p], [serie, pas] = f[GRAPH === 'bougies' ? 3 : 2], src = ((B && B[serie]) || []).map(x => [x[0] * 1000, ...x.slice(1)]), fin = src.length ? src[src.length - 1][0] : 0, l = src.filter(x => x[0] > fin - f[1] * J1);
+  return `<div class="gf">${barreG(Object.keys(FONDS), p, attr, FONDS)}${l.length < 3 ? '<p class="tq ga0">Cette courbe n’est pas encore arrivée.</p>' : graphe(cle, l, p, {id:'f-' + cle, marques:M, seuils:[], f:{nom, pas, R:f[4], jour:pas === J1}})}</div>`;
 }
 /* fiche d'un robot : sur 24 h, 7 j, 30 j ou 1 an. Au départ, la plus courte période où l'achat se voit */
 function grapheRobot(b, y){
@@ -421,7 +428,7 @@ function montrerVise(){
   const b = g.querySelector('.bulle'), t = g.querySelector('.gl'), r = g.getBoundingClientRect(), p = L.reduce((a, q) => Math.abs(q.x - VISE.f) < Math.abs(a.x - VISE.f) ? q : a);
   t.setAttribute('x1', p.y); t.setAttribute('x2', p.y); t.setAttribute('visibility', 'visible');
   const va = (p.l[4] / p.l[1] - 1) * 100;
-  b.innerHTML = `<b>${esc(dateC(p.l[0], p.p))}</b><br>` + (p.bg ? `Ouverture <b>${prix(p.l[1])}</b><br>Plus haut <b>${prix(p.l[2])}</b><br>Plus bas <b>${prix(p.l[3])}</b><br>Clôture <b>${prix(p.l[4])}</b> <span class="${cl(va)}">${sp(va)}</span>` : `Cours <b>${prix(p.l[4])}</b><br>De ${prix(p.l[3])} à ${prix(p.l[2])}`) + `<br>Volume <b>${gros(p.v)}</b>` + p.o.map(x => `<br>${NOMR(x.b)} ${x.a ? 'achète' : 'vend'}${x.x > 0 ? ` à <b>${prix(x.x)}</b>` : ''}${!x.a && x.g != null ? `, ${se(x.g)}` : ''}`).join('');
+  b.innerHTML = `<b>${esc(dateC(p.l[0], p.p))}</b><br>` + (p.bg ? `Ouverture <b>${prix(p.l[1])}</b><br>Plus haut <b>${prix(p.l[2])}</b><br>Plus bas <b>${prix(p.l[3])}</b><br>Clôture <b>${prix(p.l[4])}</b> <span class="${cl(va)}">${sp(va)}</span>` : `Cours <b>${prix(p.l[4])}</b><br>De ${prix(p.l[3])} à ${prix(p.l[2])}`) + `<br>Volume <b>${gros(p.v)}</b>` + p.o.map(x => `<br>${p.f ? x.a ? 'Ton achat' : 'Ta vente' : `${NOMR(x.b)} ${x.a ? 'achète' : 'vend'}`}${x.x > 0 ? ` à <b>${prix(x.x)}</b>` : ''}${!x.a && x.g != null ? `, ${se(x.g)}` : ''}`).join('');
   b.hidden = false; const lg = b.offsetWidth, px = p.x * r.width; b.style.left = Math.min(Math.max(0, p.x < .45 ? px + 14 : px - lg - 14), r.width - lg) + 'px';   // à côté, pour ne pas cacher ce qu'on vise
 }
 document.addEventListener('pointermove', viserCours); document.addEventListener('pointerdown', viserCours);
@@ -574,6 +581,6 @@ function attente2(){
   const l = CR.d.BTCa && CR.d.BTCa.l; if (!l) return null; const c = l.filter(x => x[0] + J1 <= Date.now()).map(x => x[4]), n = c.length;
   return n > 224 ? VOTES2.map(h => [h, c[n - 1] > c[n - 1 - h], (c[n - 1] / c[n - 1 - h] - 1) * 100]) : null;
 }
-return {etats, achatDe, tauxUsdc, grapheAchat, chargerImpots, get impots(){ return IMP; }, val, tenues, resume, trace, grapheRobot, sur24, ordres, sortie3, quand, cours, duree, NOMS, cryptosHTML, verifHTML, eleveHTML, essai:{situation, noter, classer, heures}, DEPART, VERSE, SERIES, load, chargerCours, chargerDetail, chargerAn, get panne(){ return PANNE; }, lierHTML, duelHTML, opsHTML, decHTML, iaHTML, temHTML, courbe, detailCours, mesures, cryptos, suivie, usdc, petite, prix, gros, sp, se, eur, cl, net, nb, PERS, jour, jm, attente1, attente2, depart, dateC, AN,
+return {grapheFonds, periodeDe:k => PERF[k], redessiner:dessinerCours, etats, achatDe, tauxUsdc, grapheAchat, chargerImpots, get impots(){ return IMP; }, val, tenues, resume, trace, grapheRobot, sur24, ordres, sortie3, quand, cours, duree, NOMS, cryptosHTML, verifHTML, eleveHTML, essai:{situation, noter, classer, heures}, DEPART, VERSE, SERIES, load, chargerCours, chargerDetail, chargerAn, get panne(){ return PANNE; }, lierHTML, duelHTML, opsHTML, decHTML, iaHTML, temHTML, courbe, detailCours, mesures, cryptos, suivie, usdc, petite, prix, gros, sp, se, eur, cl, net, nb, PERS, jour, jm, attente1, attente2, depart, dateC, AN,
   get relie(){ return !!CODE; }, get d(){ return D; }, get per(){ return PERC; }, set per(v){ PERC = v; LS.set('robots:perc', v); if (AN()) chargerAn(); if (OUV) chargerDetail(OUV); }, get ouv(){ return OUV; }, set ouv(v){ OUV = v; }, get tri(){ return TRI; }, get t(){ return CR.t; }, get chargeA(){ return chargeA; }, get erreur(){ return CRE; }, get an(){ return anEnCours; }};
 })();

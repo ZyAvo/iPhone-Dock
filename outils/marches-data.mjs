@@ -1,8 +1,9 @@
-// mon-ecran-version: fac4dd7f
+// mon-ecran-version: f94561c6
 // Prépare les cours de la page Investissements (lancé par la tâche GitHub « Marchés »).
 // Lit dans trading-placements.js (v223 ; avant : invest.html) la liste des indices (INDICES) et des placements suivis (SUIVI_CLASSEUR et SUIVI_PLUS : codes ou ISIN seulement,
 // jamais de quantités ni de montants), télécharge les cours sur 1 an et quelques taux officiels, puis écrit :
 //   donnees/marches/marches.json → {updated, cours:{clé:{…}}, taux:{…}, isin:{ISIN:symbole}, diag}
+//   donnees/marches/bougies.json → {updated, f:{symbole:{cur, j, h, d}}} (v242) : bougies de 5 min, d'une heure et d'un jour des placements suivis
 // Si une source ne répond pas, on garde la valeur du passage précédent.
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -61,6 +62,23 @@ const searchUrl = isin => `https://query2.finance.yahoo.com/v1/finance/search?q=
 const chartUrl = sym => `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=1y&interval=1d&includePrePost=false`;
 const jourUrl = sym => `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=1d&interval=5m&includePrePost=false`;   // séance du jour (courbe « jour » du widget)
 
+const heureUrl = sym => `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=1mo&interval=60m&includePrePost=false`;   // v242 : bougies d'une heure
+
+/* v242 : bougies [instant (s), ouverture, plus haut, plus bas, clôture, parts échangées]. Une valeur absente est remplacée par la clôture ; sans clôture, la bougie est sautée.
+   sorte : 'd' un jour (datée à minuit UTC du jour de cotation), 'h' une heure, 'j' 5 minutes de la dernière séance seulement */
+function bougies(j, sorte){
+  const res = j && j.chart && j.chart.result && j.chart.result[0]; if (!res) return null;
+  const off = (res.meta || {}).gmtoffset || 0, q = ((res.indicators || {}).quote || [])[0] || {}, jour = s => Math.floor((s + off) / 86400), bon = x => typeof x === 'number' && isFinite(x) && x > 0, l = [];
+  (res.timestamp || []).forEach((s, i) => {
+    const c = (q.close || [])[i]; if (!bon(c)) return;
+    const [o, h, b] = ['open', 'high', 'low'].map(k => bon((q[k] || [])[i]) ? q[k][i] : c), v = (q.volume || [])[i];
+    const x = [sorte === 'd' ? jour(s) * 86400 : s, round(o), round(Math.max(o, h, b, c)), round(Math.min(o, h, b, c)), round(c), bon(v) ? Math.round(v) : 0], z = l[l.length - 1];
+    if (z && z[0] === x[0]) l[l.length - 1] = [z[0], z[1], Math.max(z[2], x[2]), Math.min(z[3], x[3]), x[4], Math.max(z[5], x[5])]; else l.push(x);      // la journée en cours peut arriver en deux lignes
+  });
+  const fin = l.length && jour(l[l.length - 1][0]), L = sorte === 'j' ? l.filter(x => jour(x[0]) === fin) : l;
+  return L.length > 2 ? L : null;
+}
+
 /* Séance du jour : cours toutes les 5 min → {d:jour local, t0:début (s), t:[minutes depuis t0], c:[cours]} */
 function seance(j){
   const res = j && j.chart && j.chart.result && j.chart.result[0]; if (!res) return null;
@@ -111,7 +129,7 @@ const syms = [...new Set(items.filter(it => it.sym).map(it => it.sym))];
 // séance du jour (5 min) seulement pour les placements suivis : les indices n'en ont pas besoin (moins d'appels, moins de refus 429)
 const SUIVI_KEYS = new Set(SUIVI.map(x => x.id || x.isin || x.code));
 const symsJour = [...new Set(items.filter(it => it.sym && SUIVI_KEYS.has(it.key)).map(it => it.sym))];
-const charts = await yahooAll([...syms.map(chartUrl), ...symsJour.map(jourUrl)]);
+const charts = await yahooAll([...syms.map(chartUrl), ...symsJour.map(jourUrl), ...symsJour.map(heureUrl)]);      // v242 : les heures en dernier
 for (const it of items){
   try{
     if (!it.sym) throw new Error('ISIN introuvable chez Yahoo : ajoute le code (ex. « EUNL.DE ») dans SUIVI');
@@ -158,6 +176,14 @@ for (const [k, s] of Object.entries(ECB)){
 
 fs.mkdirSync(OUT, {recursive:true});
 fs.writeFileSync(`${OUT}/marches.json`, JSON.stringify({v:1, updated:new Date(NOW).toISOString(), cours, taux, isin:ISIN, diag}));
+/* v242 : bougies à part, lues seulement quand un graphique s'ouvre. Une série non reçue garde celle du passage précédent */
+const avantB = (() => { try{ return JSON.parse(fs.readFileSync(`${OUT}/bougies.json`, 'utf8')).f || {}; }catch{ return {}; } })(), F = {};
+for (const sym of symsJour){
+  const p = avantB[sym] || {}, lu = (u, k) => { try{ return bougies(parse(charts[u(sym)]), k); }catch{ return null; } }, c = Object.values(cours).find(x => x.s === sym);
+  const x = {cur:(c && c.cur) || p.cur || '', j:lu(jourUrl, 'j') || p.j, h:lu(heureUrl, 'h') || p.h, d:lu(chartUrl, 'd') || p.d};
+  if (x.j || x.h || x.d) F[sym] = x;
+}
+fs.writeFileSync(`${OUT}/bougies.json`, JSON.stringify({v:1, updated:new Date(NOW).toISOString(), f:F}));
 /* Petit fichier pour le widget de l'accueil : placements suivis (+ EUR/USD) avec leurs cours depuis le 1er janvier et la séance du jour ;
    indices réduits à leur cours, la veille, fin du mois dernier et fin d'année dernière */
 const jan = Math.floor(Date.UTC(new Date(NOW).getUTCFullYear(), 0, 1) / DAY) - 10;
