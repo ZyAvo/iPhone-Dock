@@ -1,4 +1,4 @@
-// mon-ecran-version: 36c4e370
+// mon-ecran-version: 21874018
 /* Page Trading : partie « placements » (v223 ; jusqu'à la v222 : invest.html). Calculs, fenêtres, verrou et synchro ; l'affichage est dans trading.js.
    ========== Réglages lus aussi par la tâche GitHub « Marchés » (outils/marches-data.mjs) ==========
    INDICES : le tableau « Marchés » (accueil:true → affiché aussi dans le widget de l'accueil).
@@ -201,12 +201,13 @@ function perfHTML(){
     ${comptes.map(c => ligne(COMPTES[c], [c])).join('')}
     ${(() => { const avec = comptes.filter(c => VERS.some(v => v.compte === c) && !trou(c)); return avec.length > 1 ? ligne(avec.length < comptes.length ? 'Ensemble <small>(comptes avec versements)</small>' : 'Ensemble', avec) : ''; })()}
     <p class="msg">Rendement annualisé qui tient compte de la date de chaque versement (« TRI »), contrairement à la plus-value calculée sur le prix de revient.${VERS.some(v => v.dep && comptes.includes(v.compte)) ? ' Il est approché : tes versements d\'avant sont regroupés au 1er janvier 2025.' : ''}</p>
-    <button class="btn" type="button" data-act="versements">${VERS.length ? 'Gérer mes versements' : 'Noter mes versements'}</button></div>`;
+    <div class="row-btns" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="button" data-act="versements">${VERS.length ? 'Gérer mes versements' : 'Noter mes versements'}</button>${dansPerim({compte:'ct'}) ? '<button class="btn" type="button" data-act="releve">Importer mon relevé</button>' : ''}</div></div>`;
 }
 function versSheet(add){
   const tri2 = VERS.map((v, i) => ({...v, i})).sort((a, b) => b.date.localeCompare(a.date));
   openSheet(`<h2 id="sheetTitle">Mes versements</h2>
     <p class="msg">Note chaque versement (et retrait) avec sa date. Ils restent sur tes appareils.</p>
+    <button class="btn wide" type="button" data-act="releve">Importer mon relevé Trade Republic</button>
     <form id="versForm" style="display:flex;flex-direction:column;gap:10px">
       ${radio('compte', (add && add.compte) || 'ct', Object.entries(COMPTES))}
       ${radio('sens', 'plus', [['plus', 'Versement'], ['moins', 'Retrait']])}
@@ -496,6 +497,81 @@ function retirerOp(i, id){
   if (!o.a && o.m > 0) avecDepart(faire); else faire(); saveL(); if (VERS.length !== n) saveV();
   render(); toastMsg('Opération annulée');
 }
+/* ---------- v243 : relevé Trade Republic (export des opérations, collé ou en fichier) ----------
+   Tout se lit sur l'appareil. On ne garde que date, parts et montant des achats et ventes de fonds du compte-titres : ni nom, ni IBAN, ni virement.
+   Sur la période du relevé, il remplace les opérations déjà notées sur les mêmes fonds (souvent estimées au cours de clôture). Opération importée : id « tr-<numéro de l'opération> »,
+   donc un second import, ou un autre appareil, ne crée pas de doublon ; noterPlan la reconnaît par sa date et son montant. */
+let RELEVE = null;
+function lireReleve(txt){
+  const L = String(txt || '').replace(/^\ufeff/, '').split(/\r?\n/).filter(x => x.trim()), h = L.findIndex(x => /transaction_id/.test(x) && /shares/.test(x)); if (h < 0) return {err:'Je ne reconnais pas ce relevé. Colle-le en entier, avec sa première ligne (datetime, date, account_type…).'};
+  const sep = ['\t', ';', ','].find(c => L[h].split(c).length > 8) || ',';
+  const coupe = x => { const r = []; let c = '', g = false; for (let i = 0; i < x.length; i++){ const k = x[i]; if (k === '"'){ if (g && x[i + 1] === '"'){ c += k; i++; } else g = !g; } else if (k === sep && !g){ r.push(c); c = ''; } else c += k; } r.push(c); return r; };
+  const T = coupe(L[h]).map(x => x.trim()), ops = new Map(), R = {ops:[], pea:0, crypto:0, autres:0};
+  L.slice(h + 1).forEach(x => { const v = coupe(x), o = k => (v[T.indexOf(k)] || '').trim(), q = Math.abs(num(o('shares')) || 0); if (!q) return;
+    const isin = o('symbol').toUpperCase(), type = o('type').toUpperCase(), D = o('datetime').slice(0, 10), F = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(o('date')), d = /^\d{4}-\d{2}-\d{2}$/.test(D) ? D : F ? `${F[3]}-${F[2]}-${F[1]}` : '';
+    if (o('account_type').toUpperCase() === 'PEA'){ R.pea++; return; } if (/CRYPTO/i.test(o('asset_class'))){ R.crypto++; return; }
+    const s = type === 'BUY' ? 1 : type === 'SELL' ? -1 : 0, frais = Math.abs(num(o('fee')) || 0), m = Math.round((Math.abs(num(o('amount')) || 0) + s * frais) * 100) / 100;
+    if (!s || !/^[A-Z]{2}[A-Z0-9]{9}\d$/.test(isin) || !isFinite(jourDe(d)) || !(m > 0)){ R.autres++; return; }
+    const cle = o('transaction_id') || `${d}-${isin}-${q}`; ops.set(cle, {id:'tr-' + cle, d, q:s * q, m:s * m, isin, nom:o('name')}); });
+  R.ops = [...ops.values()].sort((a, b) => a.d.localeCompare(b.d)); if (!R.ops.length) return {err:'Aucun achat de fonds trouvé dans ce relevé.'};
+  return R;
+}
+/* ce que l'import changera, fonds par fonds ; rien n'est modifié ici */
+function preparerReleve(R){
+  const F = {}; R.ops.forEach(o => (F[o.isin] = F[o.isin] || []).push(o));
+  R.fonds = Object.entries(F).map(([isin, ops]) => {
+    const c = quoteOf(isin), l = LIGNES.find(x => x.compte === 'ct' && x.type === 'cote' && (String(x.code || '').trim().toUpperCase() === isin || c && quoteOf(x.code) === c));
+    const a = jourDe(ops[0].d) - 4, b = jourDe(ops[ops.length - 1].d) + 4, dans = o => jourDe(o.d) >= a && jourDe(o.d) <= b, av = l ? opsDe(l) : [], remplace = av.filter(dans), reste = av.filter(o => !dans(o));
+    let q = 0, k = 0; [...ops, ...reste].sort((x, y) => x.d.localeCompare(y.d)).forEach(o => { const e = o.q < 0 ? (q > 0 ? k * o.q / q : 0) : o.c ?? o.m; if (ops.includes(o)) o.c = e; q = Math.max(0, q + o.q); k = Math.max(0, k + e); });
+    q = arr6(q); const q0 = l ? num(l.qte) || 0 : 0, ecart = Math.abs(q0 - q);
+    return {isin, nom:l ? l.nom : (SUIVI.find(x => x.isin === isin) || {}).nom || ops[0].nom || isin, l, ops, remplace, q, q0, pru:q > 0 ? arr4(k / q) : null, pareil:!!l && ecart < 5e-5 && Math.abs((num(l.pru) || 0) - (q > 0 ? k / q : 0)) < .005, proche:!l || !q0 || ecart <= Math.max(q, q0) * .1};
+  });
+  return R;
+}
+function releveSheet(){
+  const av = LS.get('invest:avant-import', null); RELEVE = null;
+  openSheet(`<h2 id="sheetTitle">Importer mon relevé</h2>
+    <p class="msg">Dans Trade Republic, exporte tes opérations au format CSV, puis choisis le fichier ou colle son contenu. Il est lu sur cet appareil : ton nom, ton IBAN et tes virements ne sont pas gardés.</p>
+    <label class="f">Fichier<input id="relF" type="file" style="padding:11px 12px;font-size:15px" accept=".csv,.tsv,.txt,text/csv,text/plain"></label>
+    <label class="f">Ou colle le relevé ici<textarea id="relT" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea></label>
+    <p class="msg" id="relMsg" role="status"></p>
+    <button class="btn main wide" type="button" data-act="releve-lire">Voir ce qui va changer</button>
+    ${av ? `<button class="btn wide" type="button" data-act="releve-annuler">Annuler l'import du ${new Date(av.le).toLocaleDateString('fr-FR', {day:'numeric', month:'long'})}</button><p class="msg">Tes placements reviennent à leur état d'avant. Ce que tu as noté depuis sera perdu.</p>` : ''}
+    <div class="row-btns"><button class="btn" type="button" data-act="close">Fermer</button></div>`);
+}
+function releveVoir(){
+  const R = lireReleve($('#relT').value); if (R.err){ $('#relMsg').textContent = R.err; return; } preparerReleve(R); RELEVE = R;
+  const s = (n, m, p) => `${n} ${n > 1 ? p || m + 's' : m}`, tot = R.ops.reduce((t, o) => t + o.m, 0), v = R.ops.filter(o => o.q < 0).length, rem = R.fonds.reduce((t, x) => t + x.remplace.length, 0);
+  const jl = d => new Date(d).toLocaleDateString('fr-FR', {day:'numeric', month:'short', year:'numeric', timeZone:'UTC'}), p6 = q => fmt(q, 6).replace(/,?0+$/, '');
+  openSheet(`<h2 id="sheetTitle">${s(R.ops.length - v, 'achat')}${v ? ' et ' + s(v, 'vente') : ''} trouvé${R.ops.length > 1 ? 's' : ''}</h2>
+    <p class="msg">Du ${jl(R.ops[0].d)} au ${jl(R.ops[R.ops.length - 1].d)}, pour <b>${fmt(tot, 2)} €</b>. Chacun sera noté à sa vraie date dans ton compte-titres.${rem ? ` ${s(rem, 'opération')} déjà notée${rem > 1 ? 's' : ''} sur cette période ${rem > 1 ? 'seront remplacées' : 'sera remplacée'} par ${rem > 1 ? 'celles' : 'celle'} du relevé.` : ''}</p>
+    <form id="relForm" style="display:flex;flex-direction:column;gap:12px">
+    ${R.fonds.map((x, i) => `<div class="lines glass" style="padding:12px 14px"><b>${esc(x.nom)}</b>
+      <p class="msg">${s(x.ops.length, 'opération')}, ${fmt(x.ops.reduce((t, o) => t + o.m, 0), 2)} €. ${x.pareil ? `Tes ${p6(x.q)} parts et ton prix d'achat sont déjà justes.` : x.l ? `Parts dans l'appli : ${p6(x.q0)}. D'après le relevé : <b>${p6(x.q)}</b>, à ${fmt(x.pru, 4)} € la part en moyenne.` : `Ce fonds n'est pas encore dans tes placements : il sera ajouté avec <b>${p6(x.q)}</b> parts.`}</p>
+      ${x.pareil || !x.l ? '' : `<label class="ck" style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" name="c${i}"${x.proche ? ' checked' : ''}> Reprendre les parts et le prix du relevé</label>${x.proche ? '' : '<p class="msg">L\'écart est grand. Coche seulement si tu n\'as pas acheté ce fonds ailleurs et si le relevé est complet.</p>'}`}</div>`).join('')}
+    ${R.pea || R.crypto || R.autres ? `<p class="msg">Laissé de côté : ${[R.pea && s(R.pea, 'opération') + ' du PEA', R.crypto && s(R.crypto, 'opération') + ' en crypto', R.autres && s(R.autres, 'autre ligne avec des parts', 'autres lignes avec des parts') + ' (à vérifier)'].filter(Boolean).join(', ')}.</p>` : ''}
+    <button class="btn main wide" type="submit">Importer</button></form>
+    <div class="row-btns"><button class="btn" type="button" data-act="releve">Retour</button></div>`);
+}
+function releveImporter(f){
+  const R = RELEVE; if (!R) return; if (bloque()){ closeSheet(); askUnlock(); return; }
+  LS.set('invest:avant-import', {l:LIGNES, v:VERS, dep:REG.depart || null, le:Date.now()});
+  /* versements notés à la main, sans opération : retirés s'ils disent la même chose que le relevé (un achat, ou le total du jour) */
+  const pris = R.ops.map(o => ({j:jourDe(o.d), m:o.m, libre:true}));
+  VERS = VERS.filter(v => { if (v.op || v.dep || v.compte !== 'ct') return true; const pres = pris.filter(o => o.libre && Math.abs(o.j - jourDe(v.date)) <= 4 && o.m * v.montant > 0), un = pres.find(o => Math.abs(o.m - v.montant) < .01), la = un ? [un] : Math.abs(pres.reduce((t, o) => t + o.m, 0) - v.montant) < .01 ? pres : []; la.forEach(o => { o.libre = false; }); return !la.length; });
+  R.fonds.forEach((x, i) => { let l = x.l; const suit = !l || x.pareil || f[`c${i}`] && f[`c${i}`].checked;
+    if (!l){ l = {compte:'ct', type:'cote', nom:x.nom, cat:catDe(x.nom), frais:null, code:x.isin, qte:0, pru:null}; LIGNES.push(l); }
+    const ids = new Set(x.remplace.map(o => o.id)); VERS = VERS.filter(v => !v.op || !ids.has(v.op));
+    l.ops = [...(l.ops || []).filter(o => !ids.has(o.id)), ...x.ops.map(o => ({id:o.id, d:o.d, q:o.q, m:o.m, c:Math.round(o.c * 100) / 100, ...(suit ? {a:1} : {})}))].sort((a, b) => a.d.localeCompare(b.d));
+    if (suit && !x.pareil){ l.qte = x.q; l.pru = x.pru; }
+    x.ops.forEach(o => VERS.push({compte:'ct', date:o.d, montant:o.m, op:o.id})); });
+  regrouper('ct'); saveL(); saveV(); RELEVE = null; closeSheet(); render();
+  toastMsg(`${R.ops.length} opération${R.ops.length > 1 ? 's' : ''} importée${R.ops.length > 1 ? 's' : ''}`);
+}
+function releveAnnuler(){
+  const a = LS.get('invest:avant-import', null); if (!a || bloque()) return; LIGNES = a.l; VERS = a.v; if (a.dep) REG.depart = a.dep; else delete REG.depart;
+  try{ localStorage.removeItem('invest:avant-import'); }catch{} saveL(); saveV(); saveR(); closeSheet(); render(); toastMsg('Import annulé');
+}
 /* ---------- versements réguliers (v221 ; v223 : quatre rythmes) ----------
    ligne.plan = {id, m:euros par versement, r:rythme, j:jour, a:mois de départ (trimestre), f:'AAAA-MM-JJ' dernière date traitée}. L'opération est notée d'elle-même au cours de
    clôture du jour d'exécution (jour ouvré suivant si besoin). Tout est déterminé par le plan et les cours : deux appareils notent exactement la même chose. */
@@ -734,6 +810,9 @@ document.addEventListener('click', e => {
   else if (a === 'vers-depart'){ if (bloque()) return; regrouper(t.dataset.c); render(); toastMsg('Regroupés au 1er janvier 2025'); }
   else if (a === 'vers-trou'){ const {c, m} = t.dataset; siOuvert(() => versSheet({compte:c, m})); }
   else if (a === 'versements') siOuvert(() => versSheet());
+  else if (a === 'releve') siOuvert(releveSheet);
+  else if (a === 'releve-lire') releveVoir();
+  else if (a === 'releve-annuler') releveAnnuler();
   else if (a === 'close') closeSheet();
   else if (a === 'unlock') askUnlock();
   else if (a === 'pin-on') setupFlow();
@@ -741,19 +820,20 @@ document.addEventListener('click', e => {
   else if (a === 'pin-change') askPin('Modifier le code', 'Entre ton code actuel.', ancien => choosePin(async p => { await changePin(p); if (window.Synchro && ancien) await Synchro.recoder(ancien, p); closeSheet(); toastMsg('Code modifié'); }));
   else if (a === 'pin-forgot') recoverFlow();
   else if (a === 'pin-reset') resetFlow();
-  else if (a === 'pin-reset-ok'){ LIGNES = []; saveL(); VERS = []; saveV(); try{ localStorage.removeItem(PIN_KEY); localStorage.removeItem(TRY_KEY); }catch{} REG.verrou = false; saveR(); setOuvert(false); closeSheet(); render(); toastMsg('Code et lignes effacés'); }
+  else if (a === 'pin-reset-ok'){ LIGNES = []; saveL(); VERS = []; saveV(); try{ localStorage.removeItem('invest:avant-import'); localStorage.removeItem(PIN_KEY); localStorage.removeItem(TRY_KEY); }catch{} REG.verrou = false; saveR(); setOuvert(false); closeSheet(); render(); toastMsg('Code et lignes effacés'); }
   else if (a === 'pin-noted'){ const f = PAD.apres; PAD.apres = null; f && f(); }
   else if (t.dataset.k != null) padKey(t.dataset.k);
   else if (a === 'del'){ if (bloque()){ closeSheet(); return; } const i = +$('#lineForm').dataset.i; Impots.archiver(LIGNES[i]); avecDepart(() => LIGNES.splice(i, 1)); saveL(); closeSheet(); render(); }
   else if (a === 'copy'){ const ta = $('#sheet textarea'); ta.select(); (navigator.clipboard ? navigator.clipboard.writeText(ta.value) : Promise.reject()).then(() => { t.textContent = 'Copié ✓'; }).catch(() => { try{ document.execCommand('copy'); t.textContent = 'Copié ✓'; }catch{} }); }
   else if (a === 'import'){ try{ const j = JSON.parse(unb64($('#codeIn').value)); if (!Array.isArray(j.l)) throw 0; LIGNES = j.l; REG = Object.assign(REG, j.r || {}); if (Array.isArray(j.v)){ VERS = j.v; saveV(); } if (!pinRec()) REG.verrou = false; saveL(); saveR(); closeSheet(); render(); }catch{ $('#trMsg').textContent = 'Code invalide.'; } }
 });
-document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'lineForm') saveLine(e.target); else if (e.target.id === 'setForm') saveSettings(e.target); else if (e.target.id === 'opForm') (e.target.dataset.reg ? savePlan : saveOp)(e.target); else if (e.target.id === 'partsForm') saveParts(e.target);
+document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'lineForm') saveLine(e.target); else if (e.target.id === 'setForm') saveSettings(e.target); else if (e.target.id === 'opForm') (e.target.dataset.reg ? savePlan : saveOp)(e.target); else if (e.target.id === 'partsForm') saveParts(e.target); else if (e.target.id === 'relForm') releveImporter(e.target);
   else if (e.target.id === 'versForm'){ const f = e.target; if (bloque()){ closeSheet(); return; }
     const m = num(f.montant.value), d = f.date.value;
     if (!(m > 0) || !d){ $('#versMsg').textContent = 'Indique une date et un montant.'; return; }
     VERS.push({compte:f.compte.value, date:d, montant:f.sens.value === 'moins' ? -m : m}); saveV(); versSheet({compte:f.compte.value}); render(); } });
 document.addEventListener('change', e => {
+  if (e.target.id === 'relF' && e.target.files[0]) e.target.files[0].text().then(t => { if ($('#relT')){ $('#relT').value = t; releveVoir(); } }).catch(() => { const m = $('#relMsg'); if (m) m.textContent = 'Fichier illisible. Essaie de coller son contenu.'; });
   if (e.target.closest('#lineForm')) syncLineForm();
   if (e.target.closest('#opForm')){ if (e.target.name === 'ligne') delete $('#opForm').dataset.main; majAjout(e.target); }
   if (e.target.name === 'sit'){ if (bloque()){ render(); return; } REG.situation = e.target.value; saveR(); render(); }

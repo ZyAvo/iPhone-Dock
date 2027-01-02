@@ -117,6 +117,14 @@ Base des écrans de réglages et des futures applis dédiées. Rien de propre à
 - Rugby : le détail lu par la tâche pendant le match (`m.full`, ex. à la mi-temps) restait figé une fois le match fini (Montpellier–Castres 69-10 : actions jusqu'à 38'). `sport-data.mjs` ne le garde que si ses points collent au score (essai 5, transformation 2, pénalité 3, drop 3), sinon le relit, et prend la liste du tableau des scores si elle est plus complète. Page Sport : `Match.meilleur(m, …listes)` choisit la liste la plus proche du score ; `loadFull` relit la fiche si `m.full` ne colle pas.
 - iPhone : lecteur externe VLC (`vlc-x-callback://x-callback-url/stream?url=`) au lieu d'Infuse (devenu payant).
 
+## v243 — importer un relevé Trade Republic (02/01/2027)
+- Placements › « Performance réelle » et « Mes versements » : « Importer mon relevé ». Export des opérations Trade Republic, en fichier ou collé (tabulation, virgule ou point-virgule). Code : `lireReleve` (lecture), `preparerReleve` (comparaison, ne modifie rien), `releveVoir` (aperçu), `releveImporter`, `releveAnnuler`, dans trading-placements.js.
+- Lecture sur l'appareil. Gardé : date, parts et montant des achats et ventes de fonds du compte-titres. Jamais gardé : nom, IBAN, virements. PEA et crypto sont comptés puis laissés de côté ; une ligne avec des parts d'un autre type (division, cadeau) est signalée « à vérifier ».
+- Opération importée : `id: 'tr-<transaction_id>'`, donc un second import donne exactement le même résultat. Sur la période du relevé (4 jours de marge), elle remplace les opérations déjà notées sur le même fonds, et les versements notés à la main qui disent la même chose. `noterPlan` la reconnaît (même montant à 4 jours près) : pas de doublon avec les versements réguliers.
+- Parts et prix d'achat : repris du relevé si la case est cochée (cochée d'office si l'écart est de 10 % au plus). La ligne de départ du 01/01/2025 est recalculée par `regrouper('ct')` ; elle disparaît si tout est daté.
+- Retour arrière : `invest:avant-import` (sur l'appareil seulement, jamais synchronisé), bouton « Annuler l'import ».
+- Ne jamais mettre un vrai relevé dans ce dépôt : il est public.
+
 ## v242 — courbe et bougies pour les fonds (02/01/2027)
 - **Base** : origin/main (v241). Demande de Yoann : le graphique des cryptos, pour les fonds où il investit.
 - **`outils/marches-data.mjs`** : écrit aussi `donnees/marches/bougies.json` → `{updated, f:{symbole:{cur, j, h, d}}}`, bougies `[instant (s), ouverture, haut, bas, clôture, parts]` : `j` 5 min de la dernière séance, `h` une heure sur un mois, `d` un jour sur un an. Une requête de plus par fonds (`range=1mo&interval=60m`). Série non reçue : celle du passage précédent. `marches.json` et `widget.json` ne changent pas.
