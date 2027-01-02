@@ -1,4 +1,4 @@
-// mon-ecran-version: 58d13f78
+// mon-ecran-version: 8a6acf76
 /* Page Trading, section Robots (v236, maquette « Robots simplifiés » validée le 01/01/2027) : un tableau de bord, une fiche par robot, puis « Comparer » qui range le reste.
    Les nombres viennent de Robots.resume() (trading-calcul.js), le même calcul que le widget de KiosK. « Agir » envoie la demande par la télécommande si elle est reliée et si la demande est permise (v239, trading-commande.js), sinon donne la commande à coller sur le serveur.
    Commandes : /opt/robots/robots.py (robots-commandes, robotm 1.1). Si elles changent là-bas, changer ACTIONS. */
@@ -7,7 +7,7 @@ const R = Robots, IU = {haut:'<path d="M5 19L19 5M9 5h10v10"/>', bas:'<path d="M
 const fl = (d, k = '') => `<svg class="rb-ic ${k}" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const pastille = st => `<span class="rb-st ${st}"><i></i>${TradingCalcul.STATUTS[st]}</span>`;
 const tendance = s => { const v = R.sur24(s); return v == null ? '' : `<span class="rb-te ${v < 0 ? 'down' : 'up'}">${fl(v < 0 ? IU.bas : IU.haut)}${v < 0 ? 'En baisse' : 'En hausse'}, ${R.sp(v)} en 24 h</span>`; };
-const mots = ['Aucun', 'Un', 'Deux', 'Trois', 'Quatre', 'Cinq'];
+const mots = ['Aucun', 'Un', 'Deux', 'Trois', 'Quatre', 'Cinq', 'Six'];
 const lien = (v, t, s) => `<button type="button" class="tr-f" data-aller="${v}"><span><b>${t}</b><small>${s}</small></span>${fl(IU.suite, 'go')}</button>`;
 const paie = x => x.cout ?? x.v, de = n => (/^[AEIOUÉH]/.test(n) ? 'd’' : 'de ') + esc(n);
 let ACT = -1, TOUS = false, PERC2 = 'vrai';
@@ -17,11 +17,17 @@ function mini(s){
   const l = R.trace(s, 0).map(x => x[1]); if (l.length < 4) return ''; const a = Math.min(...l), e = Math.max(...l) - a || 1, P = l.map((v, i) => [2 + i / (l.length - 1) * 78, 31 - (v - a) / e * 28]), z = P[P.length - 1], k = (R.sur24(s) ?? 0) < 0 ? 'down' : 'up';
   return `<svg class="rb-mi ${k}" viewBox="0 0 84 34" aria-hidden="true"><polyline points="${P.map(p => p.map(v => v.toFixed(1)).join()).join(' ')}"/><circle cx="${z[0]}" cy="${z[1].toFixed(1)}" r="3"/></svg>`;
 }
+/* Cassure2 : où en est son filtre, et ce que ça change. [la mesure, la phrase courte] */
+function filtre5(){
+  const r = (R.d.direct || {}).r5 || {}, d = r.t0 * 1000 - Date.now(), q = `${r.mk} % du marché en hausse`; if (r.mk == null) return ['', 'Son filtre n’a pas encore de mesure.'];
+  return [q, d > 0 ? `Premier achat possible ${esc(R.quand(r.t0))}. Pour l’instant, ${q}.` : r.mk > 50 ? `${q} : il peut acheter, aux mêmes signaux que robot 1.` : `${q} : il n’achète pas. Il lui en faut plus de 50 %.`];
+}
 /* ce qu'il attend pour acheter, en une phrase */
 function attend(x){
   if (x.st === 'arret') return ''; if (x.b === 'm') return x.usdc >= 6 ? `${R.nb(x.usdc, 2)} USDC prêts pour ton prochain achat.` : 'Sa caisse est vide : pour la remplir, voir « Agir ».';
   if (x.b === 1){ const w = R.attente1(); return !w || !w.nom ? 'Il attend qu’une crypto dépasse son plus haut récent.' : w.signal ? `Signal d’achat sur ${esc(w.nom)}.` : w.manque > 0 ? `Le plus proche d’un achat : ${esc(w.nom)}, s’il monte encore de ${R.nb(w.manque, 1)} %.` : `${esc(w.nom)} est au-dessus de son seuil, à confirmer.`; }
   if (x.b === 2){ const w = R.attente2(), n = w && w.filter(y => y[1]).length; return !w ? 'Il attend que le Bitcoin remonte.' : `${n ? `${n} oui sur 4` : 'Aucun oui sur 4'} pour le Bitcoin. ${n >= 2 ? 'Il devrait acheter à sa prochaine décision, cette nuit.' : 'Il lui en faut 2 pour acheter.'}`; }
+  if (x.b === 5) return filtre5()[1];
   if (x.b === 4) return `Prochaine décision à ${new Date(Math.floor(Date.now() / 144e5 + 1) * 144e5).getHours()} h.`;
   const h = new Date(Math.floor(Date.now() / 36e5 + 1) * 36e5).getHours(); return `Prochaine décision à ${h} h.`;
 }
@@ -35,7 +41,7 @@ function phrase(T){
 function carte(x){
   const bas = x.mises.map(y => `<span class="rb-mise"><span><span class="l"><b>${R.eur(paie(y))}</b> sur <b>${esc(y.nom)}</b></span>${tendance(y.s)}</span>${mini(y.s)}</span>`).join('') || `<span class="rb-rien"><b>Rien de misé.</b> ${x.st === 'actif' ? attend(x) : ''}</span>`;
   return `<button type="button" class="rb-c" data-aller="robot" data-arg="${x.b}"><span class="h"><span><b class="n">${x.nom}</b>${pastille(x.st)}</span><b class="grand">${x.v == null ? '–' : R.eur(x.v)}</b></span>
-    <span class="h2"><span>${x.genre}</span>${x.g == null ? '' : `<b class="${R.cl(x.g)}">${R.se(x.g)}</b>`}</span>${x.mot ? `<span class="rb-rien">${esc(x.mot)}</span>` : ''}${bas}<span class="rb-go">Gérer ${x.nom}${fl(IU.suite)}</span></button>`;
+    <span class="h2"><span>${x.genre}</span>${x.g == null ? '' : `<b class="${R.cl(x.g)}">${R.se(x.g)}</b>`}</span>${x.mot ? `<span class="rb-rien">${esc(x.mot)}</span>` : ''}${bas}${x.jumeau && x.jumeau.v != null ? `<span class="rb-ju"><span>Son jumeau, sans filtre</span><b>${R.eur(x.jumeau.v)}</b></span>` : ''}<span class="rb-go">Gérer ${x.nom}${fl(IU.suite)}</span></button>`;
 }
 
 /* ---------- tableau de bord ---------- */
@@ -55,10 +61,11 @@ const panne = () => { const l = R.panne; return l ? `<div class="al" role="statu
 const pied = () => `<p class="pied">${Commande.relie ? 'Acheter, vendre et remettre en route demandent ton code personnel, vérifié par le serveur.' : 'Lecture seule : cette page ne peut rien acheter ni vendre.'} <button type="button" data-oublier>Retirer le code de suivi</button></p>`;
 
 /* ---------- fiche d'un robot ---------- */
-const DIT = {4:'Calcule la chance de gagner de chaque signal de robot 1, et ne suit que les bons. Argent fictif.', 1:'Achète quand une crypto dépasse son plus haut récent. Argent réel.', 2:'Suit la tendance longue du Bitcoin. Argent réel.', 3:'Imite les meilleurs coups du passé. Argent fictif.', m:'Tu choisis l’achat, il s’occupe de la vente. Argent réel.'};
+const DIT = {5:'Les règles de robot 1, mais il n’achète que si plus de la moitié du marché est en hausse. Argent fictif.', 4:'Calcule la chance de gagner de chaque signal de robot 1, et ne suit que les bons. Argent fictif.', 1:'Achète quand une crypto dépasse son plus haut récent. Argent réel.', 2:'Suit la tendance longue du Bitcoin. Argent réel.', 3:'Imite les meilleurs coups du passé. Argent fictif.', m:'Tu choisis l’achat, il s’occupe de la vente. Argent réel.'};
 function actions(x){
   const c = 'robot' + x.b, a = x.st === 'actif' || x.st === 'muet', L = [], mis = x.mises.length, reprise = ['Le remettre en route', `${c} reprendre`, 'Il peut de nouveau acheter et vendre. Il te demandera d’écrire REPRENDRE.'];
   if (x.b === 3) return [a ? ['Mettre en pause', 'robot3 arreter', 'Arrête son jeu fictif. Aucun argent réel n’est concerné.'] : ['Le remettre en route', 'robot3 demarrer', 'Relance son jeu fictif.'], ['Voir son état', 'robot3 etat', 'Affiche sa caisse et ses derniers ordres.'], ['Voir ce qu’il a appris', 'robot3 lecon', 'Affiche sa leçon et son contrôle sur 180 jours.']];
+  if (x.b === 5) return [a ? ['Mettre en pause', 'cassure2 arreter', 'Arrête son jeu fictif et celui de son jumeau. Aucun argent réel n’est concerné.'] : ['Le remettre en route', 'cassure2 reprendre', 'Relance son jeu fictif et celui de son jumeau.'], ['Voir son état', 'cassure2 etat', 'Affiche les deux caisses fictives et la mesure du marché.'], ['Voir les ordres', 'cassure2 ordres', 'Les 20 derniers, les siens et ceux de son jumeau.'], ['Voir son bilan', 'cassure2 bilan', 'Ce que le filtre a écarté, et ce que ces achats auraient donné.']];
   if (x.b === 4) return [a ? ['Mettre en pause', 'robot4 arreter', 'Arrête son jeu fictif. Aucun argent réel n’est concerné.'] : ['Le remettre en route', 'robot4 demarrer', 'Relance son jeu fictif.'], ['Voir son état', 'robot4 etat', 'Affiche ses quatre caisses fictives.'], ['Voir ses derniers signaux', 'robot4 signaux', 'Pour chacun : la chance annoncée, et s’il l’a suivi.'], ['Voir son bilan', 'robot4 bilan', 'Signaux suivis contre signaux laissés. Rien ne se conclut avant un an.']];
   if (Commande.relie){      // v241 : ces gestes ont leur écran
     if (!a) L.push(['Remettre en route', `${c} reprendre`, '', 'reprendre', x.b]);
@@ -81,7 +88,7 @@ function agir(x){
 function mise(x, y){
   const s3 = x.b === 3 ? R.sortie3() : null, z = s3 ? {...y, stop:s3.stop} : y, m = z.stop && y.px ? (1 - z.stop / y.px) * 100 : null, votes = x.b === 2 ? R.attente2() : null;
   const heure = s3 && new Date(s3.fin).toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'}), passe = m != null && m <= 0;
-  const vente = x.st === 'arret' ? 'À l’arrêt, il ne vendra pas tout seul.' : passe ? 'Le cours est passé sous son seuil : il devrait vendre.' : m != null ? `Il vendra si le cours redescend de <b>${R.nb(m, 1)} %</b>${s3 ? `, ou à ${heure} au plus tard` : ''}. Ce seuil monte avec le cours.` : x.b === 4 ? 'Il regarde toutes les 4 heures, et vend comme robot 1.' : x.b === 2 ? `Il décide une fois par nuit.${votes ? ` En ce moment : ${votes.filter(v => v[1]).length} oui sur 4.` : ''}` : '';
+  const vente = x.st === 'arret' ? 'À l’arrêt, il ne vendra pas tout seul.' : passe ? 'Le cours est passé sous son seuil : il devrait vendre.' : m != null ? `Il vendra si le cours redescend de <b>${R.nb(m, 1)} %</b>${s3 ? `, ou à ${heure} au plus tard` : ''}. Ce seuil monte avec le cours.` : x.b === 4 ? 'Il regarde toutes les 4 heures, et vend comme robot 1.' : x.b === 5 ? 'Il regarde tous les quarts d’heure, et vend comme robot 1. Son filtre ne joue que sur les achats.' : x.b === 2 ? `Il décide une fois par nuit.${votes ? ` En ce moment : ${votes.filter(v => v[1]).length} oui sur 4.` : ''}` : '';
   return `<div class="rb-c fi"><div class="h"><div><h2>Misé sur ${esc(y.nom)}</h2><small>${y.cout == null ? `Vaut ${R.eur(y.v)}` : `${R.eur(y.cout)} devenus ${y.v == null ? '–' : R.eur(y.v)}`}</small></div><div class="d">${y.g == null ? '' : `<b class="grand ${R.cl(y.g)}">${R.se(y.g)}</b>`}</div></div>
     ${tendance(y.s)}${R.grapheRobot(x.b, z)}${vente ? `<p>${vente}</p>` : ''}${y.le ? `<p class="tq">Achat ${esc(R.quand(y.le))}${typeof y.sec === 'number' ? `. Vente de secours posée chez Bitvavo à ${R.prix(y.sec)}` : x.reel && x.b !== 2 && !y.sec ? '. <b>Pas de vente de secours chez Bitvavo</b>' : ''}.</p>` : ''}</div>`;
 }
@@ -94,10 +101,10 @@ function fiche(b){
   if (!x) return haut + `<div class="wrap"><p class="tq">${R.relie ? 'Ce robot n’a encore rien envoyé.' : 'Relie d’abord cet appareil aux robots.'}</p></div>`;
   const O = R.ordres(x.b), n = TOUS ? 40 : 3, jO = t => { const d = new Date(t * 1000); return d.toLocaleDateString('fr-CA') === new Date().toLocaleDateString('fr-CA') ? 'Auj.' : R.jm(d); }, ch = (v, t, k = '') => `<div><b class="${k}">${v}</b><span>${t}</span></div>`;
   const repos = x.b === 2 ? 'Ses euros sont au repos.' : !x.reel ? '' : 'Son argent est au repos.';
-  return haut + `<div class="wrap rbf"><div><h1>${x.nom}</h1><p class="de"><b>Robot\u00a0${String(x.b).toUpperCase()}.</b> ${DIT[x.b]}</p></div>${x.mot ? `<div class="al" role="status">${ic('<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.01"/>')}<span>${esc(x.mot)}</span></div>` : ''}
+  return haut + `<div class="wrap rbf"><div><h1>${x.nom}</h1><p class="de"><b>${x.b === 5 ? 'Double de robot 1' : `Robot\u00a0${String(x.b).toUpperCase()}`}.</b> ${DIT[x.b]}</p></div>${x.mot ? `<div class="al" role="status">${ic('<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.01"/>')}<span>${esc(x.mot)}</span></div>` : ''}
     ${x.mises.map(y => mise(x, y)).join('')}${!x.mises.length ? `<div class="rb-c fi"><div><h2>Rien de misé</h2><p>${repos} ${attend(x)}</p></div>${x.b === 2 ? votesHTML() : ''}</div>` : x.b === 2 ? `<div class="rb-c fi">${votesHTML()}</div>` : ''}
     <div class="rb-s"><h2>Depuis le départ</h2><div class="stats">${ch(x.v == null ? '–' : R.eur(x.v), `pour ${R.nb(x.dep, x.dep % 1 ? 2 : 0)} € au départ`)}${ch(x.g == null ? '–' : R.se(x.g), 'gain ou perte', x.g == null ? '' : R.cl(x.g))}${x.nv == null ? '' : x.nv ? ch(`${x.ng} sur ${x.nv}`, x.ng > 1 ? 'ventes gagnantes' : 'vente gagnante') : ch('0', 'vente')}</div></div>
-    ${x.b === 4 ? methodes() : ''}
+    ${x.b === 4 ? methodes() : x.b === 5 ? jumeau(x) : ''}
     ${O.length ? `<div class="rb-s"><div class="tr-h"><h2>Derniers ordres</h2>${O.length > 3 ? `<button class="lk" type="button" data-ordres>${TOUS ? 'Réduire' : 'Tout voir'}</button>` : ''}</div><div>${O.slice(0, n).map(o => `<details class="rb-o"><summary><span>${esc(jO(o.t))}</span><span>${o.a ? 'Achat' : 'Vente'} ${de(R.NOMS[o.p] || o.p)}${o.essai ? ' (essai)' : ''}</span><b class="${o.a || o.g == null ? '' : R.cl(o.g)}">${o.a || o.g == null ? (o.e == null ? '' : R.eur(o.e)) : R.se(o.g)}</b></summary><p class="tq">${esc(maj1(R.quand(o.t)))}${o.x ? `, à ${R.prix(o.x)}` : ''}.${o.txt ? ` ${esc(o.txt.replace(/\.*$/, ''))}.` : ''}</p></details>`).join('')}</div></div>` : ''}
     ${x.b === 3 && R.d.eleve ? `<div class="tr-l">${lien('eleve', 'Ce qu’il regarde en direct', 'Ses notes, sa leçon et tous ses ordres')}</div>` : ''}${agir(x)}</div>`;
 }
@@ -106,6 +113,15 @@ const METH = {proba:['Probabilités et risque', 'sa règle'], claude:['Règles d
 function methodes(){
   const m = ((R.d.direct || {}).r4 || {}).m; if (!m) return ''; const L = Object.entries(METH).filter(([k]) => m[k]).map(([k, [n, s]]) => ({n, p:(m[k][0] / R.DEPART - 1) * 100, e:m[k][0] - R.DEPART, s:[s, m[k][1] ? `${m[k][1]} vente${m[k][1] > 1 ? 's' : ''}, dont ${m[k][2]} gagnante${m[k][2] > 1 ? 's' : ''}` : 'aucune vente'].filter(Boolean).join(', ')}));
   return `<div class="rb-s"><h2>Ses ${mots[L.length].toLowerCase()} méthodes</h2><p class="tq">Les mêmes cryptos, 50 € fictifs chacune. Chiffres de son dernier calcul. Il faut un an pour conclure.</p>${barres(L)}</div>`;
+}
+/* Cassure2 : son filtre, son jumeau (les mêmes règles sans le filtre) et les achats que le filtre a écartés */
+const ASSEZ5 = 30;
+function jumeau(x){
+  const r = (R.d.direct || {}).r5, j = x.jumeau; if (!r || !j) return ''; const [n, fini, tot, gag] = r.ec, pl = k => k > 1 ? 's' : '', vt = (nv, ng) => nv ? `${nv} vente${pl(nv)}, dont ${ng} gagnante${pl(ng)}` : 'aucune vente';
+  const L = [['Cassure2', 'avec le filtre', x.v, x.nv, x.ng], ['Jumeau', j.fini ? 'sans filtre, arrêté à −15 €' : 'sans filtre', j.v, j.nv, j.ng]].filter(y => y[2] != null).map(([nom, s, v, nv, ng]) => ({n:nom, s:`${s}, ${vt(nv, ng)}`, p:(v / R.DEPART - 1) * 100, e:v - R.DEPART})), P = j.pos.map(p => esc(R.NOMS[p[0]] || p[0]));
+  return `${r.mk == null ? '' : `<div class="rb-s"><h2>Son filtre</h2><p class="de"><b>${r.mk} % des 80 cryptos sont en hausse.</b> ${r.mk > 50 ? 'Plus de la moitié : il peut acheter.' : 'Il en faut plus de la moitié pour qu’il achète.'}</p><div class="rb-ma ${r.mk > 50 ? 'o' : ''}" aria-hidden="true"><i style="width:${Math.min(100, r.mk)}%"></i><u></u></div><p class="tq">En hausse : au-dessus de sa moyenne de 33 jours. Le trait marque la moitié.</p></div>`}
+    <div class="rb-s"><h2>Face à son jumeau</h2><p class="tq">Partis ensemble, 50 € fictifs chacun, mêmes cours et mêmes frais. Seul le filtre change.</p>${barres(L)}<p class="tq">${P.length ? `Le jumeau détient ${P.length > 1 ? P.slice(0, -1).join(', ') + ' et ' + P[P.length - 1] : P[0]}.` : 'Le jumeau ne détient rien.'}</p></div>
+    <div class="rb-s"><h2>Ce que le filtre a écarté</h2><p class="de">${!n ? 'Aucun achat écarté pour l’instant.' : `${n} achat${pl(n)} écarté${pl(n)}, dont ${fini} terminé${pl(fini)}.${fini ? ` Le jumeau les a faits : <b class="${R.cl(tot)}">${R.se(tot)}</b> en tout, ${gag} gagnant${pl(gag)}.` : ''}`}</p><p class="tq">${fini < ASSEZ5 ? `Trop tôt pour conclure : il faut ${ASSEZ5} achats écartés et terminés, sans doute plus d’un an.` : 'Assez d’achats pour un premier avis. Le filtre aide si leur total est négatif et si Cassure2 est devant.'}</p></div>`;
 }
 const maj1 = s => s ? s[0].toUpperCase() + s.slice(1) : '';
 
@@ -117,6 +133,7 @@ function barres(L){
 const GARDE = 'si tu avais juste acheté du Bitcoin';
 function comparer(){
   const T = R.resume(), a = R.d.direct || {}, t = R.d.tem && R.d.tem.mois, n = R.DEPART, vrai = T ? T.L.filter(x => x.g != null).map(x => ({n:x.nom, p:x.g / x.dep * 100, e:x.g, s:x.reel ? '' : 'argent fictif'})) : [];
+  const ju = T && (T.L.find(x => x.jumeau) || {}).jumeau; if (ju && ju.g != null) vrai.push({n:'Jumeau de Cassure2', p:ju.g / n * 100, e:ju.g, s:'sans filtre, argent fictif'});
   if (a.btc && a.btc.val) vrai.push({n:'Bitcoin gardé', p:(a.btc.val - n) / n * 100, e:a.btc.val - n, s:GARDE});
   const mois = t ? [['Robot 1', t.r1 && t.r1.g, ''], ['Robot 2', t.r2 && t.r2.g, ''], ['Bitcoin gardé', t.r2 && t.r2.btc, GARDE]].filter(x => x[1] != null).map(([k, v, s]) => ({n:k, p:v / n * 100, e:v, s})) : [], rejoue = PERC2 === 'mois' && mois.length, V = vrai.length && T ? (T.L.find(x => x.b === 1) || {}).nv : null;
   return retour('Comparer', 'robots') + `<div class="wrap rbf">${mois.length ? seg([['vrai', 'Depuis le départ'], ['mois', '30 jours rejoués']], 'rbper', rejoue ? 'mois' : 'vrai', 'Période') : ''}

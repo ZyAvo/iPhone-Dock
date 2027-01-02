@@ -1,4 +1,4 @@
-// mon-ecran-version: 1249d9af
+// mon-ecran-version: 80dd95a7
 /* Page Trading : partie « robots » et cours Bitvavo (v223 ; jusqu'à la v222 : robots.html). Lecture et calculs ; l'affichage général est dans trading.js.
    Robots de trading (v216) : suivi en lecture seule. Le serveur des robots (programme « suivi ») dépose un résumé sur ntfy.sh, à une adresse
    secrète. Ce code n'est PAS dans le dépôt : il se colle une fois et reste sur l'appareil (clé « robots:code »).
@@ -281,7 +281,7 @@ async function chargerTenues(){
   if (tnEnCours) return; tnEnCours = true; try{ await lireTenues(); } finally{ tnEnCours = false; }
 }
 async function lireTenues(){
-  const l = [...new Set([...[1, 2, 3, 'm'].flatMap(b => detient(b === 3 && caisse3(D.direct, D.eleve) || caisse(D.direct, b))), ...Object.keys(cpt().x || {}), ...(((D.direct || {}).r4 || {}).p || []).map(x => x[0]), ...(vueActuelle() === 'acheter' ? [...EN_USDC, 'USDC'] : [])])]; if (!l.length) return; const now = Date.now();
+  const l = [...new Set([...[1, 2, 3, 'm'].flatMap(b => detient(b === 3 && caisse3(D.direct, D.eleve) || caisse(D.direct, b))), ...Object.keys(cpt().x || {}), ...['r4', 'r5'].flatMap(k => ((D.direct || {})[k] || {}).p || []).map(x => x[0]), ...(vueActuelle() === 'acheter' ? [...EN_USDC, 'USDC'] : [])])]; if (!l.length) return; const now = Date.now();
   const r = await Promise.allSettled(l.map(async s => { const x = await lire24(s), m = CR.m[s] = CR.m[s] || {}; m.k = x; m.t = now; }));
   if (r.some(x => x.status === 'rejected' && /429|105/.test(x.reason.message))) crPause = Date.now() + 5 * 60e3;
   dessinerCours(EN_DIRECT);
@@ -562,7 +562,7 @@ function trace(s, depuis){
 const sur24 = s => { const k = (CR.m[s] || {}).k; return k && k.open > 0 ? (k.last / k.open - 1) * 100 : null; };
 /* derniers ordres d'un robot, du plus récent au plus ancien : {t, p:crypto, a:achat, e:euros, g:gain, txt} */
 function ordres(b){
-  const l = b === 4 ? (((D.direct || {}).r4 || {}).o || []).map(([t, p, a, e, g]) => ({t, p, a:a === 'a', e, g, txt:''})) : b === 3 ? ((D.eleve || {}).o || []).map(([t, p, a, e, x, g, q]) => ({t, p, a:a === 'a', e, x, g, txt:RAISON(q)})) : (b === 'm' ? D.opsM || [] : (D.ops || []).filter(x => x.b === b)).map(x => ({t:x.t, p:x.p, a:x.s === 'a', e:x.e, x:x.x, g:x.g, essai:x.essai, txt:maj(x.txt || '')}));
+  const l = b === 5 ? (((D.direct || {}).r5 || {}).o || []).map(([t, p, a, e, g]) => ({t, p, a:a === 'a', e, g, txt:a === 'a' ? '' : 'Vendu dans les 4 heures qui suivent cette heure'})) : b === 4 ? (((D.direct || {}).r4 || {}).o || []).map(([t, p, a, e, g]) => ({t, p, a:a === 'a', e, g, txt:''})) : b === 3 ? ((D.eleve || {}).o || []).map(([t, p, a, e, x, g, q]) => ({t, p, a:a === 'a', e, x, g, txt:RAISON(q)})) : (b === 'm' ? D.opsM || [] : (D.ops || []).filter(x => x.b === b)).map(x => ({t:x.t, p:x.p, a:x.s === 'a', e:x.e, x:x.x, g:x.g, essai:x.essai, txt:maj(x.txt || '')}));
   return l.sort((x, y) => y.t - x.t);
 }
 /* robot 3 : le prix et l'heure qui le feront vendre */

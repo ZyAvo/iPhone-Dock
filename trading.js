@@ -1,7 +1,7 @@
-// mon-ecran-version: 8385c008
+// mon-ecran-version: 53127d86
 /* Page Trading (v223) : l'affichage. Placements (trading-placements.js) et robots, cours Bitvavo (trading-robots.js) y sont réunis ; maquette du 29/12/2026, version 2.
    Idée directrice : partout, un trait marque l'argent versé ; au-dessus tu gagnes, en dessous tu perds. L'argent ajouté ne compte jamais comme un gain.
-   Vues (adresse « #… ») : ensemble, placements, robots, cours ; et fonds-<ligne>, ajout-<ligne>, parts, vente, impots ; robots (v236, trading-robots-ui.js) : robot-<1|2|m|3|4>, comparer, duel, journal, temoin, avis, compte, eleve (robot 3 en direct) ; arreter, console (v239, trading-commande.js). */
+   Vues (adresse « #… ») : ensemble, placements, robots, cours ; et fonds-<ligne>, ajout-<ligne>, parts, vente, impots ; robots (v236, trading-robots-ui.js) : robot-<1|2|m|3|4|5>, comparer, duel, journal, temoin, avis, compte, eleve (robot 3 en direct) ; arreter, console (v239, trading-commande.js). */
 const APP = (() => { try{ return sessionStorage.getItem('trading') === 'app'; }catch{ return false; } })();   // appli Trading à part : pas de retour vers KiosK
 const ONGLETS = {ensemble:['Ensemble', '<path d="M3 15h18M3 15l5-6 4 3 6-8"/>'], placements:['Placements', '<path d="M5 20v-5M12 20V9M19 20V4"/>'], robots:['Robots', '<rect x="4.5" y="8" width="15" height="11" rx="3"/><path d="M12 8V4.5M9.5 13v.01M14.5 13v.01"/>'], cours:['Cours', '<path d="M7 4v4M7 15v5M4.5 8h5v7h-5zM17 3v3M17 14v7M14.5 6h5v8h-5z"/>']};
 const PARENT = {fonds:'placements', ajout:'placements', parts:'placements', vente:'placements', robot:'robots', comparer:'robots', duel:'robots', journal:'robots', temoin:'robots', avis:'robots', compte:'robots', eleve:'robots', arreter:'robots', console:'robots', acheter:'robots', vendre:'robots', reprendre:'robots', impots:'ensemble'};
